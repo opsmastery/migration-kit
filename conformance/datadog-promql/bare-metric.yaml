@@ -1,0 +1,7 @@
+name: "Metric without a space aggregator gets Datadog's default avg"
+source:
+  query: "avg(last_5m):svc.up{env:prod} < 1"
+expected:
+  expr: "avg_over_time((avg(svc_up{env=\"prod\"}))[5m:1m]) < 1"
+  grade: approximate
+  notes: [DEFAULT_SPACE_AGG_AVG, METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

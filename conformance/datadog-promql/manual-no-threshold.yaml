@@ -1,0 +1,6 @@
+name: "No comparison means no alert condition"
+source:
+  query: "sum:jobs.failed{*}"
+expected:
+  grade: manual
+  notes: [NO_THRESHOLD]

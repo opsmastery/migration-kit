@@ -1,0 +1,6 @@
+name: "timeshift into the future"
+source:
+  query: "avg(last_5m):timeshift(avg:a{*}, 600) > 1"
+expected:
+  grade: manual
+  notes: [UNSUPPORTED_COMBINATION]

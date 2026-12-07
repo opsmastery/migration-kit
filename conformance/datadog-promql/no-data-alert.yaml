@@ -1,0 +1,11 @@
+name: "No-data alerting is reported, not translated"
+source:
+  query: "avg(last_5m):avg:queue.depth{*} > 1000"
+  monitor:
+    thresholds:
+      critical: 1000
+    notify_no_data: true
+expected:
+  expr: "avg_over_time((avg(queue_depth))[5m:1m]) > 1000"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, NO_DATA_ALERT_NOT_TRANSLATED, TIME_AGG_SUBQUERY]

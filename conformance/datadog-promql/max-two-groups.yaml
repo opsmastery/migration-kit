@@ -1,0 +1,7 @@
+name: "max with two group-by keys keeps their order"
+source:
+  query: "max(last_30m):max:conn.open{*} by {service,az} > 500"
+expected:
+  expr: "max_over_time((max by (service, az) (conn_open))[30m:1m]) > 500"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

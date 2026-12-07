@@ -1,0 +1,7 @@
+name: "Tag keys with dots and dashes become valid label names"
+source:
+  query: "avg(last_5m):avg:pod.restarts{kube.namespace:shop} by {pod-name} > 3"
+expected:
+  expr: "avg_over_time((avg by (pod_name) (pod_restarts{kube_namespace=\"shop\"}))[5m:1m]) > 3"
+  grade: approximate
+  notes: [LABEL_NAME_SANITISED, METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

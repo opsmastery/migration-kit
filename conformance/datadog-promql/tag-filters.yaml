@@ -1,0 +1,7 @@
+name: "Several tag filters become sorted matchers"
+source:
+  query: "avg(last_5m):avg:svc.latency{region:eu-west-1,env:prod} > 0.5"
+expected:
+  expr: "avg_over_time((avg(svc_latency{env=\"prod\",region=\"eu-west-1\"}))[5m:1m]) > 0.5"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

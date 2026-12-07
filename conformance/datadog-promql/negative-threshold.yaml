@@ -1,0 +1,7 @@
+name: "Negative threshold"
+source:
+  query: "avg(last_15m):avg:net.drift{*} < -2.5"
+expected:
+  expr: "avg_over_time((avg(net_drift))[15m:1m]) < -2.5"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

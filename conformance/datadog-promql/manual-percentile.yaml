@@ -1,0 +1,6 @@
+name: "Percentile aggregators are not translated yet"
+source:
+  query: "avg(last_5m):p99:request.latency{*} > 2"
+expected:
+  grade: manual
+  notes: [UNSUPPORTED_FUNCTION]

@@ -1,0 +1,10 @@
+name: "Options critical differs from the query threshold"
+source:
+  query: "avg(last_5m):avg:mem.used{*} > 80"
+  monitor:
+    thresholds:
+      critical: 90
+expected:
+  expr: "avg_over_time((avg(mem_used))[5m:1m]) > 80"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, THRESHOLD_MISMATCH, TIME_AGG_SUBQUERY]
