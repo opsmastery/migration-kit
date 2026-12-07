@@ -1,0 +1,5 @@
+# Intentional exceptions to scripts/no-business-guard.sh, as path:pattern.
+# These files state the rule itself, so they name the forbidden words.
+CONTRIBUTING.md:prospects|pricing
+.github/PULL_REQUEST_TEMPLATE.md:prospects|pricing
+docs/adr/0007-no-business-in-repo.md:pricing|prospects|go-to-market

@@ -1,0 +1,8 @@
+# Overlay for open backends with no trace store: the open trace branch is
+# switched off. The vendor branch still receives traces.
+service:
+  pipelines:
+    traces/open:
+      receivers: [forward/traces-open]
+      processors: [batch]
+      exporters: [nop]

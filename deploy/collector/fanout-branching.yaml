@@ -1,0 +1,63 @@
+# Reference: dual-write with one pipeline per backend (docs/ARCHITECTURE.md, ADR 0003).
+# Illustrative. Validate with `otelcol validate --config=<file>` and adapt exporters
+# to your backends before use. Run this in a gateway tier: the delta conversion and
+# tail sampling need every point of a series, and every span of a trace, on one instance.
+receivers:
+  otlp:
+    protocols:
+      grpc: {}
+      http: {}
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_percentage: 80
+    spike_limit_percentage: 20
+  batch: {}
+  # Vendor branch only: delta-only or delta-preferred backends (for example Dynatrace).
+  # Min and max are lost for histograms in this conversion.
+  cumulativetodelta: {}
+
+connectors:
+  forward/vendor: {}
+  forward/open: {}
+
+exporters:
+  # Replace with the exporter for your source backend (datadog, otlphttp to Dynatrace or New Relic, ...).
+  otlphttp/vendor:
+    endpoint: ${env:VENDOR_OTLP_ENDPOINT}
+    headers:
+      authorization: ${env:VENDOR_OTLP_AUTH}
+    sending_queue:
+      enabled: true
+      storage: file_storage/vendor
+  # The open backend: Mimir, Grafana Cloud, or any OTLP-accepting store.
+  otlphttp/open:
+    endpoint: ${env:OPEN_OTLP_ENDPOINT}
+    sending_queue:
+      enabled: true
+      storage: file_storage/open
+
+extensions:
+  file_storage/vendor:
+    directory: /var/lib/otelcol/queue-vendor
+  file_storage/open:
+    directory: /var/lib/otelcol/queue-open
+
+service:
+  extensions: [file_storage/vendor, file_storage/open]
+  pipelines:
+    metrics/in:
+      receivers: [otlp]
+      processors: [memory_limiter]
+      exporters: [forward/vendor, forward/open]
+    metrics/vendor:
+      receivers: [forward/vendor]
+      processors: [cumulativetodelta, batch]
+      exporters: [otlphttp/vendor]
+    metrics/open:
+      receivers: [forward/open]
+      processors: [batch]
+      exporters: [otlphttp/open]
+  # Traces and logs follow the same shape. For traces, tail-sample in a tier BEFORE this
+  # split so both branches receive the same sampled set.

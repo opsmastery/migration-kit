@@ -1,0 +1,20 @@
+# Lab Prometheus: receives the open branch over OTLP and scrapes the gateway's
+# own metrics (otelcol_exporter_sent_* per branch).
+global:
+  scrape_interval: 15s
+
+otlp:
+  # Keep these resource attributes as labels, so lab data can be selected
+  # without joining target_info.
+  promote_resource_attributes:
+    - service.namespace
+    - deployment.environment.name
+
+storage:
+  tsdb:
+    out_of_order_time_window: 10m
+
+scrape_configs:
+  - job_name: opsmk-lab-gateway
+    static_configs:
+      - targets: ["gateway:8888"]

@@ -1,0 +1,29 @@
+# build output
+bin/
+dist/
+*.test
+*.out
+coverage.*
+
+# local-only: AI session setup, never committed
+CLAUDE.md
+CLAUDE.local.md
+SESSION_PROMPT.md
+.claude/
+
+# secrets and local config
+.env
+.env.*
+*.local.yaml
+omk.local.yaml
+opsmk.local.yaml
+
+# real customer data must never be committed; synthetic fixtures live in testdata/
+snapshots/
+parity-runs/
+packs.local/
+
+# editors and OS
+.DS_Store
+.idea/
+.vscode/

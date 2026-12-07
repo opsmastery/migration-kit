@@ -1,0 +1,44 @@
+# LAB_MODE=local: the lab's own open backend. Prometheus (OTLP receiver on),
+# Loki, Tempo and Grafana with provisioned data sources.
+services:
+  prometheus:
+    image: docker.io/prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-otlp-receiver
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ./backends/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["127.0.0.1:${PROMETHEUS_PORT:-19090}:9090"]
+    restart: unless-stopped
+
+  loki:
+    image: docker.io/grafana/loki:3.7.11
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    restart: unless-stopped
+
+  tempo:
+    image: docker.io/grafana/tempo:2.10.10
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    # Tempo's image runs as uid 10001; a tmpfs avoids volume ownership issues.
+    # Traces do not survive a restart, which is fine for the lab.
+    tmpfs: ["/var/tempo:uid=10001,gid=10001"]
+    volumes:
+      - ./backends/tempo.yaml:/etc/tempo/tempo.yaml:ro
+    restart: unless-stopped
+
+  grafana:
+    image: docker.io/grafana/grafana:13.3.2
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./backends/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports: ["127.0.0.1:${GRAFANA_PORT:-13000}:3000"]
+    depends_on: [prometheus, loki, tempo]
+    restart: unless-stopped
+
+  gateway:
+    depends_on: [prometheus, loki, tempo]

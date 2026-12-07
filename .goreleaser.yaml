@@ -1,0 +1,39 @@
+version: 2
+project_name: opsmk
+
+# CGO stays off so the binary is static and cross-compiles cleanly (docs/adr/0005).
+builds:
+  - id: opsmk
+    main: ./cmd/opsmk
+    binary: opsmk
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin]
+    goarch: [amd64, arm64]
+    ldflags:
+      - -s -w -X github.com/opsmastery/migration-kit/internal/cli.version={{.Version}}
+
+archives:
+  - formats: [tar.gz]
+    name_template: "opsmk_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: checksums.txt
+
+sboms:
+  - artifacts: archive
+
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    certificate: "${artifact}.pem"
+    signature: "${artifact}.sig"
+    args:
+      - sign-blob
+      - --yes
+      - --output-certificate=${certificate}
+      - --output-signature=${signature}
+      - ${artifact}
+
+changelog:
+  disable: true

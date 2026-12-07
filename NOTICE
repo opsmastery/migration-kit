@@ -1,0 +1,9 @@
+Observability Migration Kit
+Copyright 2026 Ops Mastery
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+Datadog, Dynatrace, New Relic, Splunk, Grafana, Prometheus, Perses, OpenTelemetry
+and other product names are trademarks of their respective owners. They are used
+here only to identify the systems this tool reads from or writes to. This project
+is not affiliated with or endorsed by any of them.

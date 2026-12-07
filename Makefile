@@ -1,0 +1,52 @@
+# Makefile for Observability Migration Kit
+
+.PHONY: all build test vet lint guard spec-check ci clean integration-test datadog-test check-go ci-check
+
+# Default target
+all: ci
+
+# Run all checks
+ci: vet test lint guard spec-check
+
+# Fail if business content has leaked into the repo (ADR 0007)
+guard:
+	bash scripts/no-business-guard.sh
+
+# Fail if docs/SPEC.md was edited by hand
+spec-check:
+	bash scripts/check-spec-hash.sh
+
+# Build the binary
+build:
+	go build -o bin/opsmk ./cmd/opsmk
+
+# Run tests
+test:
+	go test ./...
+
+# Run vet
+vet:
+	go vet ./...
+
+# Run lint
+lint:
+	golangci-lint run ./...
+
+# Clean build artifacts
+clean:
+	rm -rf bin/
+
+# Run integration tests (requires Datadog credentials)
+integration-test:
+	go test -v -tags=integration ./internal/source/...
+
+# Run specific tests for datadog package
+datadog-test:
+	go test -v ./internal/source/
+
+# Check if go is available
+check-go:
+	@which go > /dev/null || (echo "ERROR: Go is not installed or not in PATH"; exit 1)
+
+# Run all checks with go check
+ci-check: check-go ci

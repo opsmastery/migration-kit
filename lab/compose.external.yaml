@@ -1,0 +1,13 @@
+# LAB_MODE=external: send the open branch to an existing backend stack.
+# The gateway and the verify tool join that stack's network, so its services
+# are reached by name (for example mimir, loki, grafana).
+services:
+  gateway:
+    networks: [default, backend]
+  verify:
+    networks: [backend]
+
+networks:
+  backend:
+    external: true
+    name: ${BACKEND_NETWORK:?set BACKEND_NETWORK to the existing stack's network}

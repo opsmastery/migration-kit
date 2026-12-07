@@ -1,0 +1,75 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/spf13/cobra"
+
+	"github.com/opsmastery/migration-kit/internal/source/datadog"
+)
+
+func extractCmd() *cobra.Command {
+	var sourceName, output string
+	cmd := &cobra.Command{
+		Use:   "extract",
+		Short: "Read dashboards, monitors and SLOs from a source into a local snapshot (read-only)",
+		Long: `Extract reads dashboards, monitors and SLOs from a vendor's documented APIs.
+It is read-only and requires customer-authorized credentials.
+
+Credentials are read from the environment, never from flags:
+  datadog: DATADOG_API_KEY and DATADOG_APP_KEY`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return extractRun(cmd.Context(), sourceName, output, cmd.OutOrStdout())
+		},
+	}
+	cmd.Flags().StringVar(&sourceName, "source", "datadog", "source system to extract from (datadog)")
+	cmd.Flags().StringVarP(&output, "output", "o", "snapshot.json", "file to write the snapshot to")
+	return cmd
+}
+
+func extractRun(ctx context.Context, sourceName, output string, out io.Writer) error {
+	switch sourceName {
+	case "datadog":
+		return extractDatadog(ctx, output, out)
+	default:
+		return fmt.Errorf("unsupported source %q (supported: datadog)", sourceName)
+	}
+}
+
+func extractDatadog(ctx context.Context, output string, out io.Writer) error {
+	apiKey := os.Getenv("DATADOG_API_KEY")
+	appKey := os.Getenv("DATADOG_APP_KEY")
+	if apiKey == "" {
+		return fmt.Errorf("DATADOG_API_KEY environment variable is required")
+	}
+	if appKey == "" {
+		return fmt.Errorf("DATADOG_APP_KEY environment variable is required")
+	}
+
+	snapshot, err := datadog.NewClient(apiKey, appKey).Snapshot(ctx)
+	if err != nil {
+		return fmt.Errorf("extract from Datadog: %w", err)
+	}
+
+	f, err := os.Create(output)
+	if err != nil {
+		return fmt.Errorf("create output file: %w", err)
+	}
+	enc := json.NewEncoder(f)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(snapshot); err != nil {
+		_ = f.Close()
+		return fmt.Errorf("write snapshot: %w", err)
+	}
+	if err := f.Close(); err != nil {
+		return fmt.Errorf("write snapshot: %w", err)
+	}
+
+	_, _ = fmt.Fprintf(out, "Extracted %d assets from Datadog to %s\n", len(snapshot.Assets), output)
+	return nil
+}
