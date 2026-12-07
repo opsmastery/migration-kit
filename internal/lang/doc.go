@@ -3,5 +3,6 @@
 // and graded; none rewrites strings with regular expressions. PromQL and
 // LogQL come from the upstream parsers. Milestones M1, M5, M6.
 //
-// Not implemented yet; see docs/PLAN.md.
+// datadogq (M1) parses a subset of Datadog metric queries; the others are
+// not implemented yet. See docs/PLAN.md.
 package lang
