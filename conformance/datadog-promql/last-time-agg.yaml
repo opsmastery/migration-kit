@@ -1,0 +1,7 @@
+name: "last becomes last_over_time"
+source:
+  query: "last(last_1h):sum:backup.age{*} > 86400"
+expected:
+  expr: "last_over_time((sum(backup_age))[1h:1m]) > 86400"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

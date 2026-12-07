@@ -1,0 +1,7 @@
+name: "Wildcard scope has no matchers"
+source:
+  query: "avg(last_5m):sum:jobs.running{*} > 3"
+expected:
+  expr: "avg_over_time((sum(jobs_running))[5m:1m]) > 3"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

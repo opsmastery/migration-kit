@@ -1,0 +1,7 @@
+name: "abs maps to abs"
+source:
+  query: "avg(last_5m):abs(avg:balance.drift{*}) > 2"
+expected:
+  expr: "avg_over_time((abs(avg(balance_drift)))[5m:1m]) > 2"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

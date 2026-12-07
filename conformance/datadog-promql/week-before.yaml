@@ -1,0 +1,7 @@
+name: "week_before becomes offset 1w"
+source:
+  query: "avg(last_1h):sum:visits{*} / week_before(sum:visits{*}) < 0.5"
+expected:
+  expr: "avg_over_time((sum(visits) / sum(visits offset 1w))[1h:1m]) < 0.5"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

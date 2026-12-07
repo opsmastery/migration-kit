@@ -1,0 +1,7 @@
+name: "fill is dropped with a note"
+source:
+  query: "avg(last_5m):sum:batch.done{*}.fill(zero) < 1"
+expected:
+  expr: "avg_over_time((sum(batch_done))[5m:1m]) < 1"
+  grade: approximate
+  notes: [FILL_DROPPED, METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

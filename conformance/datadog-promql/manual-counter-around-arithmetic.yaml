@@ -1,0 +1,6 @@
+name: "as_count over arithmetic is ambiguous"
+source:
+  query: "sum(last_5m):(sum:a{*} + sum:b{*}).as_count() > 1"
+expected:
+  grade: manual
+  notes: [UNSUPPORTED_COMBINATION]

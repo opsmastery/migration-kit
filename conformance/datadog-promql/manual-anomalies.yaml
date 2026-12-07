@@ -1,0 +1,6 @@
+name: "anomalies() has no PromQL equivalent"
+source:
+  query: "avg(last_1h):anomalies(avg:disk.used{*}, 'basic', 2) >= 1"
+expected:
+  grade: manual
+  notes: [UNSUPPORTED_FUNCTION]

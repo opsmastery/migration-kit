@@ -1,0 +1,7 @@
+name: "clamp_min maps to clamp_min"
+source:
+  query: "avg(last_5m):clamp_min(avg:headroom{*}, 0) < 5"
+expected:
+  expr: "avg_over_time((clamp_min(avg(headroom), 0))[5m:1m]) < 5"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

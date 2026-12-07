@@ -1,0 +1,7 @@
+name: "rollup on a gauge becomes an _over_time function"
+source:
+  query: "avg(last_10m):avg:room.temp{*}.rollup(max, 300) > 40"
+expected:
+  expr: "avg_over_time((avg(max_over_time(room_temp[5m])))[10m:1m]) > 40"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, ROLLUP_ALIGNMENT, TIME_AGG_SUBQUERY]

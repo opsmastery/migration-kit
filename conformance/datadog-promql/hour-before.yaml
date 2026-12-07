@@ -1,0 +1,7 @@
+name: "hour_before becomes offset 1h"
+source:
+  query: "avg(last_5m):sum:queue.in{*} - hour_before(sum:queue.in{*}) > 50"
+expected:
+  expr: "avg_over_time((sum(queue_in) - sum(queue_in offset 1h))[5m:1m]) > 50"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

@@ -1,0 +1,7 @@
+name: "Both sides grouped the same way"
+source:
+  query: "avg(last_5m):sum:errors{*} by {service} / sum:requests{*} by {service} > 0.05"
+expected:
+  expr: "avg_over_time((sum by (service) (errors) / sum by (service) (requests))[5m:1m]) > 0.05"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

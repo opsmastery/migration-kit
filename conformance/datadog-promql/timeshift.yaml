@@ -1,0 +1,7 @@
+name: "timeshift into the past becomes offset"
+source:
+  query: "avg(last_5m):timeshift(avg:cache.hits{*}, -1800) > 10"
+expected:
+  expr: "avg_over_time((avg(cache_hits offset 30m))[5m:1m]) > 10"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

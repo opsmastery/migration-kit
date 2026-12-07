@@ -1,0 +1,6 @@
+name: "Sides grouped differently"
+source:
+  query: "avg(last_5m):sum:errors{*} by {host} / sum:requests{*} > 0.1"
+expected:
+  grade: manual
+  notes: [VECTOR_MATCH_UNCLEAR]

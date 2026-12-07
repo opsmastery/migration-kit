@@ -425,7 +425,7 @@ func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
 	if !mapped {
 		t.note(NoteMetricNameUnmapped, "Datadog metric %q was written as %q without a mapping; metric and tag names are assumed to match the target.", metric.Name, name)
 	}
-	matchers := []*labels.Matcher{labels.MustNewMatcher(labels.MatchEqual, labels.MetricName, name)}
+	matchers := []*labels.Matcher{labels.MustNewMatcher(labels.MatchEqual, model.MetricNameLabel, name)}
 	keys := make([]string, 0, len(metric.Labels))
 	for k := range metric.Labels {
 		keys = append(keys, k)
@@ -486,12 +486,13 @@ func sanitise(s string, metric bool) string {
 	for i, r := range s {
 		ok := r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') ||
 			(i > 0 && r >= '0' && r <= '9') || (metric && r == ':')
-		if ok {
+		switch {
+		case ok:
 			b.WriteRune(r)
-		} else if i == 0 && r >= '0' && r <= '9' {
+		case i == 0 && r >= '0' && r <= '9':
 			b.WriteString("_")
 			b.WriteRune(r)
-		} else {
+		default:
 			b.WriteByte('_')
 		}
 	}

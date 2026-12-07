@@ -1,0 +1,8 @@
+name: "Log monitors are left to the reader's note"
+source:
+  query: "sum:a{*} > 1"
+  monitor:
+    type: "log alert"
+expected:
+  grade: manual
+  notes: []

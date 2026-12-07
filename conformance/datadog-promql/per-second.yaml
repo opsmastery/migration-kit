@@ -1,0 +1,7 @@
+name: "per_second becomes rate"
+source:
+  query: "avg(last_5m):per_second(sum:orders.placed{*}) < 1"
+expected:
+  expr: "avg_over_time((sum(rate(orders_placed[1m])))[5m:1m]) < 1"
+  grade: approximate
+  notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, TIME_AGG_SUBQUERY]

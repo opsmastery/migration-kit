@@ -1,0 +1,7 @@
+name: "as_count with rollup(sum) is increase over the rollup"
+source:
+  query: "sum(last_30m):sum:payments.failed{*}.as_count().rollup(sum, 300) > 10"
+expected:
+  expr: "sum_over_time((sum(increase(payments_failed[5m])))[30m:1m]) > 10"
+  grade: approximate
+  notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, ROLLUP_ALIGNMENT, TIME_AGG_SUBQUERY]

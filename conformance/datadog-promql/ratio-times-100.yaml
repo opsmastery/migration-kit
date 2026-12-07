@@ -1,0 +1,7 @@
+name: "Ratio of two sums as a percentage"
+source:
+  query: "max(last_15m):sum:a{*} / sum:b{*} * 100 >= 5"
+expected:
+  expr: "max_over_time((sum(a) / sum(b) * 100)[15m:1m]) >= 5"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]

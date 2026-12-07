@@ -1,0 +1,10 @@
+name: "Counter summed over a window with as_count"
+source:
+  query: "sum(last_10m):sum:http.requests{status:500}.as_count() > 100"
+  monitor:
+    thresholds:
+      critical: 100
+expected:
+  expr: "sum_over_time((sum(increase(http_requests{status=\"500\"}[1m])))[10m:1m]) > 100"
+  grade: approximate
+  notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, TIME_AGG_SUBQUERY]
