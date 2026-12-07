@@ -1,54 +1,51 @@
-# Datadog Query Parser Examples
+# Datadog query parser examples
 
-## Simple Metrics
+These are synthetic examples. `internal/lang/datadogq_test.go` holds the full expected trees.
+
+## Parsed
+
 ```
 system.cpu.user{host:host1}
+sum:system.cpu.user{env:prod} by {host,az}
+p95:trace.http.request{*}
+sum:http.requests{*}.as_count().rollup(sum, 60)
+top(avg:a{*} by {host}, 10, 'mean', 'desc')
+(sum:errors{*} - sum:retries{*}) / sum:requests{*} * 100
+avg(last_5m):avg:system.cpu.user{env:prod} by {host} > 80
 ```
 
-## Functions
-```
-avg:sum:system.cpu.user{host:host1}
-```
+Tree for `avg(last_1h):sum:system.cpu.user{host:host1} > 80`:
 
-## Time Windows
-```
-last_1h:sum:system.cpu.user{host:host1}
-```
-
-## Complex Queries
-```
-avg:last_1h:system.cpu.user{host:host1,env:prod}
-```
-
-## Expected Parsed Structure
-
-For `avg:last_1h:system.cpu.user{host:host1,env:prod}`:
 ```json
 {
-  "kind": "func",
-  "name": "avg",
-  "value": "avg:last_1h:system.cpu.user{host:host1,env:prod}",
+  "kind": "binary",
+  "name": ">",
   "args": [
     {
-      "kind": "func",
-      "name": "last_1h",
-      "value": "last_1h:system.cpu.user{host:host1,env:prod}",
+      "kind": "aggregate",
+      "name": "avg",
+      "labels": { "window": "last_1h" },
       "args": [
         {
-          "kind": "metric",
-          "name": "system.cpu.user",
-          "value": "system.cpu.user{host:host1,env:prod}",
-          "labels": {
-            "host": "host1",
-            "env": "prod"
-          }
+          "kind": "aggregate",
+          "name": "sum",
+          "args": [
+            { "kind": "metric", "name": "system.cpu.user", "labels": { "host": "host1" } }
+          ]
         }
-      ],
-      "labels": {
-        "time_window": "1h"
-      }
-    }
-  ],
-  "labels": {}
+      ]
+    },
+    { "kind": "number", "value": "80" }
+  ]
 }
+```
+
+## Rejected (asset stays manual with a QUERY_PARSE_ERROR note)
+
+```
+avg:sum:system.cpu.user{host:host1}      # not Datadog syntax
+last_1h:sum:system.cpu.user{*}           # window without agg(...)
+sum:system.cpu.user{!env:prod}           # negated filter
+sum:system.cpu.user{host:web-*}          # wildcard filter
+sum:system.cpu.user                      # missing tag block
 ```

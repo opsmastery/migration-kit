@@ -10,151 +10,149 @@ import (
 	"github.com/opsmastery/migration-kit/internal/lang"
 )
 
+// Note codes written by gradeQueries.
+const (
+	noteNoQuery       = "NO_QUERY"
+	noteNotMetric     = "QUERY_NOT_METRIC"
+	noteParseError    = "QUERY_PARSE_ERROR"
+	noteParsedPartial = "QUERY_PARSED_UNVERIFIED"
+)
+
 // monitorToAsset converts a Datadog monitor to an IR asset.
-func (c *Client) monitorToAsset(ctx context.Context, monitor Monitor) (*ir.Asset, error) {
-	asset := &ir.Asset{
-		ID:    fmt.Sprintf("datadog-monitor-%s", monitor.ID),
-		Kind:  ir.KindMonitor,
-		Title: monitor.Name,
-		Origin: ir.Origin{
-			Vendor: "datadog",
-			ID:     monitor.ID,
-			Name:   monitor.Name,
-			URL:    fmt.Sprintf("https://app.datadoghq.com/monitors/%s", monitor.ID),
-		},
-		Queries: []ir.Query{
-			{
-				Language: "datadog-query",
-				Text:     monitor.Query,
-			},
-		},
-		Grade: ir.GradeManual, // Default to manual until we can parse the query
-		Notes: []ir.Note{},
-	}
-
-	// Try to parse the query and add it to the asset
-	if monitor.Query != "" {
-		expr, err := lang.ParseDatadogQuery(monitor.Query)
-		if err == nil {
-			asset.Queries[0].Expr = expr
-			asset.Grade = ir.GradeApproximate // We can at least parse some parts
-		} else {
-			// Even if parsing fails, we keep the raw query for debugging
-			asset.Notes = append(asset.Notes, ir.Note{
-				Code:    "QUERY_PARSE_ERROR",
-				Message: fmt.Sprintf("Failed to parse Datadog query: %v", err),
-			})
-		}
-	}
-
-	// Add raw data for debugging and future parsing
-	raw, err := json.Marshal(monitor)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal monitor: %w", err)
-	}
-	asset.Raw = raw
-
-	return asset, nil
+func (c *Client) monitorToAsset(_ context.Context, monitor Monitor) (*ir.Asset, error) {
+	asset := newAsset(ir.KindMonitor, monitor.ID, monitor.Name, "https://app.datadoghq.com/monitors/%s")
+	addQuery(asset, monitor.Query, monitorSignal(monitor.Type))
+	gradeQueries(asset)
+	return asset, setRaw(asset, monitor)
 }
 
 // dashboardToAsset converts a Datadog dashboard to an IR asset.
-func (c *Client) dashboardToAsset(ctx context.Context, dashboard Dashboard) (*ir.Asset, error) {
-	asset := &ir.Asset{
-		ID:    fmt.Sprintf("datadog-dashboard-%s", dashboard.ID),
-		Kind:  ir.KindDashboard,
-		Title: dashboard.Name,
-		Origin: ir.Origin{
-			Vendor: "datadog",
-			ID:     dashboard.ID,
-			Name:   dashboard.Name,
-			URL:    fmt.Sprintf("https://app.datadoghq.com/dashboard/%s", dashboard.ID),
-		},
-		Queries: []ir.Query{},
-		Grade:   ir.GradeManual, // Default to manual
-		Notes:   []ir.Note{},
-	}
-
-	// Parse widget queries
+func (c *Client) dashboardToAsset(_ context.Context, dashboard Dashboard) (*ir.Asset, error) {
+	asset := newAsset(ir.KindDashboard, dashboard.ID, dashboard.Name, "https://app.datadoghq.com/dashboard/%s")
 	for _, widget := range dashboard.Widgets {
-		if widget.Query != "" {
-			query := ir.Query{
-				Language: "datadog-query",
-				Text:     widget.Query,
-			}
-			
-			// Try to parse the query
-			expr, err := lang.ParseDatadogQuery(widget.Query)
-			if err == nil {
-				query.Expr = expr
-				asset.Grade = ir.GradeApproximate // We can at least parse some parts
-			} else {
-				asset.Notes = append(asset.Notes, ir.Note{
-					Code:    "QUERY_PARSE_ERROR",
-					Message: fmt.Sprintf("Failed to parse Datadog query: %v", err),
-				})
-			}
-			
-			asset.Queries = append(asset.Queries, query)
-		}
+		addQuery(asset, widget.Query, widgetSignal(widget.Type))
 	}
-
-	// Add raw data for debugging and future parsing
-	raw, err := json.Marshal(dashboard)
-	if err != nil {
-		return nil, fmt.Errorf("failed to marshal dashboard: %w", err)
-	}
-	asset.Raw = raw
-
-	return asset, nil
+	gradeQueries(asset)
+	return asset, setRaw(asset, dashboard)
 }
 
 // sloToAsset converts a Datadog SLO to an IR asset.
-func (c *Client) sloToAsset(ctx context.Context, slo SLO) (*ir.Asset, error) {
-	asset := &ir.Asset{
-		ID:    fmt.Sprintf("datadog-slo-%s", slo.ID),
-		Kind:  ir.KindSLO,
-		Title: slo.Name,
+func (c *Client) sloToAsset(_ context.Context, slo SLO) (*ir.Asset, error) {
+	asset := newAsset(ir.KindSLO, slo.ID, slo.Name, "https://app.datadoghq.com/slo/%s")
+	if slo.Indicator != nil {
+		addQuery(asset, slo.Indicator.Query, sloSignal(slo.Indicator.Type))
+	}
+	gradeQueries(asset)
+	return asset, setRaw(asset, slo)
+}
+
+// newAsset builds an ungraded asset with its Datadog origin.
+func newAsset(kind ir.AssetKind, id, name, urlFormat string) *ir.Asset {
+	return &ir.Asset{
+		ID:    fmt.Sprintf("datadog-%s-%s", kind, id),
+		Kind:  kind,
+		Title: name,
 		Origin: ir.Origin{
 			Vendor: "datadog",
-			ID:     slo.ID,
-			Name:   slo.Name,
-			URL:    fmt.Sprintf("https://app.datadoghq.com/slo/%s", slo.ID),
+			ID:     id,
+			Name:   name,
+			URL:    fmt.Sprintf(urlFormat, id),
 		},
 		Queries: []ir.Query{},
-		Grade:   ir.GradeManual, // Default to manual
 		Notes:   []ir.Note{},
 	}
+}
 
-	// Add indicator query if it exists
-	if slo.Indicator != nil && slo.Indicator.Query != "" {
-		query := ir.Query{
-			Language: "datadog-query",
-			Text:     slo.Indicator.Query,
-		}
-		
-		// Try to parse the query
-		expr, err := lang.ParseDatadogQuery(slo.Indicator.Query)
-		if err == nil {
-			query.Expr = expr
-			asset.Grade = ir.GradeApproximate // We can at least parse some parts
-		} else {
-			asset.Notes = append(asset.Notes, ir.Note{
-				Code:    "QUERY_PARSE_ERROR",
-				Message: fmt.Sprintf("Failed to parse Datadog query: %v", err),
-			})
-		}
-		
-		asset.Queries = append(asset.Queries, query)
+// addQuery appends a non-empty source query to the asset.
+func addQuery(asset *ir.Asset, text string, signal ir.Signal) {
+	if text == "" {
+		return
 	}
+	asset.Queries = append(asset.Queries, ir.Query{Language: "datadog-query", Text: text, Signal: signal})
+}
 
-	// Add raw data for debugging and future parsing
-	raw, err := json.Marshal(slo)
+// gradeQueries parses every metric query on the asset and grades it.
+//
+// The asset is approximate only when it has queries and every one of them
+// parsed: nothing has been translated or checked against a target yet, so
+// it is never exact. Any query that is not a metric query or fails to parse
+// keeps the whole asset manual. Every outcome leaves a note, so the result
+// always passes ir.ValidateGraded.
+func gradeQueries(asset *ir.Asset) {
+	asset.Grade = ir.GradeManual
+	if len(asset.Queries) == 0 {
+		addNote(asset, noteNoQuery, "No query found; review by hand.")
+		return
+	}
+	allParsed := true
+	for i := range asset.Queries {
+		q := &asset.Queries[i]
+		if q.Signal != "" && q.Signal != ir.SignalMetrics {
+			allParsed = false
+			addNote(asset, noteNotMetric, fmt.Sprintf("Query %d reads %s, which the Datadog metric query parser does not handle.", i+1, q.Signal))
+			continue
+		}
+		expr, err := lang.ParseDatadogQuery(q.Text)
+		if err != nil {
+			allParsed = false
+			addNote(asset, noteParseError, fmt.Sprintf("Query %d could not be parsed: %v", i+1, err))
+			continue
+		}
+		q.Expr = expr
+	}
+	if allParsed {
+		asset.Grade = ir.GradeApproximate
+		addNote(asset, noteParsedPartial, "All queries parsed into the IR, but no translation has been checked against a target yet.")
+	}
+}
+
+func addNote(asset *ir.Asset, code, message string) {
+	asset.Notes = append(asset.Notes, ir.Note{Code: code, Message: message})
+}
+
+// setRaw stores the source object for later stages.
+func setRaw(asset *ir.Asset, v any) error {
+	raw, err := json.Marshal(v)
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal SLO: %w", err)
+		return fmt.Errorf("failed to marshal %s %s: %w", asset.Kind, asset.Origin.ID, err)
 	}
 	asset.Raw = raw
+	return nil
+}
 
-	return asset, nil
+// monitorSignal maps a Datadog monitor type to the signal its query reads.
+func monitorSignal(monitorType string) ir.Signal {
+	switch monitorType {
+	case "metric alert", "query alert":
+		return ir.SignalMetrics
+	case "log alert":
+		return ir.SignalLogs
+	case "trace-analytics alert", "apm alert":
+		return ir.SignalTraces
+	}
+	return ""
+}
+
+// widgetSignal maps a dashboard widget type to the signal its query reads.
+func widgetSignal(widgetType string) ir.Signal {
+	switch widgetType {
+	case "metric", "query_value", "timeseries", "toplist":
+		return ir.SignalMetrics
+	case "log_stream":
+		return ir.SignalLogs
+	}
+	return ""
+}
+
+// sloSignal maps an SLO indicator type to the signal its query reads.
+func sloSignal(indicatorType string) ir.Signal {
+	switch indicatorType {
+	case "metric", "monitor":
+		return ir.SignalMetrics
+	case "log":
+		return ir.SignalLogs
+	}
+	return ""
 }
 
 // Test functions for the Datadog client

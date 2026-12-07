@@ -1,56 +1,47 @@
-# Datadog Query Parser
+# lang
 
-This package implements a parser for Datadog query strings that converts them into the canonical IR expression tree format.
+Hand-written query parsers. Each one turns a vendor query into an `ir.Expr` tree. A query outside a parser's supported subset gets an error, never a guessed tree. The caller then grades the asset `manual` with a note.
 
-## Features
-
-- Parses simple metric queries like `system.cpu.user{host:host1}`
-- Parses function-based queries like `avg:sum:system.cpu.user{host:host1}`  
-- Parses time window queries like `last_1h:sum:system.cpu.user{host:host1}`
-- Handles complex nested queries with multiple functions and time windows
-- Extracts metric names and tags from queries
-- Provides proper error handling for malformed queries
-
-## Usage
+## Datadog metric queries (`datadogq.go`)
 
 ```go
-expr, err := lang.ParseDatadogQuery("avg:last_1h:system.cpu.user{host:host1}")
-if err != nil {
-    // handle error
-}
-
-// Use the parsed expression in the IR format
-fmt.Printf("Metric: %s\n", expr.Name)
-fmt.Printf("Kind: %s\n", expr.Kind)
+expr, err := lang.ParseDatadogQuery("avg(last_5m):sum:system.cpu.user{env:prod} by {host} > 80")
 ```
 
-## Supported Query Patterns
+A small lexer runs first. It keeps each `{...}` tag block as a single token, so the `:` inside `{key:value}` never reaches the parser. A recursive-descent parser then builds the tree.
 
-### Simple Metrics
-- `system.cpu.user{host:host1}`
+### Supported
 
-### Functions
-- `avg:sum:system.cpu.user{host:host1}`
-- `min:count:system.cpu.user{host:host1}`
-- `last_1h:sum:system.cpu.user{host:host1}`
+| Syntax | Example |
+| --- | --- |
+| Metric with tag filters | `system.cpu.user{host:a,env:prod}`, `system.cpu.user{*}` |
+| Space aggregator | `sum:`, `avg:`, `min:`, `max:`, percentiles `p50:` … `p99:` |
+| Group by | `sum:m{*} by {host,az}` |
+| Methods | `.as_count()`, `.as_rate()`, `.rollup(sum, 60)`, `.fill(null)` |
+| Functions | `abs`, `per_second`, `diff`, `top`, `timeshift`, `anomalies`, … (see `ddFunctions`) |
+| Arithmetic | `+ - * /` with normal precedence, parentheses, numbers |
+| Monitor prefix | `avg(last_5m):`, also `sum`, `min`, `max`, `last`; windows `last_<n><s\|m\|h\|d\|w>` |
+| Threshold | `> >= < <= == !=` followed by a number, which may be negative |
 
-### Complex Queries
-- `avg:last_1h:system.cpu.user{host:host1,env:prod}`
+### Not yet supported (returns an error)
 
-## IR Expression Structure
+- Negated (`!env:prod`), wildcard (`host:web-*`), bare (`production`) and boolean (`AND`/`OR`/`IN`) tag filters.
+- The same tag key given more than once.
+- `change(...)`/`pct_change(...)` monitors, log/trace/event queries, formulas with named queries.
 
-The parser generates expressions with the following structure:
-- `ExprKind`: Either `metric`, `func`, or other node types
-- `Name`: The function or metric name 
-- `Value`: The original query string
-- `Args`: Child expressions (for functions)
-- `Labels`: Key-value pairs from tags and metadata
+### Tree shapes
 
-## Testing
+| Node | Shape |
+| --- | --- |
+| metric | `{kind: metric, name: "system.cpu.user", labels: {env: prod}}`; labels are nil for `{*}` |
+| space aggregate | `{kind: aggregate, name: "sum", args: [metric, {kind: string, value: "host"}…]}`, where any args after the metric are the group-by keys |
+| time aggregate | `{kind: aggregate, name: "avg", labels: {window: "last_5m"}, args: [expr]}` |
+| function / method | `{kind: func, name: "rollup", args: [receiver, {kind: string, value: "sum"}, {kind: number, value: "60"}]}` |
+| operator / threshold | `{kind: binary, name: ">", args: [lhs, {kind: number, value: "80"}]}` |
 
-Run the tests with:
+## Demo
+
 ```bash
-go test ./internal/lang/
+make demo                                    # built-in examples
+go run ./cmd/datadogq_demo 'sum:a{env:prod}'  # your own query
 ```
-
-The parser includes comprehensive tests covering various query formats and edge cases.

@@ -1,6 +1,6 @@
 # Makefile for Observability Migration Kit
 
-.PHONY: all build test vet lint guard spec-check ci clean integration-test datadog-test check-go ci-check demo
+.PHONY: all build test vet lint guard spec-check ci clean integration-test datadog-test demo check-go ci-check
 
 # Default target
 all: ci
@@ -42,11 +42,11 @@ integration-test:
 
 # Run specific tests for datadog package
 datadog-test:
-	go test -v ./internal/source/
+	go test -v ./internal/source/datadog/...
 
-# Run parser demo
+# Print parsed IR trees for example Datadog queries
 demo:
-	go run ./internal/lang/datadogq_demo.go
+	go run ./cmd/datadogq_demo
 
 # Check if go is available
 check-go:
