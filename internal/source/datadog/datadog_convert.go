@@ -7,6 +7,7 @@ import (
 	"fmt"
 
 	"github.com/opsmastery/migration-kit/internal/ir"
+	"github.com/opsmastery/migration-kit/internal/lang"
 )
 
 // monitorToAsset converts a Datadog monitor to an IR asset.
@@ -29,6 +30,21 @@ func (c *Client) monitorToAsset(ctx context.Context, monitor Monitor) (*ir.Asset
 		},
 		Grade: ir.GradeManual, // Default to manual until we can parse the query
 		Notes: []ir.Note{},
+	}
+
+	// Try to parse the query and add it to the asset
+	if monitor.Query != "" {
+		expr, err := lang.ParseDatadogQuery(monitor.Query)
+		if err == nil {
+			asset.Queries[0].Expr = expr
+			asset.Grade = ir.GradeApproximate // We can at least parse some parts
+		} else {
+			// Even if parsing fails, we keep the raw query for debugging
+			asset.Notes = append(asset.Notes, ir.Note{
+				Code:    "QUERY_PARSE_ERROR",
+				Message: fmt.Sprintf("Failed to parse Datadog query: %v", err),
+			})
+		}
 	}
 
 	// Add raw data for debugging and future parsing
@@ -54,23 +70,30 @@ func (c *Client) dashboardToAsset(ctx context.Context, dashboard Dashboard) (*ir
 			URL:    fmt.Sprintf("https://app.datadoghq.com/dashboard/%s", dashboard.ID),
 		},
 		Queries: []ir.Query{},
-		Grade:   ir.GradeManual, // Default to manual until we can parse the queries
+		Grade:   ir.GradeManual, // Default to manual
 		Notes:   []ir.Note{},
 	}
 
-	// Add widget queries if they exist
+	// Parse widget queries
 	for _, widget := range dashboard.Widgets {
 		if widget.Query != "" {
 			query := ir.Query{
 				Language: "datadog-query",
 				Text:     widget.Query,
 			}
-
-			// If this is a metric widget, we can identify the signal type
-			if widget.Type == "metric" || widget.Type == "query_value" {
-				query.Signal = ir.SignalMetrics
+			
+			// Try to parse the query
+			expr, err := lang.ParseDatadogQuery(widget.Query)
+			if err == nil {
+				query.Expr = expr
+				asset.Grade = ir.GradeApproximate // We can at least parse some parts
+			} else {
+				asset.Notes = append(asset.Notes, ir.Note{
+					Code:    "QUERY_PARSE_ERROR",
+					Message: fmt.Sprintf("Failed to parse Datadog query: %v", err),
+				})
 			}
-
+			
 			asset.Queries = append(asset.Queries, query)
 		}
 	}
@@ -98,7 +121,7 @@ func (c *Client) sloToAsset(ctx context.Context, slo SLO) (*ir.Asset, error) {
 			URL:    fmt.Sprintf("https://app.datadoghq.com/slo/%s", slo.ID),
 		},
 		Queries: []ir.Query{},
-		Grade:   ir.GradeManual, // Default to manual until we can parse the query
+		Grade:   ir.GradeManual, // Default to manual
 		Notes:   []ir.Note{},
 	}
 
@@ -108,15 +131,19 @@ func (c *Client) sloToAsset(ctx context.Context, slo SLO) (*ir.Asset, error) {
 			Language: "datadog-query",
 			Text:     slo.Indicator.Query,
 		}
-
-		// Determine signal type based on indicator type
-		switch slo.Indicator.Type {
-		case "metric", "monitor":
-			query.Signal = ir.SignalMetrics
-		case "log":
-			query.Signal = ir.SignalLogs
+		
+		// Try to parse the query
+		expr, err := lang.ParseDatadogQuery(slo.Indicator.Query)
+		if err == nil {
+			query.Expr = expr
+			asset.Grade = ir.GradeApproximate // We can at least parse some parts
+		} else {
+			asset.Notes = append(asset.Notes, ir.Note{
+				Code:    "QUERY_PARSE_ERROR",
+				Message: fmt.Sprintf("Failed to parse Datadog query: %v", err),
+			})
 		}
-
+		
 		asset.Queries = append(asset.Queries, query)
 	}
 
