@@ -1,0 +1,594 @@
+// Package prometheus writes Prometheus alerting rules (PromQL) from ir assets.
+//
+// See docs/design/promql-writer.md for the mapping, grading and output shape.
+package prometheus
+
+import (
+	"errors"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/prometheus/common/model"
+	"github.com/prometheus/prometheus/model/labels"
+	"github.com/prometheus/prometheus/promql/parser"
+
+	"github.com/opsmastery/migration-kit/internal/ir"
+)
+
+// Note codes written by the PromQL writer.
+const (
+	NoteMetricNameUnmapped     = "METRIC_NAME_UNMAPPED"
+	NoteLabelNameSanitised     = "LABEL_NAME_SANITISED"
+	NoteDefaultSpaceAggAvg     = "DEFAULT_SPACE_AGG_AVG"
+	NoteMetricTypeAssumedGauge = "METRIC_TYPE_ASSUMED_GAUGE"
+	NoteCounterAssumed         = "COUNTER_ASSUMED"
+	NoteRollupAlignment        = "ROLLUP_ALIGNMENT"
+	NoteFillDropped            = "FILL_DROPPED"
+	NoteDiffAsDelta            = "DIFF_AS_DELTA"
+	NoteTimeAggSubquery        = "TIME_AGG_SUBQUERY"
+	NoteVectorMatchUnclear     = "VECTOR_MATCH_UNCLEAR"
+	NoteUnsupportedFunction    = "UNSUPPORTED_FUNCTION"
+	NoteUnsupportedCombination = "UNSUPPORTED_COMBINATION"
+	NoteNotAMetricQuery        = "NOT_A_METRIC_QUERY"
+	NoteNoThreshold            = "NO_THRESHOLD"
+	NoteThresholdMismatch      = "THRESHOLD_MISMATCH"
+	NoteNoDataNotTranslated    = "NO_DATA_ALERT_NOT_TRANSLATED"
+	NoteUnexpectedQueryCount   = "UNEXPECTED_QUERY_COUNT"
+	NoteUnverified             = "TRANSLATION_UNVERIFIED"
+)
+
+// NameMapper maps a Datadog metric name to a Prometheus metric name.
+// mapped is false when no mapping was found and the name was only sanitised.
+type NameMapper interface {
+	MapMetric(datadogName string) (promName string, mapped bool)
+}
+
+// SanitisingMapper is the default NameMapper: it replaces characters that are
+// not valid in a Prometheus metric name with '_' and reports mapped=false.
+type SanitisingMapper struct{}
+
+// MapMetric implements NameMapper.
+func (SanitisingMapper) MapMetric(name string) (string, bool) {
+	return sanitise(name, true), false
+}
+
+// Options configures the writer.
+type Options struct {
+	// Names maps metric names. Default: SanitisingMapper.
+	Names NameMapper
+	// Step is the subquery step and the default range for range functions.
+	// Default: 1m.
+	Step time.Duration
+}
+
+func (o Options) withDefaults() Options {
+	if o.Names == nil {
+		o.Names = SanitisingMapper{}
+	}
+	if o.Step <= 0 {
+		o.Step = time.Minute
+	}
+	return o
+}
+
+// Translate converts a parsed Datadog query into PromQL.
+//
+// A construct with no safe translation gives grade manual, an empty string and
+// a note; err is only returned for a nil tree or a writer bug (output that
+// fails the round-trip check). The best grade is approximate: exact needs
+// conformance evidence over fixture data, which does not exist yet.
+func Translate(expr *ir.Expr, opts Options) (promql string, notes []ir.Note, g ir.Grade, err error) {
+	if expr == nil {
+		return "", nil, "", errors.New("prometheus: nil expression")
+	}
+	t := newTranslator(opts)
+	n, err := t.translate(*expr, rangeMode{})
+	if err != nil {
+		if errors.Is(err, errUnsupported) {
+			return "", t.blockers, ir.GradeManual, nil
+		}
+		return "", nil, "", err
+	}
+	promql, err = finish(n.expr)
+	if err != nil {
+		return "", nil, "", err
+	}
+	return promql, t.notes, t.grade(), nil
+}
+
+// errUnsupported stops translation when a construct has no safe mapping. The
+// reason is already recorded as a note.
+var errUnsupported = errors.New("unsupported")
+
+type translator struct {
+	opts  Options
+	notes []ir.Note
+	// blockers are the notes that made the translation manual. A manual
+	// result reports only these, not the assumptions collected before.
+	blockers []ir.Note
+}
+
+func newTranslator(opts Options) *translator {
+	return &translator{opts: opts.withDefaults()}
+}
+
+func (t *translator) note(code, format string, args ...any) {
+	n := ir.Note{Code: code, Message: fmt.Sprintf(format, args...)}
+	for _, have := range t.notes {
+		if have == n {
+			return
+		}
+	}
+	t.notes = append(t.notes, n)
+}
+
+// unsupported records a blocking note and returns errUnsupported.
+func (t *translator) unsupported(code, format string, args ...any) error {
+	t.blockers = append(t.blockers, ir.Note{Code: code, Message: fmt.Sprintf(format, args...)})
+	return errUnsupported
+}
+
+// grade is approximate for any finished translation: every leaf records an
+// assumption, and exact is not allowed without conformance evidence.
+func (t *translator) grade() ir.Grade {
+	if len(t.notes) == 0 {
+		t.note(NoteUnverified, "Translation has not been checked against fixture data.")
+	}
+	return ir.GradeApproximate
+}
+
+// node is a translated subtree.
+type node struct {
+	expr   parser.Expr
+	scalar bool
+	groups []string // group-by labels of a vector result, sorted
+}
+
+// rangeMode carries range functions written after a space aggregator down to
+// the metric selector, where PromQL needs them.
+type rangeMode struct {
+	counter     string // "", "rate", "count" or "delta"
+	counterFrom string // Datadog name that set counter, for notes
+	rollup      string // "", or avg/sum/min/max/count
+	rollupRange time.Duration
+	offset      time.Duration
+}
+
+func (m rangeMode) pending() bool { return m.counter != "" || m.rollup != "" }
+
+func (m rangeMode) describe() string {
+	var parts []string
+	if m.counter != "" {
+		parts = append(parts, m.counterFrom)
+	}
+	if m.rollup != "" {
+		parts = append(parts, "rollup("+m.rollup+")")
+	}
+	return strings.Join(parts, " and ")
+}
+
+var spaceAggs = map[string]parser.ItemType{"avg": parser.AVG, "sum": parser.SUM, "min": parser.MIN, "max": parser.MAX}
+
+var timeAggFuncs = map[string]string{
+	"avg": "avg_over_time", "sum": "sum_over_time", "min": "min_over_time",
+	"max": "max_over_time", "last": "last_over_time",
+}
+
+var rollupFuncs = map[string]string{
+	"avg": "avg_over_time", "sum": "sum_over_time", "min": "min_over_time",
+	"max": "max_over_time", "count": "count_over_time",
+}
+
+var binaryOps = map[string]parser.ItemType{
+	"+": parser.ADD, "-": parser.SUB, "*": parser.MUL, "/": parser.DIV,
+	">": parser.GTR, ">=": parser.GTE, "<": parser.LSS, "<=": parser.LTE,
+	"==": parser.EQLC, "!=": parser.NEQ,
+}
+
+var offsetFuncs = map[string]time.Duration{
+	"hour_before": time.Hour, "day_before": 24 * time.Hour, "week_before": 7 * 24 * time.Hour,
+}
+
+func (t *translator) translate(e ir.Expr, m rangeMode) (node, error) {
+	switch e.Kind {
+	case ir.ExprNumber:
+		if m.pending() {
+			return node{}, t.unsupported(NoteUnsupportedCombination, "%s cannot be applied to the number %s.", m.describe(), e.Value)
+		}
+		v, err := strconv.ParseFloat(e.Value, 64)
+		if err != nil {
+			return node{}, fmt.Errorf("prometheus: bad number %q: %w", e.Value, err)
+		}
+		return node{expr: &parser.NumberLiteral{Val: v}, scalar: true}, nil
+	case ir.ExprMetric:
+		leaf, err := t.leaf(e, m)
+		if err != nil {
+			return node{}, err
+		}
+		t.note(NoteDefaultSpaceAggAvg, "Metric %q has no space aggregator; Datadog's default avg was used.", e.Name)
+		return node{expr: &parser.AggregateExpr{Op: parser.AVG, Expr: leaf}}, nil
+	case ir.ExprAggregate:
+		if w, ok := e.Labels["window"]; ok {
+			return t.timeAggregate(e, w, m)
+		}
+		return t.spaceAggregate(e, m)
+	case ir.ExprFunc:
+		return t.function(e, m)
+	case ir.ExprBinary:
+		return t.binary(e, m)
+	default:
+		return node{}, t.unsupported(NoteUnsupportedCombination, "A %s node (%q) cannot be translated here.", e.Kind, e.Value)
+	}
+}
+
+func (t *translator) spaceAggregate(e ir.Expr, m rangeMode) (node, error) {
+	op, ok := spaceAggs[e.Name]
+	if !ok {
+		return node{}, t.unsupported(NoteUnsupportedFunction, "Aggregator %q has no PromQL translation yet.", e.Name)
+	}
+	if len(e.Args) == 0 || e.Args[0].Kind != ir.ExprMetric {
+		return node{}, fmt.Errorf("prometheus: aggregate %q without a metric", e.Name)
+	}
+	leaf, err := t.leaf(e.Args[0], m)
+	if err != nil {
+		return node{}, err
+	}
+	var groups []string
+	for _, g := range e.Args[1:] {
+		groups = append(groups, t.labelName(g.Value))
+	}
+	sorted := append([]string(nil), groups...)
+	sort.Strings(sorted)
+	return node{expr: &parser.AggregateExpr{Op: op, Expr: leaf, Grouping: groups}, groups: sorted}, nil
+}
+
+func (t *translator) timeAggregate(e ir.Expr, window string, m rangeMode) (node, error) {
+	fn, ok := timeAggFuncs[e.Name]
+	if !ok {
+		return node{}, t.unsupported(NoteUnsupportedFunction, "Time aggregator %q has no PromQL translation yet.", e.Name)
+	}
+	if m.pending() {
+		return node{}, t.unsupported(NoteUnsupportedCombination, "%s cannot be applied around a time aggregation.", m.describe())
+	}
+	d, err := windowDuration(window)
+	if err != nil {
+		return node{}, err
+	}
+	if len(e.Args) != 1 {
+		return node{}, fmt.Errorf("prometheus: time aggregate %q needs one argument", e.Name)
+	}
+	inner, err := t.translate(e.Args[0], m)
+	if err != nil {
+		return node{}, err
+	}
+	if inner.scalar {
+		return node{}, t.unsupported(NoteUnsupportedCombination, "Time aggregation over a constant cannot be translated.")
+	}
+	t.note(NoteTimeAggSubquery, "%s over %s is evaluated as a subquery with a %s step, which resamples the series.", e.Name, window, durationString(t.opts.Step))
+	sub := &parser.SubqueryExpr{Expr: &parser.ParenExpr{Expr: inner.expr}, Range: d, Step: t.opts.Step}
+	return node{expr: call(fn, sub), groups: inner.groups}, nil
+}
+
+func (t *translator) function(e ir.Expr, m rangeMode) (node, error) {
+	if len(e.Args) == 0 {
+		return node{}, fmt.Errorf("prometheus: function %q without arguments", e.Name)
+	}
+	arg := e.Args[0]
+	switch e.Name {
+	case "as_rate", "per_second":
+		return t.withCounter(e, m, "rate")
+	case "as_count":
+		return t.withCounter(e, m, "count")
+	case "diff":
+		return t.withCounter(e, m, "delta")
+	case "rollup":
+		if m.rollup != "" {
+			return node{}, t.unsupported(NoteUnsupportedCombination, "Two rollups on the same query cannot be translated.")
+		}
+		agg, secs, err := t.rollupArgs(e)
+		if err != nil {
+			return node{}, err
+		}
+		m.rollup, m.rollupRange = agg, secs
+		return t.translate(arg, m)
+	case "fill":
+		t.note(NoteFillDropped, "fill() was dropped; PromQL has no gap filling, so missing points stay missing.")
+		return t.translate(arg, m)
+	case "per_minute", "per_hour":
+		if m.pending() {
+			return node{}, t.unsupported(NoteUnsupportedCombination, "%s cannot be applied around %s.", m.describe(), e.Name)
+		}
+		factor := 60.0
+		if e.Name == "per_hour" {
+			factor = 3600
+		}
+		m.counter, m.counterFrom = "rate", e.Name
+		inner, err := t.translate(arg, m)
+		if err != nil {
+			return node{}, err
+		}
+		return node{expr: binaryExpr(parser.MUL, inner.expr, &parser.NumberLiteral{Val: factor}, false), groups: inner.groups}, nil
+	case "abs", "clamp_min", "clamp_max":
+		return t.mathFunction(e, m)
+	case "timeshift":
+		if len(e.Args) != 2 || e.Args[1].Kind != ir.ExprNumber {
+			return node{}, t.unsupported(NoteUnsupportedCombination, "timeshift() needs a query and a number of seconds.")
+		}
+		secs, err := strconv.ParseFloat(e.Args[1].Value, 64)
+		if err != nil || secs >= 0 || secs != float64(int64(secs)) {
+			return node{}, t.unsupported(NoteUnsupportedCombination, "timeshift(%s) cannot be translated; only whole negative seconds (a shift into the past) are supported.", e.Args[1].Value)
+		}
+		m.offset += time.Duration(-secs) * time.Second
+		return t.translate(arg, m)
+	}
+	if d, ok := offsetFuncs[e.Name]; ok {
+		m.offset += d
+		return t.translate(arg, m)
+	}
+	return node{}, t.unsupported(NoteUnsupportedFunction, "Function %q has no PromQL translation yet.", e.Name)
+}
+
+func (t *translator) withCounter(e ir.Expr, m rangeMode, counter string) (node, error) {
+	if m.counter != "" {
+		return node{}, t.unsupported(NoteUnsupportedCombination, "%s and %s on the same query cannot be translated.", m.counterFrom, e.Name)
+	}
+	m.counter, m.counterFrom = counter, e.Name
+	return t.translate(e.Args[0], m)
+}
+
+func (t *translator) rollupArgs(e ir.Expr) (string, time.Duration, error) {
+	if len(e.Args) < 2 || len(e.Args) > 3 || e.Args[1].Kind != ir.ExprString {
+		return "", 0, t.unsupported(NoteUnsupportedCombination, "rollup() needs an aggregator and optional seconds.")
+	}
+	agg := e.Args[1].Value
+	if _, ok := rollupFuncs[agg]; !ok {
+		return "", 0, t.unsupported(NoteUnsupportedFunction, "rollup(%s) has no PromQL translation yet.", agg)
+	}
+	if len(e.Args) == 2 {
+		return agg, 0, nil
+	}
+	secs, err := strconv.ParseFloat(e.Args[2].Value, 64)
+	if e.Args[2].Kind != ir.ExprNumber || err != nil || secs <= 0 || secs != float64(int64(secs)) {
+		return "", 0, t.unsupported(NoteUnsupportedCombination, "rollup interval %q must be a whole number of seconds.", e.Args[2].Value)
+	}
+	return agg, time.Duration(secs) * time.Second, nil
+}
+
+func (t *translator) mathFunction(e ir.Expr, m rangeMode) (node, error) {
+	if m.pending() {
+		return node{}, t.unsupported(NoteUnsupportedCombination, "%s cannot be applied around %s().", m.describe(), e.Name)
+	}
+	wantArgs := 2
+	if e.Name == "abs" {
+		wantArgs = 1
+	}
+	if len(e.Args) != wantArgs {
+		return node{}, t.unsupported(NoteUnsupportedCombination, "%s() needs %d argument(s).", e.Name, wantArgs)
+	}
+	inner, err := t.translate(e.Args[0], m)
+	if err != nil {
+		return node{}, err
+	}
+	if inner.scalar {
+		return node{}, t.unsupported(NoteUnsupportedCombination, "%s() of a constant cannot be translated.", e.Name)
+	}
+	args := parser.Expressions{inner.expr}
+	if wantArgs == 2 {
+		if e.Args[1].Kind != ir.ExprNumber {
+			return node{}, t.unsupported(NoteUnsupportedCombination, "%s() needs a number as its second argument.", e.Name)
+		}
+		limit, err := t.translate(e.Args[1], rangeMode{})
+		if err != nil {
+			return node{}, err
+		}
+		args = append(args, limit.expr)
+	}
+	return node{expr: &parser.Call{Func: parser.Functions[e.Name], Args: args}, groups: inner.groups}, nil
+}
+
+func (t *translator) binary(e ir.Expr, m rangeMode) (node, error) {
+	op, ok := binaryOps[e.Name]
+	if !ok || len(e.Args) != 2 {
+		return node{}, fmt.Errorf("prometheus: unknown binary operator %q", e.Name)
+	}
+	if m.pending() {
+		return node{}, t.unsupported(NoteUnsupportedCombination, "%s cannot be applied around the %q operator.", m.describe(), e.Name)
+	}
+	lhs, err := t.translate(e.Args[0], m)
+	if err != nil {
+		return node{}, err
+	}
+	rhs, err := t.translate(e.Args[1], m)
+	if err != nil {
+		return node{}, err
+	}
+	if op.IsComparisonOperator() && lhs.scalar {
+		return node{}, t.unsupported(NoteUnsupportedCombination, "A comparison with a constant on the left cannot be translated.")
+	}
+	bothVectors := !lhs.scalar && !rhs.scalar
+	if bothVectors && strings.Join(lhs.groups, ",") != strings.Join(rhs.groups, ",") {
+		return node{}, t.unsupported(NoteVectorMatchUnclear, "The two sides of %q are grouped differently (%v and %v), so it is unclear how series should be matched.", e.Name, lhs.groups, rhs.groups)
+	}
+	groups := lhs.groups
+	if lhs.scalar {
+		groups = rhs.groups
+	}
+	return node{expr: binaryExpr(op, lhs.expr, rhs.expr, bothVectors), scalar: lhs.scalar && rhs.scalar, groups: groups}, nil
+}
+
+// leaf builds the selector for a metric and applies any pending range mode.
+func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
+	name, mapped := t.opts.Names.MapMetric(metric.Name)
+	if !mapped {
+		t.note(NoteMetricNameUnmapped, "Datadog metric %q was written as %q without a mapping; metric and tag names are assumed to match the target.", metric.Name, name)
+	}
+	matchers := []*labels.Matcher{labels.MustNewMatcher(labels.MatchEqual, labels.MetricName, name)}
+	keys := make([]string, 0, len(metric.Labels))
+	for k := range metric.Labels {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	seen := map[string]bool{}
+	for _, k := range keys {
+		ln := t.labelName(k)
+		if seen[ln] {
+			return nil, t.unsupported(NoteUnsupportedCombination, "Tags on %q collide after sanitising to label %q.", metric.Name, ln)
+		}
+		seen[ln] = true
+		matchers = append(matchers, labels.MustNewMatcher(labels.MatchEqual, ln, metric.Labels[k]))
+	}
+	vs := &parser.VectorSelector{Name: name, LabelMatchers: matchers, OriginalOffset: m.offset}
+
+	r := t.opts.Step
+	if m.rollupRange > 0 {
+		r = m.rollupRange
+	}
+	rng := &parser.MatrixSelector{VectorSelector: vs, Range: r}
+	switch {
+	case m.counter == "" && m.rollup == "":
+		t.note(NoteMetricTypeAssumedGauge, "Metric %q is read as a gauge; check its type in the target.", metric.Name)
+		return vs, nil
+	case m.counter == "":
+		t.note(NoteRollupAlignment, "rollup(%s) on %q became %s over %s; Datadog aligns rollup buckets to clock time, PromQL does not.", m.rollup, metric.Name, rollupFuncs[m.rollup], durationString(r))
+		return call(rollupFuncs[m.rollup], rng), nil
+	case m.counter == "rate" && (m.rollup == "" || m.rollup == "avg"),
+		m.counter == "count" && (m.rollup == "" || m.rollup == "sum"):
+		fn := map[string]string{"rate": "rate", "count": "increase"}[m.counter]
+		t.note(NoteCounterAssumed, "%s on %q became %s over %s, which assumes the metric is a monotonic counter in the target.", m.counterFrom, metric.Name, fn, durationString(r))
+		if m.rollup != "" {
+			t.note(NoteRollupAlignment, "rollup(%s) on %q set the %s range to %s; Datadog aligns rollup buckets to clock time, PromQL does not.", m.rollup, metric.Name, fn, durationString(r))
+		}
+		return call(fn, rng), nil
+	case m.counter == "delta" && m.rollup == "":
+		t.note(NoteDiffAsDelta, "diff on %q became delta over %s; Datadog's diff is the change between consecutive points.", metric.Name, durationString(r))
+		return call("delta", rng), nil
+	default:
+		return nil, t.unsupported(NoteUnsupportedCombination, "%s on %q cannot be translated together.", m.describe(), metric.Name)
+	}
+}
+
+// labelName sanitises a Datadog tag key into a Prometheus label name.
+func (t *translator) labelName(key string) string {
+	ln := sanitise(key, false)
+	if ln != key {
+		t.note(NoteLabelNameSanitised, "Tag %q was written as label %q.", key, ln)
+	}
+	return ln
+}
+
+// sanitise replaces characters invalid in a Prometheus name with '_'. Metric
+// names may also contain ':'.
+func sanitise(s string, metric bool) string {
+	var b strings.Builder
+	for i, r := range s {
+		ok := r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') ||
+			(i > 0 && r >= '0' && r <= '9') || (metric && r == ':')
+		if ok {
+			b.WriteRune(r)
+		} else if i == 0 && r >= '0' && r <= '9' {
+			b.WriteString("_")
+			b.WriteRune(r)
+		} else {
+			b.WriteByte('_')
+		}
+	}
+	return b.String()
+}
+
+// windowDuration converts last_5m and similar to a duration.
+func windowDuration(w string) (time.Duration, error) {
+	rest, ok := strings.CutPrefix(w, "last_")
+	if !ok || len(rest) < 2 {
+		return 0, fmt.Errorf("prometheus: bad window %q", w)
+	}
+	n, err := strconv.Atoi(rest[:len(rest)-1])
+	if err != nil || n <= 0 {
+		return 0, fmt.Errorf("prometheus: bad window %q", w)
+	}
+	unit := map[byte]time.Duration{'s': time.Second, 'm': time.Minute, 'h': time.Hour, 'd': 24 * time.Hour, 'w': 7 * 24 * time.Hour}[rest[len(rest)-1]]
+	if unit == 0 {
+		return 0, fmt.Errorf("prometheus: bad window %q", w)
+	}
+	return time.Duration(n) * unit, nil
+}
+
+func durationString(d time.Duration) string {
+	return model.Duration(d).String()
+}
+
+func call(fn string, args ...parser.Expr) *parser.Call {
+	return &parser.Call{Func: parser.Functions[fn], Args: args}
+}
+
+// precedence of the binary operators the writer emits, per the PromQL spec.
+func precedence(op parser.ItemType) int {
+	switch op {
+	case parser.MUL, parser.DIV:
+		return 5
+	case parser.ADD, parser.SUB:
+		return 4
+	default: // comparisons
+		return 3
+	}
+}
+
+// binaryExpr builds a binary node, adding brackets the upstream printer would
+// otherwise leave out.
+func binaryExpr(op parser.ItemType, lhs, rhs parser.Expr, bothVectors bool) *parser.BinaryExpr {
+	if b, ok := lhs.(*parser.BinaryExpr); ok && precedence(b.Op) < precedence(op) {
+		lhs = &parser.ParenExpr{Expr: lhs}
+	}
+	if b, ok := rhs.(*parser.BinaryExpr); ok && precedence(b.Op) <= precedence(op) {
+		rhs = &parser.ParenExpr{Expr: rhs}
+	}
+	e := &parser.BinaryExpr{Op: op, LHS: lhs, RHS: rhs}
+	if bothVectors {
+		e.VectorMatching = &parser.VectorMatching{Card: parser.CardOneToOne}
+	}
+	return e
+}
+
+// finish prints expr and checks that the printed text parses back to the same
+// structure. A mismatch is a writer bug.
+func finish(expr parser.Expr) (string, error) {
+	out := expr.String()
+	back, err := parser.ParseExpr(out)
+	if err != nil {
+		return "", fmt.Errorf("prometheus: writer produced invalid PromQL %q: %w", out, err)
+	}
+	if want, got := canonical(expr), canonical(back); want != got {
+		return "", fmt.Errorf("prometheus: writer output %q parses to a different tree:\n built: %s\nparsed: %s", out, want, got)
+	}
+	return out, nil
+}
+
+// canonical renders a tree with every binary operation bracketed and
+// ParenExpr ignored, so two trees compare equal only if their structure is.
+func canonical(e parser.Expr) string {
+	switch n := e.(type) {
+	case *parser.ParenExpr:
+		return canonical(n.Expr)
+	case *parser.BinaryExpr:
+		return "(" + canonical(n.LHS) + " " + n.Op.String() + " " + canonical(n.RHS) + ")"
+	case *parser.UnaryExpr:
+		if lit, ok := n.Expr.(*parser.NumberLiteral); ok && n.Op == parser.SUB {
+			return (&parser.NumberLiteral{Val: -lit.Val}).String()
+		}
+		return "(" + n.Op.String() + canonical(n.Expr) + ")"
+	case *parser.AggregateExpr:
+		return n.Op.String() + " by (" + strings.Join(n.Grouping, ",") + ") (" + canonical(n.Expr) + ")"
+	case *parser.Call:
+		args := make([]string, len(n.Args))
+		for i, a := range n.Args {
+			args[i] = canonical(a)
+		}
+		return n.Func.Name + "(" + strings.Join(args, ", ") + ")"
+	case *parser.SubqueryExpr:
+		return "[" + canonical(n.Expr) + "]" + durationString(n.Range) + ":" + durationString(n.Step)
+	default:
+		return e.String()
+	}
+}
