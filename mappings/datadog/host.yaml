@@ -1,0 +1,279 @@
+apiVersion: opsmk.dev/mapping/v1alpha1
+kind: MappingPack
+metadata:
+  name: datadog-host
+  vendor: datadog
+  description: Datadog Agent host metrics to OpenTelemetry hostmetrics receiver
+  sources:
+    - id: otel-hostmetrics
+      title: OpenTelemetry Collector hostmetrics receiver metadata
+      url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/receiver/hostmetricsreceiver/metadata.yaml
+    - id: datadog-agent-docs
+      title: Datadog Agent documentation
+      url: https://docs.datadoghq.com/agent/
+    - id: datadog-agent-metrics
+      title: Datadog Agent metrics documentation
+      url: https://docs.datadoghq.com/agent/basic_agent_usage/
+metrics:
+  - from: system.cpu.user
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      cpu.mode: user
+    source: otel-hostmetrics
+    note: Datadog reports percent; OTel reports a 0–1 ratio.
+  - from: system.cpu.system
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      cpu.mode: system
+    source: otel-hostmetrics
+    note: Datadog reports percent; OTel reports a 0–1 ratio.
+  - from: system.cpu.idle
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      cpu.mode: idle
+    source: otel-hostmetrics
+    note: Datadog reports percent; OTel reports a 0–1 ratio.
+  - from: system.cpu.iowait
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      cpu.mode: iowait
+    source: otel-hostmetrics
+    note: Datadog reports percent; OTel reports a 0–1 ratio.
+  - from: system.cpu.steal
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      cpu.mode: steal
+    source: otel-hostmetrics
+    note: Datadog reports percent; OTel reports a 0–1 ratio.
+  - from: system.cpu.nice
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      cpu.mode: nice
+    source: otel-hostmetrics
+    note: Datadog reports percent; OTel reports a 0–1 ratio.
+  - from: system.cpu.irq
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      cpu.mode: irq
+    source: otel-hostmetrics
+    note: Datadog reports percent; OTel reports a 0–1 ratio.
+  - from: system.cpu.softirq
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      cpu.mode: softirq
+    source: otel-hostmetrics
+    note: Datadog reports percent; OTel reports a 0–1 ratio.
+  - from: system.cpu.guest
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      cpu.mode: guest
+    source: otel-hostmetrics
+    note: Datadog reports percent; OTel reports a 0–1 ratio.
+  - from: system.cpu.guest_nice
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      cpu.mode: guest_nice
+    source: otel-hostmetrics
+    note: Datadog reports percent; OTel reports a 0–1 ratio.
+  - from: system.load.1m
+    from_type: gauge
+    to: system.cpu.load_average_1m
+    to_type: gauge
+    unit: "1"
+    source: otel-hostmetrics
+    note: Datadog load average is in 1-minute intervals.
+  - from: system.load.5m
+    from_type: gauge
+    to: system.cpu.load_average_5m
+    to_type: gauge
+    unit: "1"
+    source: otel-hostmetrics
+    note: Datadog load average is in 5-minute intervals.
+  - from: system.load.15m
+    from_type: gauge
+    to: system.cpu.load_average_15m
+    to_type: gauge
+    unit: "1"
+    source: otel-hostmetrics
+    note: Datadog load average is in 15-minute intervals.
+  - from: system.memory.actual.free
+    from_type: gauge
+    to: system.memory.usage
+    to_type: gauge
+    unit: "bytes"
+    source: otel-hostmetrics
+    note: Datadog reports actual free memory; OTel reports usage.
+  - from: system.memory.available
+    from_type: gauge
+    to: system.memory.usage
+    to_type: gauge
+    unit: "bytes"
+    source: otel-hostmetrics
+    note: Datadog reports available memory; OTel reports usage.
+  - from: system.memory.free
+    from_type: gauge
+    to: system.memory.usage
+    to_type: gauge
+    unit: "bytes"
+    source: otel-hostmetrics
+    note: Datadog reports free memory; OTel reports usage.
+  - from: system.memory.total
+    from_type: gauge
+    to: system.memory.usage
+    to_type: gauge
+    unit: "bytes"
+    source: otel-hostmetrics
+    note: Datadog reports total memory; OTel reports usage.
+  - from: system.memory.used
+    from_type: gauge
+    to: system.memory.usage
+    to_type: gauge
+    unit: "bytes"
+    source: otel-hostmetrics
+    note: Datadog reports used memory; OTel reports usage.
+  - from: system.swap.free
+    from_type: gauge
+    to: system.swap.usage
+    to_type: gauge
+    unit: "bytes"
+    source: otel-hostmetrics
+    note: Datadog reports swap free; OTel reports swap usage.
+  - from: system.swap.total
+    from_type: gauge
+    to: system.swap.usage
+    to_type: gauge
+    unit: "bytes"
+    source: otel-hostmetrics
+    note: Datadog reports swap total; OTel reports swap usage.
+  - from: system.swap.used
+    from_type: gauge
+    to: system.swap.usage
+    to_type: gauge
+    unit: "bytes"
+    source: otel-hostmetrics
+    note: Datadog reports swap used; OTel reports swap usage.
+  - from: system.swap.percent_free
+    from_type: gauge
+    to: system.swap.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    source: otel-hostmetrics
+    note: Datadog reports percent free swap; OTel reports utilization.
+  - from: system.swap.percent_used
+    from_type: gauge
+    to: system.swap.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    source: otel-hostmetrics
+    note: Datadog reports percent used swap; OTel reports utilization.
+  - from: system.disk.read_bytes
+    from_type: rate
+    to: system.disk.io
+    to_type: sum
+    monotonic: true
+    unit: "bytes"
+    source: otel-hostmetrics
+    note: Datadog reports read bytes per second; OTel reports disk I/O.
+  - from: system.disk.write_bytes
+    from_type: rate
+    to: system.disk.io
+    to_type: sum
+    monotonic: true
+    unit: "bytes"
+    source: otel-hostmetrics
+    note: Datadog reports write bytes per second; OTel reports disk I/O.
+  - from: system.disk.read_time
+    from_type: gauge
+    to: system.disk.io_time
+    to_type: gauge
+    unit: "ms"
+    source: otel-hostmetrics
+    note: Datadog reports read time in milliseconds; OTel reports I/O time.
+  - from: system.disk.write_time
+    from_type: gauge
+    to: system.disk.io_time
+    to_type: gauge
+    unit: "ms"
+    source: otel-hostmetrics
+    note: Datadog reports write time in milliseconds; OTel reports I/O time.
+  - from: system.disk.io_time
+    from_type: gauge
+    to: system.disk.io_time
+    to_type: gauge
+    unit: "ms"
+    source: otel-hostmetrics
+    note: Datadog reports I/O time in milliseconds; OTel reports I/O time.
+  - from: system.network.bytes_rcvd
+    from_type: rate
+    to: system.network.io
+    to_type: sum
+    monotonic: true
+    unit: "bytes"
+    source: otel-hostmetrics
+    note: Datadog reports bytes received per second; OTel reports network I/O.
+  - from: system.network.bytes_sent
+    from_type: rate
+    to: system.network.io
+    to_type: sum
+    monotonic: true
+    unit: "bytes"
+    source: otel-hostmetrics
+    note: Datadog reports bytes sent per second; OTel reports network I/O.
+  - from: system.network.packets_rcvd
+    from_type: rate
+    to: system.network.packets
+    to_type: sum
+    monotonic: true
+    unit: "1"
+    source: otel-hostmetrics
+    note: Datadog reports packets received per second; OTel reports network packets.
+  - from: system.network.packets_sent
+    from_type: rate
+    to: system.network.packets
+    to_type: sum
+    monotonic: true
+    unit: "1"
+    source: otel-hostmetrics
+    note: Datadog reports packets sent per second; OTel reports network packets.
