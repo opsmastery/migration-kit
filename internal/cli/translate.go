@@ -220,27 +220,37 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		return fmt.Errorf("%s holds %d file(s) that opsmk would replace but did not record writing (%s%s); move them, or pass --force to replace them",
 			f.out, len(foreign), strings.Join(shown, ", "), more)
 	}
+	written := make([]string, 0, len(files))
+	// On failure, record what this run renamed or wrote, with the earlier
+	// entries, so the manifest matches the disk for the next run.
+	fail := func(err error) error {
+		for p := range recorded {
+			written = append(written, p)
+		}
+		return errors.Join(err, writeManifest(f.out, written))
+	}
 	// A case-only rename on a case-insensitive filesystem: give the file
 	// its new name, so the name on disk matches the manifest.
 	for p, old := range renames {
 		if err := os.Rename(filepath.Join(f.out, filepath.FromSlash(old)), filepath.Join(f.out, filepath.FromSlash(p))); err != nil {
-			return err
+			return fail(err)
 		}
+		written = append(written, p)
 	}
-	written := make([]string, 0, len(files))
 	for _, file := range files {
-		if err := writeFile(filepath.Join(f.out, filepath.FromSlash(file.path)), file.data); err != nil {
-			// Record what this run wrote, and the failed file (it may be
-			// partly written) unless it was someone else's before.
-			if !existed[file.path] {
-				written = append(written, file.path)
-			}
-			for p := range recorded {
-				written = append(written, p)
-			}
-			return errors.Join(err, writeManifest(f.out, written))
+		// Recorded before the write, as a failed write may leave it partly
+		// written; but a file that was someone else's (replaced with
+		// --force) becomes opsmk's only once written.
+		_, renamed := renames[file.path]
+		if !renamed && !existed[file.path] {
+			written = append(written, file.path)
 		}
-		written = append(written, file.path)
+		if err := writeFile(filepath.Join(f.out, filepath.FromSlash(file.path)), file.data); err != nil {
+			return fail(err)
+		}
+		if existed[file.path] {
+			written = append(written, file.path)
+		}
 	}
 	removed, err := removeStale(f.out, written, len(out.RuleFile) == 0)
 	if err != nil {
