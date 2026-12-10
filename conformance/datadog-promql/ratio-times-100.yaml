@@ -5,3 +5,12 @@ expected:
   expr: "max_over_time((sum(a) / sum(b) * 100)[15m:1m]) >= 5"
   grade: approximate
   notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]
+# Datadog: a/b*100 is 1 until minute 9, then 10; the max of the last 15
+# minutes reaches 5 at minute 10 and stays there.
+fixture:
+  series:
+    - 'a 1x9 10x21'
+    - 'b 100x30'
+expected_result:
+  critical:
+    '{}': "10-29"

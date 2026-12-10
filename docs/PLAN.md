@@ -54,6 +54,8 @@ These do not block the M1 gate, but each one limits real-world results:
 | More mapping packs: APM `trace.*` to span metrics, common integrations | B | App metrics are the bulk of unmapped names |
 | `promtool check rules` on generated rules in CI | C | Spec acceptance criterion; today rules are checked with `rulefmt` and the PromQL parser only (promtool is not installed on the dev machine either) |
 | Record the pack format's `sources:` list (the original brief said `source:`) | C | Keep `mappings/README.md` and the brief consistent |
+| Counter range independent of `--step`, with a scrape-interval option | A | Found by fixture evaluation: `rate()`/`increase()` use a range of one step (1m), which holds a single sample at a 60s scrape or export interval (the OTel SDK default), so counter rules return nothing. Today the workaround is `--step 4m`, which also coarsens the subquery step |
+| Earn `exact` for proven shapes | A | Fixtures exist; deciding which shapes (if any) are exact, given subquery resampling, is a separate design |
 
 ## M2: Dashboards and assess (week 6 to 7)
 
@@ -142,7 +144,7 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 **M4: collector config and CI check**
 - [x] `opsmk collector-config`, valid under `otelcol validate`
 - [x] `opsmk check` and the GitHub Action, with an example workflow
-- [ ] Fixture evaluation in the conformance suite, so `exact` can be earned
+- [x] Fixture evaluation in the conformance suite, so `exact` can be earned ([design](design/fixture-evaluation.md)): 7 cases carry fixtures with hand-derived Datadog results; the writer does not emit `exact` yet
 
 **Other spec criteria**
 - [ ] SLOs to OpenSLO: the spec lists them in the MVP, this plan in M5; decide which

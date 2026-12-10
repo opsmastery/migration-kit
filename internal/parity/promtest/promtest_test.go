@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -145,4 +146,21 @@ func TestShapes(t *testing.T) {
 func minutes(s string) int {
 	d, _ := time.ParseDuration(s)
 	return int(d.Minutes())
+}
+
+func TestActive(t *testing.T) {
+	// A step from 1 to 0 at minute 10: "svc_up < 1" holds from minute 10;
+	// the last sample (minute 14) stays visible for the 5-minute lookback,
+	// which excludes its left edge, so until minute 18.
+	got, err := Active(`svc_up < 1`, []string{`svc_up{env="prod"} 1x9 0x4`}, time.Minute, 25)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][]int{`{env="prod"}`: {10, 11, 12, 13, 14, 15, 16, 17, 18}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %v, want %v", got, want)
+	}
+	if _, err := Active(`svc_up`, []string{`svc_up{`}, time.Minute, 5); err == nil {
+		t.Error("bad series accepted")
+	}
 }
