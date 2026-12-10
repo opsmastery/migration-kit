@@ -82,7 +82,7 @@ func TestTranslate(t *testing.T) {
 			if got != tt.want || g != ir.GradeApproximate || !reflect.DeepEqual(codes(notes), tt.notes) {
 				t.Errorf("Translate(%q)\n got: %s [%s] %v\nwant: %s [approximate] %v", tt.query, got, g, codes(notes), tt.want, tt.notes)
 			}
-			if _, err := parser.ParseExpr(got); err != nil {
+			if _, err := promParser.ParseExpr(got); err != nil {
 				t.Errorf("output does not parse: %v", err)
 			}
 		})

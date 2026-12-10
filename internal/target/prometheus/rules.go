@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"sort"
 	"strconv"
 	"strings"
@@ -60,7 +61,7 @@ func WriteRules(assets []ir.Asset, opts Options) (Result, error) {
 	if err != nil {
 		return Result{}, err
 	}
-	if _, errs := rulefmt.Parse(file, false, model.LegacyValidation); len(errs) > 0 {
+	if _, errs := ParseRuleFile(file); len(errs) > 0 {
 		return Result{}, fmt.Errorf("prometheus: generated rule file is invalid: %w", errors.Join(errs...))
 	}
 	res.RuleFile = file
@@ -294,4 +295,10 @@ func render(f ruleFile, manual []ir.Asset) ([]byte, error) {
 // oneLine keeps comment text on a single line.
 func oneLine(s string) string {
 	return strings.Join(strings.Fields(s), " ")
+}
+
+// ParseRuleFile parses and validates a Prometheus rule file with the
+// default PromQL function set and legacy name validation.
+func ParseRuleFile(data []byte) (*rulefmt.RuleGroups, []error) {
+	return rulefmt.Parse(data, false, model.LegacyValidation, promParser, slog.New(slog.DiscardHandler))
 }

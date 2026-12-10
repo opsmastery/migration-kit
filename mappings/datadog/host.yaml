@@ -1,0 +1,307 @@
+# Datadog Agent host metrics → OpenTelemetry hostmetrics receiver.
+# Format and rules: mappings/README.md. Canonical form: mapping.Marshal.
+apiVersion: opsmk.dev/mapping/v1alpha1
+kind: MappingPack
+metadata:
+  name: datadog-host
+  vendor: datadog
+  description: Datadog Agent host metrics (system, disk and network checks) to the OpenTelemetry Collector hostmetrics receiver
+  sources:
+    - id: datadog-system
+      title: Datadog System check metrics (cpu, load, mem, swap, io)
+      url: https://docs.datadoghq.com/integrations/system/
+    - id: datadog-disk
+      title: Datadog Disk check metadata.csv
+      url: https://github.com/DataDog/integrations-core/blob/4f591b3767d97f389b9977a62dcc3bd47277b0bc/disk/metadata.csv
+    - id: datadog-network
+      title: Datadog Network check metadata.csv
+      url: https://github.com/DataDog/integrations-core/blob/4f591b3767d97f389b9977a62dcc3bd47277b0bc/network/metadata.csv
+    - id: otel-cpu
+      title: OpenTelemetry hostmetrics receiver, cpu scraper metadata.yaml
+      url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/0c4d082c20f1d79451e7dbe5c748f72aec040b55/receiver/hostmetricsreceiver/internal/scraper/cpuscraper/metadata.yaml
+    - id: otel-load
+      title: OpenTelemetry hostmetrics receiver, load scraper metadata.yaml
+      url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/0c4d082c20f1d79451e7dbe5c748f72aec040b55/receiver/hostmetricsreceiver/internal/scraper/loadscraper/metadata.yaml
+    - id: otel-memory
+      title: OpenTelemetry hostmetrics receiver, memory scraper metadata.yaml
+      url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/0c4d082c20f1d79451e7dbe5c748f72aec040b55/receiver/hostmetricsreceiver/internal/scraper/memoryscraper/metadata.yaml
+    - id: otel-paging
+      title: OpenTelemetry hostmetrics receiver, paging scraper metadata.yaml
+      url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/0c4d082c20f1d79451e7dbe5c748f72aec040b55/receiver/hostmetricsreceiver/internal/scraper/pagingscraper/metadata.yaml
+    - id: otel-disk
+      title: OpenTelemetry hostmetrics receiver, disk scraper metadata.yaml
+      url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/0c4d082c20f1d79451e7dbe5c748f72aec040b55/receiver/hostmetricsreceiver/internal/scraper/diskscraper/metadata.yaml
+    - id: otel-filesystem
+      title: OpenTelemetry hostmetrics receiver, filesystem scraper metadata.yaml
+      url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/0c4d082c20f1d79451e7dbe5c748f72aec040b55/receiver/hostmetricsreceiver/internal/scraper/filesystemscraper/metadata.yaml
+    - id: otel-network
+      title: OpenTelemetry hostmetrics receiver, network scraper metadata.yaml
+      url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/0c4d082c20f1d79451e7dbe5c748f72aec040b55/receiver/hostmetricsreceiver/internal/scraper/networkscraper/metadata.yaml
+attributes:
+  - from: host
+    to: host.name
+metrics:
+  - from: system.cpu.idle
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      state: idle
+    sources: [datadog-system, otel-cpu]
+    note: Datadog reports percent of total CPU time; OTel reports a 0–1 ratio per state. system.cpu.utilization is disabled by default in hostmetrics and must be enabled; per-CPU series need the opt-in cpu attribute.
+  - from: system.cpu.interrupt
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      state: interrupt
+    sources: [datadog-system, otel-cpu]
+    note: Datadog reports this on Windows only. Datadog reports percent of total CPU time; OTel reports a 0–1 ratio per state. system.cpu.utilization is disabled by default in hostmetrics and must be enabled; per-CPU series need the opt-in cpu attribute.
+  - from: system.cpu.iowait
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      state: wait
+    sources: [datadog-system, otel-cpu]
+    note: OTel calls I/O wait state "wait". Datadog reports percent of total CPU time; OTel reports a 0–1 ratio per state. system.cpu.utilization is disabled by default in hostmetrics and must be enabled; per-CPU series need the opt-in cpu attribute.
+  - from: system.cpu.stolen
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      state: steal
+    sources: [datadog-system, otel-cpu]
+    note: OTel calls stolen time state "steal". Datadog reports percent of total CPU time; OTel reports a 0–1 ratio per state. system.cpu.utilization is disabled by default in hostmetrics and must be enabled; per-CPU series need the opt-in cpu attribute.
+  - from: system.cpu.system
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      state: system
+    sources: [datadog-system, otel-cpu]
+    note: Datadog reports percent of total CPU time; OTel reports a 0–1 ratio per state. system.cpu.utilization is disabled by default in hostmetrics and must be enabled; per-CPU series need the opt-in cpu attribute.
+  - from: system.cpu.user
+    from_type: gauge
+    to: system.cpu.utilization
+    to_type: gauge
+    unit: "1"
+    scale: 0.01
+    where:
+      state: user
+    sources: [datadog-system, otel-cpu]
+    note: Datadog reports percent of total CPU time; OTel reports a 0–1 ratio per state. system.cpu.utilization is disabled by default in hostmetrics and must be enabled; per-CPU series need the opt-in cpu attribute.
+  - from: system.disk.free
+    from_type: gauge
+    to: system.filesystem.usage
+    to_type: sum
+    unit: By
+    where:
+      state: free
+    sources: [datadog-disk, otel-filesystem]
+    note: Bytes in both, per filesystem. OTel also reports a separate reserved state.
+  - from: system.disk.used
+    from_type: gauge
+    to: system.filesystem.usage
+    to_type: sum
+    unit: By
+    where:
+      state: used
+    sources: [datadog-disk, otel-filesystem]
+    note: Bytes in both, per filesystem. OTel also reports a separate reserved state.
+  - from: system.io.r_s
+    from_type: gauge
+    to: system.disk.operations
+    to_type: sum
+    monotonic: true
+    unit: '{operations}'
+    where:
+      direction: read
+    sources: [datadog-system, otel-disk]
+    note: Datadog reports requests per second; OTel reports a cumulative operation counter, so queries need rate().
+  - from: system.io.rkb_s
+    from_type: gauge
+    to: system.disk.io
+    to_type: sum
+    monotonic: true
+    unit: By
+    scale: 1024
+    where:
+      direction: read
+    sources: [datadog-system, otel-disk]
+    note: Datadog reports kibibytes per second; OTel reports a cumulative byte counter, so queries need rate() and thresholds × 1024.
+  - from: system.io.w_s
+    from_type: gauge
+    to: system.disk.operations
+    to_type: sum
+    monotonic: true
+    unit: '{operations}'
+    where:
+      direction: write
+    sources: [datadog-system, otel-disk]
+    note: Datadog reports requests per second; OTel reports a cumulative operation counter, so queries need rate().
+  - from: system.io.wkb_s
+    from_type: gauge
+    to: system.disk.io
+    to_type: sum
+    monotonic: true
+    unit: By
+    scale: 1024
+    where:
+      direction: write
+    sources: [datadog-system, otel-disk]
+    note: Datadog reports kibibytes per second; OTel reports a cumulative byte counter, so queries need rate() and thresholds × 1024.
+  - from: system.load.1
+    from_type: gauge
+    to: system.cpu.load_average.1m
+    to_type: gauge
+    unit: '{thread}'
+    sources: [datadog-system, otel-load]
+    note: Same quantity. Datadog reports it on Linux only.
+  - from: system.load.15
+    from_type: gauge
+    to: system.cpu.load_average.15m
+    to_type: gauge
+    unit: '{thread}'
+    sources: [datadog-system, otel-load]
+    note: Same quantity. Datadog reports it on Linux only.
+  - from: system.load.5
+    from_type: gauge
+    to: system.cpu.load_average.5m
+    to_type: gauge
+    unit: '{thread}'
+    sources: [datadog-system, otel-load]
+    note: Same quantity. Datadog reports it on Linux only.
+  - from: system.mem.buffered
+    from_type: gauge
+    to: system.memory.usage
+    to_type: sum
+    unit: By
+    where:
+      state: buffered
+    sources: [datadog-system, otel-memory]
+    note: Bytes in both. OTel splits memory by state.
+  - from: system.mem.free
+    from_type: gauge
+    to: system.memory.usage
+    to_type: sum
+    unit: By
+    where:
+      state: free
+    sources: [datadog-system, otel-memory]
+    note: Bytes in both. OTel splits memory by state.
+  - from: system.mem.usable
+    from_type: gauge
+    to: system.linux.memory.available
+    to_type: sum
+    unit: By
+    sources: [datadog-system, otel-memory]
+    note: Both are MemAvailable from /proc/meminfo, but Datadog falls back to free + buffered + cached on kernels without it. Linux only; disabled by default in hostmetrics.
+  - from: system.net.bytes_rcvd
+    from_type: gauge
+    to: system.network.io
+    to_type: sum
+    monotonic: true
+    unit: By
+    where:
+      direction: receive
+    sources: [datadog-network, otel-network]
+    note: Datadog reports bytes per second; OTel reports a cumulative byte counter, so queries need rate().
+  - from: system.net.bytes_sent
+    from_type: gauge
+    to: system.network.io
+    to_type: sum
+    monotonic: true
+    unit: By
+    where:
+      direction: transmit
+    sources: [datadog-network, otel-network]
+    note: Datadog reports bytes per second; OTel reports a cumulative byte counter, so queries need rate().
+  - from: system.net.packets_in.count
+    from_type: gauge
+    to: system.network.packets
+    to_type: sum
+    monotonic: true
+    unit: '{packets}'
+    where:
+      direction: receive
+    sources: [datadog-network, otel-network]
+    note: Datadog reports packets per second; OTel reports a cumulative counter, so queries need rate().
+  - from: system.net.packets_in.drop
+    from_type: gauge
+    to: system.network.dropped
+    to_type: sum
+    monotonic: true
+    unit: '{packets}'
+    where:
+      direction: receive
+    sources: [datadog-network, otel-network]
+    note: Datadog reports drops per second; OTel reports a cumulative counter, so queries need rate().
+  - from: system.net.packets_in.error
+    from_type: gauge
+    to: system.network.errors
+    to_type: sum
+    monotonic: true
+    unit: '{errors}'
+    where:
+      direction: receive
+    sources: [datadog-network, otel-network]
+    note: Datadog reports errors per second; OTel reports a cumulative counter, so queries need rate().
+  - from: system.net.packets_out.count
+    from_type: gauge
+    to: system.network.packets
+    to_type: sum
+    monotonic: true
+    unit: '{packets}'
+    where:
+      direction: transmit
+    sources: [datadog-network, otel-network]
+    note: Datadog reports packets per second; OTel reports a cumulative counter, so queries need rate().
+  - from: system.net.packets_out.drop
+    from_type: gauge
+    to: system.network.dropped
+    to_type: sum
+    monotonic: true
+    unit: '{packets}'
+    where:
+      direction: transmit
+    sources: [datadog-network, otel-network]
+    note: Datadog reports drops per second; OTel reports a cumulative counter, so queries need rate().
+  - from: system.net.packets_out.error
+    from_type: gauge
+    to: system.network.errors
+    to_type: sum
+    monotonic: true
+    unit: '{errors}'
+    where:
+      direction: transmit
+    sources: [datadog-network, otel-network]
+    note: Datadog reports errors per second; OTel reports a cumulative counter, so queries need rate().
+  - from: system.swap.free
+    from_type: gauge
+    to: system.paging.usage
+    to_type: sum
+    unit: By
+    where:
+      state: free
+    sources: [datadog-system, otel-paging]
+    note: Bytes in both. OTel reports each swap device separately (device attribute); sum over device to match Datadog's host total.
+  - from: system.swap.used
+    from_type: gauge
+    to: system.paging.usage
+    to_type: sum
+    unit: By
+    where:
+      state: used
+    sources: [datadog-system, otel-paging]
+    note: Bytes in both. OTel reports each swap device separately (device attribute); sum over device to match Datadog's host total.
