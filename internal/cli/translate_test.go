@@ -362,11 +362,18 @@ func TestTranslateCaseRename(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(out, manifestFile), data, 0o644); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.Rename(filepath.Join(out, "perses", names[0]), filepath.Join(out, filepath.FromSlash(upper))); err != nil {
+		t.Fatal(err)
+	}
 	if err := run(); err != nil {
 		t.Fatalf("case rename refused: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(out, "perses", names[0])); err != nil {
-		t.Errorf("the renamed dashboard was removed: %v", err)
+	found := false
+	for _, n := range jsonFiles(filepath.Join(out, "perses")) {
+		found = found || n == names[0]
+	}
+	if !found {
+		t.Errorf("%s is not on disk under its new name", names[0])
 	}
 }
 

@@ -185,11 +185,17 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		return err
 	}
 	var foreign []string
+	renames := map[string]string{} // new path -> recorded path, same file
+	existed := map[string]bool{}   // a file not opsmk's was already there
 	for _, file := range files {
 		if err := noSymlink(f.out, file.path); err != nil {
 			return err
 		}
-		if f.force || recorded[file.path] || renamedCase(f.out, recorded, file.path) {
+		if recorded[file.path] {
+			continue
+		}
+		if old := renamedCase(f.out, recorded, file.path); old != "" {
+			renames[file.path] = old
 			continue
 		}
 		fi, err := os.Lstat(filepath.Join(f.out, filepath.FromSlash(file.path)))
@@ -197,10 +203,13 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		case errors.Is(err, os.ErrNotExist):
 		case err != nil:
 			return err
-		case fi.Mode().IsRegular():
-			foreign = append(foreign, file.path)
-		default:
+		case !fi.Mode().IsRegular():
 			return fmt.Errorf("%s is not a regular file", filepath.Join(f.out, file.path))
+		default:
+			existed[file.path] = true
+			if !f.force {
+				foreign = append(foreign, file.path)
+			}
 		}
 	}
 	if len(foreign) > 0 {
@@ -211,12 +220,21 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		return fmt.Errorf("%s holds %d file(s) that opsmk would replace but did not record writing (%s%s); move them, or pass --force to replace them",
 			f.out, len(foreign), strings.Join(shown, ", "), more)
 	}
+	// A case-only rename on a case-insensitive filesystem: give the file
+	// its new name, so the name on disk matches the manifest.
+	for p, old := range renames {
+		if err := os.Rename(filepath.Join(f.out, filepath.FromSlash(old)), filepath.Join(f.out, filepath.FromSlash(p))); err != nil {
+			return err
+		}
+	}
 	written := make([]string, 0, len(files))
 	for _, file := range files {
 		if err := writeFile(filepath.Join(f.out, filepath.FromSlash(file.path)), file.data); err != nil {
-			// Record what this run wrote, the failed file included (it may
-			// be partly written), so the next run knows them.
-			written = append(written, file.path)
+			// Record what this run wrote, and the failed file (it may be
+			// partly written) unless it was someone else's before.
+			if !existed[file.path] {
+				written = append(written, file.path)
+			}
 			for p := range recorded {
 				written = append(written, p)
 			}
@@ -372,23 +390,23 @@ func sameAsWritten(out, p string, written []string) bool {
 	return false
 }
 
-// renamedCase says whether rel is a recorded file under another letter
-// case, on a case-insensitive filesystem: a recorded path that differs
-// only in case and is the same file on disk.
-func renamedCase(out string, recorded map[string]bool, rel string) bool {
+// renamedCase returns the recorded path that rel renames by letter case
+// only, on a case-insensitive filesystem (the two are the same file on
+// disk), or "".
+func renamedCase(out string, recorded map[string]bool, rel string) string {
 	fi, err := os.Lstat(filepath.Join(out, filepath.FromSlash(rel)))
 	if err != nil {
-		return false
+		return ""
 	}
 	for p := range recorded {
 		if p == rel || !strings.EqualFold(p, rel) {
 			continue
 		}
 		if pi, err := os.Lstat(filepath.Join(out, filepath.FromSlash(p))); err == nil && os.SameFile(fi, pi) {
-			return true
+			return p
 		}
 	}
-	return false
+	return ""
 }
 
 // noSymlink refuses a generated path (slash-separated, inside out) when it
@@ -498,6 +516,9 @@ func removeStale(out string, written []string, noRules bool) ([]string, error) {
 // writeManifest records paths (sorted, without duplicates) as the files
 // opsmk wrote into out.
 func writeManifest(out string, paths []string) error {
+	if err := noSymlink(out, manifestFile); err != nil {
+		return err
+	}
 	seen := map[string]bool{}
 	list := make([]string, 0, len(paths))
 	for _, p := range paths {
