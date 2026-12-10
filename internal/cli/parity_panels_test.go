@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -101,5 +102,45 @@ func TestPromLabelNames(t *testing.T) {
 	got = promLabelNames([]backend.Series{{Labels: map[string]string{"k8s-pod": "p1", "host": "a"}}}, map[string]string{"host": "host_name"})
 	if got[0].Key() != `{host_name="a",k8s_pod="p1"}` {
 		t.Errorf("with renames: got %s", got[0].Key())
+	}
+}
+
+// Targets with a widened counter read average the Datadog side over the
+// same range, fetching the steps before the window that it needs.
+func TestParityPanelsSmoothsWidenedReads(t *testing.T) {
+	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	var earliest int64
+	dd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		from, _ := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
+		if earliest == 0 || from < earliest {
+			earliest = from
+		}
+		var pts [][]float64
+		for m := -10; m < 60; m++ {
+			pts = append(pts, []float64{float64(t0.Add(time.Duration(m) * time.Minute).UnixMilli()), 10})
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"status": "ok", "series": []any{map[string]any{"pointlist": pts, "tag_set": []string{}}}})
+	}))
+	defer dd.Close()
+	_, prom := fakeBackends(t, t0, 10)
+	old := datadogBaseOverride
+	datadogBaseOverride = dd.URL
+	defer func() { datadogBaseOverride = old }()
+	report := filepath.Join(t.TempDir(), "panels.json")
+	f := panelsFlags{open: prom.URL, from: t0.Format(time.RFC3339), to: t0.Add(time.Hour).Format(time.RFC3339), only: []string{"syn-000"}, jsonOut: report}
+	f.input, f.strategy, f.step, f.sampleIntv = filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json"), "UnderscoreEscapingWithSuffixes", time.Minute, time.Minute
+	var out strings.Builder
+	if err := panelsRun(t.Context(), f, &out, func(k string) string { return map[string]string{"DATADOG_API_KEY": "k", "DATADOG_APP_KEY": "a"}[k] }, time.Now); err != nil {
+		t.Fatal(err, out.String())
+	}
+	if earliest != t0.Add(-3*time.Minute).Unix() {
+		t.Errorf("earliest Datadog from = %s, want 3 steps before the window", time.Unix(earliest, 0).UTC())
+	}
+	data, err := os.ReadFile(report)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"datadogSmoothedOver": "4m0s"`) {
+		t.Errorf("no smoothed target in the report")
 	}
 }

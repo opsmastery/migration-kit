@@ -31,6 +31,10 @@ The note `COUNTER_RANGE_WIDENED` says that the read covers `R`, and why. It also
 
 When `R` equals `base`, the output is the same as before. With `--sample-interval 15s` and the default step, `R` is 1m.
 
+## Panel parity
+
+`opsmk parity panels` compares a translated panel query with the Datadog query point by point. A widened read is the per-step value averaged over `R`, while Datadog reports each step on its own. On a bursty series the two then differ around every burst, by design, and the panel would fail. So for a target with a widened read (`PanelTarget.Range`), the Datadog side is averaged the same way: each point becomes the mean of the `k = R / step` steps ending at it, fetched from `k - 1` steps before the window so the first points have their full range. The report names the range in `datadogSmoothedOver`. This proves the translation computes what the note says. It does not hide the difference itself: the note still tells the user that bursts are spread over `R`.
+
 ## Not changed
 
 - Gauge rollups (`avg_over_time` and friends) work with one sample in the range, so they keep the rollup interval.

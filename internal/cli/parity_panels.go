@@ -77,6 +77,9 @@ type PanelReport struct {
 	PromQL    string             `json:"promql"`
 	Result    parity.PanelResult `json:"result"`
 	Error     string             `json:"error,omitempty"`
+	// SmoothedOver is the range the Datadog side was averaged over to
+	// match a widened counter read (COUNTER_RANGE_WIDENED), when it was.
+	SmoothedOver string `json:"datadogSmoothedOver,omitempty"`
 }
 
 // PanelsReport is the JSON form of a panels run.
@@ -196,7 +199,18 @@ func panelsRun(ctx context.Context, f panelsFlags, out io.Writer, getenv func(st
 						pr.Error, pr.Result.Status = "no Datadog query for the target", parity.StatusUnproven
 					} else {
 						pr.Datadog = substituteDatadog(ddq, defaults)
-						old, err1 := dd.QueryRange(ctx, pr.Datadog, w.Start, w.End, f.step)
+						// A widened read averages over t.Range; average the
+						// Datadog side over the same steps, fetching the
+						// steps before the window that the first points need.
+						k := 1
+						if t.Range > f.step {
+							k = int((t.Range + f.step - 1) / f.step)
+							pr.SmoothedOver = (time.Duration(k) * f.step).String()
+						}
+						old, err1 := dd.QueryRange(ctx, pr.Datadog, w.Start.Add(-time.Duration(k-1)*f.step), w.End, f.step)
+						if err1 == nil && k > 1 {
+							old = parity.SmoothTrailing(old, f.step, k, w.Start)
+						}
 						nw, err2 := prom.QueryRange(ctx, pr.PromQL, w.Start, w.End, f.step)
 						switch {
 						case err1 != nil:

@@ -71,3 +71,18 @@ func hasCode(ns []ir.Note, code string) bool {
 	}
 	return false
 }
+
+// A target whose counter read is widened records the range, for panel
+// parity; one read at the step records none.
+func TestPanelTargetRange(t *testing.T) {
+	p := ir.Panel{Type: ir.PanelTimeseries, Grade: ir.GradeApproximate, Queries: []ir.PanelQuery{
+		pq(t, "a", "sum:hits{*}.as_count()"), pq(t, "b", "avg:system.load.1{*}"),
+	}}
+	r := TranslatePanel(p, Options{})
+	if len(r.Targets) != 2 || r.Targets[0].Range != 4*time.Minute || r.Targets[1].Range != 0 {
+		t.Fatalf("default sample interval: %+v", r.Targets)
+	}
+	if r := TranslatePanel(p, Options{SampleInterval: 15 * time.Second}); r.Targets[0].Range != 0 {
+		t.Errorf("15s samples: range %s, want none", r.Targets[0].Range)
+	}
+}

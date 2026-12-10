@@ -3,6 +3,7 @@ package prometheus
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/opsmastery/migration-kit/internal/grade"
 	"github.com/opsmastery/migration-kit/internal/ir"
@@ -26,6 +27,10 @@ type PanelTarget struct {
 	// Labels are the tags written under another label than plain
 	// sanitising gives (tag → label), for panel parity.
 	Labels map[string]string `json:",omitempty"`
+	// Range is the range a counter or difference read covers when it is
+	// wider than the step (COUNTER_RANGE_WIDENED): the value is averaged
+	// over it. Panel parity averages the Datadog side over it too.
+	Range time.Duration `json:",omitempty"`
 }
 
 // PanelResult is a translated panel. Panels with a manual grade have no
@@ -122,7 +127,14 @@ func TranslatePanel(p ir.Panel, opts Options) PanelResult {
 			}
 		}
 		grades = append(grades, g)
-		res.Targets = append(res.Targets, PanelTarget{Ref: j.ref, Legend: j.legend, Expr: promql, Labels: lbls})
+		var rng time.Duration
+		for _, n := range notes {
+			if n.Code == NoteCounterRangeWidened {
+				// A widened read always covers samplesPerRead intervals.
+				rng = samplesPerRead * opts.withDefaults().SampleInterval
+			}
+		}
+		res.Targets = append(res.Targets, PanelTarget{Ref: j.ref, Legend: j.legend, Expr: promql, Labels: lbls, Range: rng})
 	}
 	worst, err := grade.Worst(grades...)
 	if err != nil {
