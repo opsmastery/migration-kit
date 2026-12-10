@@ -55,6 +55,7 @@ const (
 	NoteTagExcluded            = "TAG_EXCLUDED"
 	NoteForecastWindow         = "FORECAST_WINDOW"
 	NoteKeywordArgument        = "KEYWORD_ARGUMENT"
+	NoteCounterRangeWidened    = "COUNTER_RANGE_WIDENED"
 )
 
 // templateVarRE matches a whole tag value that is a dashboard template
@@ -91,6 +92,10 @@ type Options struct {
 	// Step is the subquery step and the default range for range functions.
 	// Default: 1m.
 	Step time.Duration
+	// SampleInterval is how often the target receives each series (scrape
+	// or OTLP export interval). Counter and difference reads cover at least
+	// four samples: see docs/design/counter-range.md. Default: 1m.
+	SampleInterval time.Duration
 }
 
 func (o Options) withDefaults() Options {
@@ -100,8 +105,15 @@ func (o Options) withDefaults() Options {
 	if o.Step <= 0 {
 		o.Step = time.Minute
 	}
+	if o.SampleInterval <= 0 {
+		o.SampleInterval = time.Minute
+	}
 	return o
 }
+
+// samplesPerRead is how many samples a counter or difference read covers
+// at least.
+const samplesPerRead = 4
 
 // Translate converts a parsed Datadog query into PromQL.
 //
@@ -640,6 +652,16 @@ func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
 		r = m.rollupRange
 	}
 	rng := &parser.MatrixSelector{VectorSelector: vs, Range: r}
+	// wide is the range for reads that need two samples or more (rate,
+	// increase, delta, deriv): at least samplesPerRead sample intervals.
+	base := r
+	wide := max(base, samplesPerRead*t.opts.SampleInterval)
+	wideRng := &parser.MatrixSelector{VectorSelector: vs, Range: wide}
+	widened := func(read string) {
+		if wide > base {
+			t.note(NoteCounterRangeWidened, "%s on %q reads %s, not %s: samples arrive every %s and the read needs at least %d of them. A burst shorter than %s is spread across it, so it reaches a threshold later and lower than in Datadog.", read, metric.Name, durationString(wide), durationString(base), durationString(t.opts.SampleInterval), samplesPerRead, durationString(wide))
+		}
+	}
 	var out parser.Expr
 	switch {
 	case m.counter == "" && m.rollup == "":
@@ -654,21 +676,36 @@ func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
 		// per_second() and friends on a known gauge: Datadog takes the
 		// change between points over time, PromQL's rate() would assume a
 		// counter. deriv() is the per-second slope.
-		t.note(NoteDerivOnGauge, "%s on the gauge %q became deriv() over %s, the per-second slope by linear regression; Datadog uses the difference between consecutive points.", m.counterFrom, metric.Name, durationString(r))
-		out = call("deriv", rng)
+		t.note(NoteDerivOnGauge, "%s on the gauge %q became deriv() over %s, the per-second slope by linear regression; Datadog uses the difference between consecutive points.", m.counterFrom, metric.Name, durationString(wide))
+		widened("deriv()")
+		out = call("deriv", wideRng)
 	case m.counter == "rate" && (m.rollup == "" || m.rollup == "avg"),
 		m.counter == "count" && (m.rollup == "" || m.rollup == "sum"):
 		fn := map[string]string{"rate": "rate", "count": "increase"}[m.counter]
+		if wide > base && m.counter == "count" {
+			// The count per base interval, averaged over the wider range.
+			fn = "rate"
+		}
 		if m.counterFrom != "the mapping" {
-			t.note(NoteCounterAssumed, "%s on %q became %s over %s, which assumes the metric is a monotonic counter in the target.", m.counterFrom, metric.Name, fn, durationString(r))
+			t.note(NoteCounterAssumed, "%s on %q became %s over %s, which assumes the metric is a monotonic counter in the target.", m.counterFrom, metric.Name, fn, durationString(wide))
 		}
 		if m.rollup != "" {
-			t.note(NoteRollupAlignment, "rollup(%s) on %q set the %s range to %s; Datadog aligns rollup buckets to clock time, PromQL does not.", m.rollup, metric.Name, fn, durationString(r))
+			t.note(NoteRollupAlignment, "rollup(%s) on %q set the %s interval to %s; Datadog aligns rollup buckets to clock time, PromQL does not.", m.rollup, metric.Name, fn, durationString(base))
 		}
-		out = call(fn, rng)
+		out = call(fn, wideRng)
+		if wide > base && m.counter == "count" {
+			widened("the count per " + durationString(base))
+			out = binaryExpr(parser.MUL, out, &parser.NumberLiteral{Val: base.Seconds()}, false)
+		} else {
+			widened(fn + "()")
+		}
 	case m.counter == "delta" && m.rollup == "":
-		t.note(NoteDiffAsDelta, "diff on %q became delta over %s; Datadog's diff is the change between consecutive points.", metric.Name, durationString(r))
-		out = call("delta", rng)
+		t.note(NoteDiffAsDelta, "diff on %q became delta over %s; Datadog's diff is the change between consecutive points.", metric.Name, durationString(wide))
+		out = call("delta", wideRng)
+		if wide > base {
+			widened("diff")
+			out = binaryExpr(parser.DIV, out, &parser.NumberLiteral{Val: float64(wide) / float64(base)}, false)
+		}
 	default:
 		return nil, t.unsupported(NoteUnsupportedCombination, "%s on %q cannot be translated together.", m.describe(), metric.Name)
 	}

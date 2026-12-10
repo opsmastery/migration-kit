@@ -203,13 +203,13 @@ func firstInWindow(evs []backend.MonitorEvent, start time.Time) int {
 // backend.MonitorEvent.Group holds it) into the instance key a migrated
 // rule's series has for the same group: tag names become label names as
 // the translator writes them: renames (tag → label, from a rule's
-// opsmk_labels annotation) first, else plain sanitising. An empty group
-// (a simple alert) is "{}".
+// opsmk_labels annotation) first, else plain sanitising. A simple alert's
+// group, empty or "*" (as the v2 events API gives it), is "{}".
 func GroupKey(group string, renames map[string]string) string {
 	l := map[string]string{}
 	for _, part := range strings.Split(group, ",") {
 		part = strings.TrimSpace(part)
-		if part == "" {
+		if part == "" || part == "*" {
 			continue
 		}
 		k, v, _ := strings.Cut(part, ":")

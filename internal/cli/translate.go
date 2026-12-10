@@ -42,6 +42,7 @@ type translateFlags struct {
 	noMappings bool
 	strategy   string
 	step       time.Duration
+	sampleIntv time.Duration
 }
 
 func translateCmd() *cobra.Command {
@@ -87,6 +88,7 @@ time; set SOURCE_DATE_EPOCH to fix it.`,
 	fl.StringVar(&f.strategy, "strategy", string(mapping.UnderscoreEscapingWithSuffixes),
 		"the backend's OTLP translation strategy (otlp.translation_strategy): UnderscoreEscapingWithSuffixes, UnderscoreEscapingWithoutSuffixes, NoUTF8EscapingWithSuffixes or NoTranslation")
 	fl.DurationVar(&f.step, "step", time.Minute, "PromQL subquery step and default range")
+	fl.DurationVar(&f.sampleIntv, "sample-interval", time.Minute, "how often the backend receives each series (scrape or OTLP export interval); counter reads cover at least 4")
 	cmd.MarkFlagsMutuallyExclusive("mappings", "no-mappings")
 	return cmd
 }
@@ -106,11 +108,12 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 	}
 
 	out, err := translate.Run(snap, translate.Options{
-		Mappings:    set,
-		Strategy:    mapping.Strategy(f.strategy),
-		Step:        f.step,
-		GeneratedAt: generatedAt,
-		ToolVersion: version,
+		Mappings:       set,
+		Strategy:       mapping.Strategy(f.strategy),
+		Step:           f.step,
+		SampleInterval: f.sampleIntv,
+		GeneratedAt:    generatedAt,
+		ToolVersion:    version,
 	})
 	if err != nil {
 		return err

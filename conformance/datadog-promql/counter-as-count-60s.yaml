@@ -1,0 +1,23 @@
+name: "Counter with as_count when samples arrive every minute"
+source:
+  query: "sum(last_10m):sum:http.requests{status:500}.as_count() > 100"
+expected:
+  expr: "sum_over_time((sum(rate(http_requests{status=\"500\"}[4m]) * 60))[10m:1m]) > 100"
+  grade: approximate
+  notes: [COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, TIME_AGG_SUBQUERY]
+# One sample a minute (the default sample interval). Per-minute counts are
+# 5 up to minute 10, then 20.
+# Datadog: the sum of the last 10 counts at minute k is 15k - 100: 95 at
+# 13, 110 at 14, so it fires from minute 14.
+# Translation (COUNTER_RANGE_WIDENED says it lags): rate over 4m holds the
+# samples t-3..t, so each point is the mean count of minutes t-2..t: 5 up
+# to 10, then 10, 15, 20. Summed over 10 points: 80 at 13, 95 at 14, 110 at
+# 15, so it fires from minute 15, one minute after Datadog. A 1m range, as
+# before, holds one sample and never fires.
+fixture:
+  series:
+    - 'http_requests{status="500"} 0+5x10 70+20x19'
+    - 'http_requests{status="200"} 0+400x29'
+expected_result:
+  critical:
+    '{}': "15-29"

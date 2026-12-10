@@ -1,4 +1,6 @@
 name: "Counter summed over a window with as_count"
+# Samples every 15s: the 1m step holds four, so the read is not widened.
+sample_interval: 15s
 source:
   query: "sum(last_10m):sum:http.requests{status:500}.as_count() > 100"
   monitor:

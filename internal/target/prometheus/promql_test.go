@@ -75,7 +75,7 @@ func TestTranslate(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, notes, g, err := Translate(mustParse(t, tt.query), Options{})
+			got, notes, g, err := Translate(mustParse(t, tt.query), Options{SampleInterval: 15 * time.Second})
 			if err != nil {
 				t.Fatalf("Translate(%q): %v", tt.query, err)
 			}
@@ -116,7 +116,7 @@ func TestTranslateManual(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, notes, g, err := Translate(mustParse(t, tt.query), Options{})
+			got, notes, g, err := Translate(mustParse(t, tt.query), Options{SampleInterval: 15 * time.Second})
 			if err != nil {
 				t.Fatalf("Translate(%q): %v", tt.query, err)
 			}
@@ -171,7 +171,7 @@ func (m fixedMapper) MapMetric(n string) (string, bool) {
 }
 
 func TestTranslateOptions(t *testing.T) {
-	opts := Options{Names: fixedMapper{"system.cpu.user": "node_cpu_user_ratio"}, Step: 30 * time.Second}
+	opts := Options{Names: fixedMapper{"system.cpu.user": "node_cpu_user_ratio"}, Step: 30 * time.Second, SampleInterval: 5 * time.Second}
 	got, notes, _, err := Translate(mustParse(t, "avg(last_5m):sum:system.cpu.user{*}.as_rate() > 1"), opts)
 	if err != nil {
 		t.Fatal(err)
@@ -206,5 +206,44 @@ func TestSanitise(t *testing.T) {
 	}
 	if got := sanitise("a:b", false); got != "a_b" {
 		t.Errorf("label names may not keep ':', got %q", got)
+	}
+}
+
+// Counter and difference reads cover at least four sample intervals
+// (docs/design/counter-range.md), converted back to Datadog's per-step
+// value when the range is wider than the step.
+func TestCounterRangeWidened(t *testing.T) {
+	cases := []struct {
+		query    string
+		interval time.Duration
+		want     string
+	}{
+		{"sum:req{*}.as_count()", 15 * time.Second, "sum(increase(req[1m]))"},
+		{"sum:req{*}.as_count()", time.Minute, "sum(rate(req[4m]) * 60)"},
+		{"sum:req{*}.as_rate()", time.Minute, "sum(rate(req[4m]))"},
+		{"diff(sum:req{*})", time.Minute, "sum(delta(req[4m]) / 4)"},
+		{"diff(sum:req{*})", 30 * time.Second, "sum(delta(req[2m]) / 2)"},
+		// An explicit rollup interval of 5m already covers four samples.
+		{"sum:req{*}.as_count().rollup(sum, 300)", time.Minute, "sum(increase(req[5m]))"},
+		// A 2m rollup at one sample a minute is widened to 4m, per 2m.
+		{"sum:req{*}.as_count().rollup(sum, 120)", time.Minute, "sum(rate(req[4m]) * 120)"},
+		// Gauge rollups need one sample: not widened.
+		{"avg:temp{*}.rollup(max, 60)", time.Minute, "avg(max_over_time(temp[1m]))"},
+	}
+	for _, c := range cases {
+		got, notes, _, err := Translate(mustParse(t, c.query), Options{SampleInterval: c.interval})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got != c.want {
+			t.Errorf("%s at %s: got %s, want %s", c.query, c.interval, got, c.want)
+		}
+		widened := false
+		for _, n := range notes {
+			widened = widened || n.Code == NoteCounterRangeWidened
+		}
+		if wantWide := strings.Contains(c.want, "[4m]") || strings.Contains(c.want, "[2m]"); widened != wantWide {
+			t.Errorf("%s at %s: COUNTER_RANGE_WIDENED = %v", c.query, c.interval, widened)
+		}
 	}
 }
