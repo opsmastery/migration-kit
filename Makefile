@@ -1,6 +1,6 @@
 # Makefile for Observability Migration Kit
 
-.PHONY: collector-validate promtool-test all build test vet lint guard spec-check ci clean dashboards-lint integration-test datadog-test demo check-go ci-check
+.PHONY: promtool-check promtool-test collector-validate all build test vet lint guard spec-check ci clean dashboards-lint integration-test datadog-test demo check-go ci-check
 
 # Default target
 all: ci
@@ -72,6 +72,16 @@ check-go:
 # Run all checks with go check
 ci-check: check-go ci
 
+# promtool gates. PROMTOOL defaults to the pinned release that
+# scripts/install-promtool.sh downloads and verifies (network on first run).
+#   make promtool-check   generated rules pass promtool check rules
+#   make promtool-test    generated alert tests pass promtool test rules
+promtool-check:
+	@p="$(PROMTOOL)"; [ -n "$$p" ] || p="$$(scripts/install-promtool.sh)"; \
+	rm -rf .cache/promtool-check && \
+	go run ./cmd/opsmk translate -i testdata/datadog/snapshot.json -o .cache/promtool-check >/dev/null && \
+	"$$p" check rules .cache/promtool-check/prometheus/*.yaml
+
 # Gate for opsmk collector-config: otelcol validate on every combination (Docker).
 collector-validate:
 	./scripts/collector-validate.sh
@@ -79,5 +89,5 @@ collector-validate:
 # Gate for the promtool test generator: generated tests pass promtool test rules.
 # PROMTOOL=/path/to/promtool make promtool-test
 promtool-test:
-	@test -n "$(PROMTOOL)" || (echo "set PROMTOOL to the promtool binary" && exit 1)
-	PROMTOOL=$(PROMTOOL) go test -count=1 -timeout 20m -run TestCorpus ./internal/parity/promtest
+	@p="$(PROMTOOL)"; [ -n "$$p" ] || p="$$(scripts/install-promtool.sh)"; \
+	PROMTOOL="$$p" go test -count=1 -timeout 20m -run TestCorpus ./internal/parity/promtest
