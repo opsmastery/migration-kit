@@ -67,11 +67,11 @@ func TestCheckCanary(t *testing.T) {
 func TestCheckCounters(t *testing.T) {
 	e := func(name string, v float64) backend.Series { return val(map[string]string{"exporter": name}, v) }
 	q := func(open float64, failed float64) backend.Querier {
-		return fakeQ{rules: []fakeRule{
+		return fromZero(fakeQ{rules: []fakeRule{
 			{"otelcol_receiver_accepted", []backend.Series{val(nil, 1000)}},
 			{"send_failed", []backend.Series{e("otlphttp/open", failed)}},
 			{"otelcol_exporter_sent", []backend.Series{e("forward/metrics-open", 1000), e("otlphttp/open", open), e("otlphttp/vendor", 1000)}},
-		}}
+		}})
 	}
 	if c := CheckCounters(context.Background(), q(1000, 0), nil, win, DefaultIngestRule); c.Status != StatusPass || len(c.Details) != 2 {
 		t.Errorf("even: %+v", c)
@@ -160,11 +160,11 @@ func (r recQ) QueryRange(ctx context.Context, q string, s, e time.Time, st time.
 // series (a + b in PromQL would drop it).
 func TestCheckCountersEnqueueOnly(t *testing.T) {
 	e := func(name string, v float64) backend.Series { return val(map[string]string{"exporter": name}, v) }
-	q := fakeQ{rules: []fakeRule{
+	q := fromZero(fakeQ{rules: []fakeRule{
 		{"otelcol_receiver_accepted", []backend.Series{val(nil, 1000)}},
 		{"enqueue_failed", []backend.Series{e("otlphttp/open", 7)}},
 		{"otelcol_exporter_sent", []backend.Series{e("otlphttp/open", 1000)}},
-	}}
+	}})
 	if c := CheckCounters(context.Background(), q, nil, win, DefaultIngestRule); c.Status != StatusFail || !strings.Contains(c.Summary, "7 points") {
 		t.Errorf("enqueue failure: %+v", c)
 	}
@@ -185,5 +185,83 @@ func TestCheckTopSeriesUsesMatchOnBothSides(t *testing.T) {
 		if _, err := prometheus.ParsePromQL(seen[0]); err != nil {
 			t.Errorf("other-side query does not parse: %v", err)
 		}
+	}
+}
+
+// A gateway that restarted within the window plus RestartMargin makes the
+// counter comparison unproven, not failed; one up long enough is compared.
+func TestCheckCountersAfterRestart(t *testing.T) {
+	e := func(name string, v float64) backend.Series { return val(map[string]string{"exporter": name}, v) }
+	q := func(uptime float64) backend.Querier {
+		return fromZero(fakeQ{rules: []fakeRule{
+			{"otelcol_process_uptime", []backend.Series{val(nil, uptime)}},
+			{"otelcol_receiver_accepted", []backend.Series{val(nil, 1232)}},
+			{"otelcol_exporter_sent", []backend.Series{e("otlphttp/open", 1255)}},
+		}})
+	}
+	// win is 10 minutes: 600s + 60s margin.
+	c := CheckCounters(context.Background(), q(620), nil, win, DefaultIngestRule)
+	if c.Status != StatusUnproven || !strings.Contains(c.Summary, "restarted") {
+		t.Errorf("restart in the window: %+v", c)
+	}
+	if c := CheckCounters(context.Background(), q(3600), nil, win, DefaultIngestRule); c.Status != StatusFail {
+		t.Errorf("up long enough, 1.8%% gap: %+v", c)
+	}
+}
+
+// windowQ answers like start for queries ending at the window's start and
+// like end otherwise, with every point stamped at the query's end.
+type windowQ struct{ start, end fakeQ }
+
+func (w windowQ) QueryRange(ctx context.Context, q string, s, e time.Time, st time.Duration) ([]backend.Series, error) {
+	f := w.end
+	if e.Equal(win.Start) {
+		f = w.start
+	}
+	ss, err := f.QueryRange(ctx, q, s, e, st)
+	out := make([]backend.Series, len(ss))
+	for i, x := range ss {
+		out[i] = backend.Series{Labels: x.Labels}
+		for _, p := range x.Points {
+			out[i].Points = append(out[i].Points, backend.Point{T: e, V: p.V})
+		}
+	}
+	return out, err
+}
+
+// fromZero is f at the window's end, with no counters at its start.
+func fromZero(f fakeQ) backend.Querier { return windowQ{end: f} }
+
+// Counts are end minus start: a series that already held 15,800 at the
+// start counts only its growth, and one created in the window (the
+// canary's http transport) counts from 0, so no gap appears from series
+// born at different scrapes.
+func TestCheckCountersEndMinusStart(t *testing.T) {
+	e := func(name string, v float64) backend.Series { return val(map[string]string{"exporter": name}, v) }
+	q := windowQ{
+		start: fakeQ{rules: []fakeRule{
+			{"otelcol_receiver_accepted", []backend.Series{val(nil, 15800)}},
+			{"otelcol_exporter_sent", []backend.Series{e("otlphttp/open", 15800), e("otlphttp/vendor", 15800)}},
+		}},
+		end: fakeQ{rules: []fakeRule{
+			{"otelcol_process_uptime", []backend.Series{val(nil, 3600)}},
+			{"otelcol_receiver_accepted", []backend.Series{val(nil, 15800+1346)}},
+			{"otelcol_exporter_sent", []backend.Series{e("otlphttp/open", 15800+1346), e("otlphttp/vendor", 15800+1346)}},
+		}},
+	}
+	c := CheckCounters(context.Background(), q, nil, win, DefaultIngestRule)
+	if c.Status != StatusPass || !strings.Contains(c.Summary, "1346 points") {
+		t.Errorf("growth only: %+v", c)
+	}
+	// An exporter born in the window counts from 0.
+	q.start.rules[1].series = []backend.Series{e("otlphttp/open", 15800)}
+	q.end.rules[2].series = []backend.Series{e("otlphttp/open", 15800+1346), e("otlphttp/vendor", 1346)}
+	if c := CheckCounters(context.Background(), q, nil, win, DefaultIngestRule); c.Status != StatusPass {
+		t.Errorf("exporter born in the window: %+v", c)
+	}
+	// A counter that went down (a reset) is unproven.
+	q.end.rules[2].series = []backend.Series{e("otlphttp/open", 100), e("otlphttp/vendor", 1346)}
+	if c := CheckCounters(context.Background(), q, nil, win, DefaultIngestRule); c.Status != StatusUnproven {
+		t.Errorf("reset: %+v", c)
 	}
 }

@@ -32,7 +32,14 @@ up() {
     curl -fsS http://127.0.0.1:19091/-/ready >/dev/null 2>&1 && curl -fsS http://127.0.0.1:18888/metrics >/dev/null 2>&1 && break
     sleep 2
   done
-  sleep 20
+  # Counters only compare once the restarted gateway has been up for more
+  # than the check's restart margin (a minute) before the window starts.
+  # Docker's start time, not the gateway's uptime metric: right after a
+  # restart Prometheus still returns the old instance's last sample.
+  started=$(docker inspect -f '{{.State.StartedAt}}' opsmk-lab-gateway-1)
+  started=$(python3 -c 'import sys,datetime; print(int(datetime.datetime.fromisoformat(sys.argv[1][:26].rstrip("Z")+"+00:00").timestamp()))' "$started")
+  wait=$(( started + 75 - $(date +%s) ))
+  if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
 }
 
 trap 'LAB_ENV=env.example bash lab/lab.sh up >/dev/null 2>&1 || true' EXIT
