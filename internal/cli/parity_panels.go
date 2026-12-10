@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 
@@ -77,6 +78,9 @@ type PanelReport struct {
 	PromQL    string             `json:"promql"`
 	Result    parity.PanelResult `json:"result"`
 	Error     string             `json:"error,omitempty"`
+	// SmoothedOver is the range the Datadog side was averaged over to
+	// match a widened counter read (COUNTER_RANGE_WIDENED), when it was.
+	SmoothedOver string `json:"datadogSmoothedOver,omitempty"`
 }
 
 // PanelsReport is the JSON form of a panels run.
@@ -141,6 +145,45 @@ func datadogTarget(p ir.Panel, t prometheus.PanelTarget) (string, bool) {
 	return out, true
 }
 
+// ownRollupRE matches a trailing .rollup(fn, seconds).
+var ownRollupRE = regexp.MustCompile(`\.rollup\(\s*(\w+)\s*,\s*(\d+)\s*\)$`)
+
+// bareRefRE matches a formula that is one query name.
+var bareRefRE = regexp.MustCompile(`^\s*[A-Za-z_][A-Za-z0-9_]*\s*$`)
+
+// smoothPlan prepares a widened target's Datadog query for averaging over
+// t.Range (pinned to the step) and returns the steps to average, or why it
+// cannot be compared like for like.
+func smoothPlan(pr *PanelReport, p ir.Panel, t prometheus.PanelTarget, step time.Duration) (int, string) {
+	cannot := func(why string) (int, string) {
+		return 1, "the translated read is averaged over a wider range (COUNTER_RANGE_WIDENED) and " + why + ", so the two sides cannot be compared point by point"
+	}
+	if t.Range == 0 {
+		return cannot("is not a single counter read")
+	}
+	if len(p.Formulas) > 0 {
+		if !bareRefRE.MatchString(t.Legend) {
+			return cannot("comes from a formula")
+		}
+		pr.Datadog = strings.TrimSuffix(strings.TrimPrefix(pr.Datadog, "("), ")")
+	}
+	if t.Range%step != 0 {
+		return 1, fmt.Sprintf("the translated read averages over %s, not a whole number of %s steps; rerun with a --step that divides it", t.Range, step)
+	}
+	sec := int(step.Seconds())
+	if m := ownRollupRE.FindStringSubmatch(pr.Datadog); m != nil {
+		if m[1] != t.RangeRollup || m[2] != strconv.Itoa(sec) {
+			return cannot("the query sets its own rollup interval")
+		}
+	} else if strings.Contains(pr.Datadog, ".rollup(") {
+		return cannot("the query sets its own rollup")
+	} else {
+		pr.Datadog = fmt.Sprintf("%s.rollup(%s, %d)", pr.Datadog, t.RangeRollup, sec)
+	}
+	pr.SmoothedOver = t.Range.String()
+	return int(t.Range / step), ""
+}
+
 func panelsRun(ctx context.Context, f panelsFlags, out io.Writer, getenv func(string) string, now func() time.Time) error {
 	w, err := parseWindow(f.from, f.to, f.window, now)
 	if err != nil {
@@ -196,7 +239,23 @@ func panelsRun(ctx context.Context, f panelsFlags, out io.Writer, getenv func(st
 						pr.Error, pr.Result.Status = "no Datadog query for the target", parity.StatusUnproven
 					} else {
 						pr.Datadog = substituteDatadog(ddq, defaults)
-						old, err1 := dd.QueryRange(ctx, pr.Datadog, w.Start, w.End, f.step)
+						// A widened read averages over R; the Datadog side
+						// must be averaged the same way, or the target is
+						// unproven, never a false fail.
+						k, why := 1, ""
+						if t.Widened {
+							k, why = smoothPlan(&pr, tp.Panel, t, f.step)
+						}
+						if why != "" {
+							pr.Error, pr.Result.Status = why, parity.StatusUnproven
+							statuses = append(statuses, parity.Check{Status: pr.Result.Status})
+							rep.Panels = append(rep.Panels, pr)
+							continue
+						}
+						old, err1 := dd.QueryRange(ctx, pr.Datadog, w.Start.Add(-time.Duration(k-1)*f.step), w.End, f.step)
+						if err1 == nil && k > 1 {
+							old = parity.SmoothTrailing(old, f.step, k, w.Start, w.End)
+						}
 						nw, err2 := prom.QueryRange(ctx, pr.PromQL, w.Start, w.End, f.step)
 						switch {
 						case err1 != nil:
