@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# M3 gate: "opsmk parity ingest" passes on a clean dual-write lab and detects
+# injected loss. Runs on the host (needs Go and the lab's local backends):
+#
+#   bash lab/scripts/parity-gate.sh
+#
+# 1. env.parity: both metric branches go to a Prometheus; ingest must pass.
+# 2. env.parity-loss: the open branch drops a fifth of the canary series;
+#    ingest must fail, on the canary, counter and top-N checks.
+# The lab is left on env.example afterwards.
+set -euo pipefail
+cd "$(dirname "$0")/../.."
+
+window=${PARITY_WINDOW:-3m}
+settle=${PARITY_SETTLE:-1m}
+out=${PARITY_OUT:-.cache/parity-gate}
+mkdir -p "$out"
+go build -o "$out/opsmk" ./cmd/opsmk
+
+ingest() {
+  "$out/opsmk" parity ingest --emit --window "$window" --settle "$settle" \
+    --open http://127.0.0.1:19090 --vendor http://127.0.0.1:19091 \
+    --exporters otlphttp/metrics-open,otlphttp/metrics-vendor \
+    --match '{service_namespace="opsmk-lab"}' --json "$out/$1.json"
+}
+
+up() {
+  LAB_ENV="$1" bash lab/lab.sh up >/dev/null
+  # Let the gateway restart and be scraped before the window starts.
+  for _ in $(seq 1 30); do
+    curl -fsS http://127.0.0.1:19091/-/ready >/dev/null 2>&1 && curl -fsS http://127.0.0.1:18888/metrics >/dev/null 2>&1 && break
+    sleep 2
+  done
+  sleep 20
+}
+
+trap 'LAB_ENV=env.example bash lab/lab.sh up >/dev/null 2>&1 || true' EXIT
+
+echo "== clean dual-write (env.parity): expect PASS"
+up env.parity
+if ! ingest clean; then echo "parity-gate: FAILED: the clean lab did not pass"; exit 1; fi
+
+echo "== injected loss (env.parity-loss): expect FAIL"
+up env.parity-loss
+if ingest loss; then echo "parity-gate: FAILED: injected loss was not detected"; exit 1; fi
+python3 - "$out/loss.json" <<'PY'
+import json, sys
+r = json.load(open(sys.argv[1]))
+failed = {c["name"] for c in r["checks"] if c["status"] == "fail"}
+need = {"canary", "exporter counters", "top-N series"}
+missing = need - failed
+if missing:
+    sys.exit(f"parity-gate: FAILED: loss not caught by {sorted(missing)}")
+print("parity-gate: loss detected by", ", ".join(sorted(failed)))
+PY
+echo "parity-gate: PASS"

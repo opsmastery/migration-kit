@@ -12,6 +12,18 @@ services:
     ports: ["127.0.0.1:${PROMETHEUS_PORT:-19090}:9090"]
     restart: unless-stopped
 
+  # Vendor stand-in for parity work; only fed with overlay-parity*.yaml.
+  prometheus-vendor:
+    image: docker.io/prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-otlp-receiver
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ./backends/prometheus-vendor.yml:/etc/prometheus/prometheus.yml:ro
+    ports: ["127.0.0.1:${PROMETHEUS_VENDOR_PORT:-19091}:9090"]
+    restart: unless-stopped
+
   loki:
     image: docker.io/grafana/loki:3.7.11
     command: ["-config.file=/etc/loki/local-config.yaml"]

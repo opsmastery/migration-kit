@@ -36,8 +36,21 @@ With `LAB_HOST` set, `lab.sh` copies `lab/` to that host with rsync and runs com
 | `collector/gateway.yaml` | one intake and one branch per backend, per signal |
 | `collector/overlay-*.yaml` | overlays merged after `gateway.yaml` |
 | `scripts/verify.sh` | queries Grafana's data source proxy for the lab's metrics, logs and traces |
+| `backends/prometheus-vendor.yml`, service `prometheus-vendor` (`127.0.0.1:19091`) | a second Prometheus that stands in for the vendor in parity runs |
+| `collector/overlay-parity.yaml`, `env.parity` | the vendor metrics branch writes to `prometheus-vendor` |
+| `collector/overlay-parity-loss.yaml`, `env.parity-loss` | the same, plus a filter on the open branch that drops 10 of every 50 canary series |
+| `scripts/parity-gate.sh` | the M3 ingest gate: the clean run must pass, the loss run must fail; restores `env.example` after |
 
 Gateway OTLP is on `127.0.0.1:14317` (gRPC) and `14318` (HTTP), and its own metrics, including per-branch `otelcol_exporter_sent_*` counts, are on `127.0.0.1:18888`.
+
+## Parity gate
+
+```sh
+make lab-up
+lab/scripts/parity-gate.sh
+```
+
+It runs `opsmk parity ingest` twice, with a canary written through the gateway: once with `env.parity` (expect PASS) and once with `env.parity-loss` (expect FAIL on canary, exporter counters and top-N). Passed on 2026-12-09.
 
 ## Not yet
 

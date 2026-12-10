@@ -1,6 +1,6 @@
 # Makefile for Observability Migration Kit
 
-.PHONY: all build test vet lint guard spec-check ci clean dashboards-lint integration-test datadog-test demo check-go ci-check
+.PHONY: promtool-test all build test vet lint guard spec-check ci clean dashboards-lint integration-test datadog-test demo check-go ci-check
 
 # Default target
 all: ci
@@ -71,3 +71,9 @@ check-go:
 
 # Run all checks with go check
 ci-check: check-go ci
+
+# Gate for the promtool test generator: generated tests pass promtool test rules.
+# PROMTOOL=/path/to/promtool make promtool-test
+promtool-test:
+	@test -n "$(PROMTOOL)" || (echo "set PROMTOOL to the promtool binary" && exit 1)
+	PROMTOOL=$(PROMTOOL) go test -count=1 -timeout 20m -run TestCorpus ./internal/parity/promtest

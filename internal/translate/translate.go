@@ -111,9 +111,13 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 		return Output{}, fmt.Errorf("translate: %w", err)
 	}
 
-	var monitors, dashboards []ir.Asset
+	var monitors, dashboards, retired []ir.Asset
 	skipped := map[ir.AssetKind]int{}
 	for _, a := range snap.Assets {
+		if a.Grade == ir.GradeRetire {
+			retired = append(retired, a) // marked by opsmk prune: reported, not translated
+			continue
+		}
 		switch a.Kind {
 		case ir.KindMonitor:
 			monitors = append(monitors, a)
@@ -123,7 +127,7 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 			skipped[a.Kind]++
 		}
 	}
-	if len(monitors) == 0 && len(dashboards) == 0 {
+	if len(monitors) == 0 && len(dashboards) == 0 && len(retired) == 0 {
 		return Output{}, errors.New("translate: the snapshot has no monitors or dashboards")
 	}
 	popts := prometheus.Options{Names: namer, Step: opts.Step}
@@ -164,6 +168,8 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 		assets = append(assets, tr.Asset)
 		translations[a.ID] = d.PersesFile + ", " + d.GrafanaFile
 	}
+
+	assets = append(assets, retired...)
 
 	rep, err := report.Build(report.Input{
 		Vendor:       snap.Vendor,

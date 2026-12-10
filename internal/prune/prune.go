@@ -147,3 +147,24 @@ func Candidates(assets []ir.Asset, u Usage, now time.Time, idle time.Duration) [
 	}
 	return out
 }
+
+// NoteRetire is the note on an asset marked for retirement.
+const NoteRetire = "RETIRE_UNUSED"
+
+// Mark returns a copy of the snapshot's assets with each candidate graded
+// retire and noted with its reason. Other assets are unchanged.
+func Mark(assets []ir.Asset, cands []Candidate) []ir.Asset {
+	why := map[string]string{}
+	for _, c := range cands {
+		why[c.AssetID] = c.Reason
+	}
+	out := make([]ir.Asset, len(assets))
+	for i, a := range assets {
+		out[i] = a
+		if r, ok := why[a.ID]; ok {
+			out[i].Grade = ir.GradeRetire
+			out[i].Notes = append(append([]ir.Note(nil), a.Notes...), ir.Note{Code: NoteRetire, Message: "Proposed for retirement instead of migration: " + r + "."})
+		}
+	}
+	return out
+}

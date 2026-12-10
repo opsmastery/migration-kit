@@ -1,0 +1,108 @@
+package cli
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/opsmastery/migration-kit/internal/prune"
+)
+
+type pruneFlags struct {
+	input, usage, out, now string
+	idle                   int
+}
+
+func pruneCmd() *cobra.Command {
+	var f pruneFlags
+	cmd := &cobra.Command{
+		Use:   "prune",
+		Short: "Mark assets for retirement from usage evidence",
+		Long: `Prune reads a snapshot and a usage export and writes a new snapshot in which
+every asset unused for longer than --idle-days is graded retire, with a note
+giving the evidence. "opsmk translate" then reports retired assets for sign-off
+and does not translate them.
+
+The usage export is a CSV with "asset_id,last_used" or "kind,id,last_used[,source]"
+columns (an audit-trail export). An asset with no row is never retired: no
+evidence, no retirement. An empty last_used means no use was seen.
+
+TVT's usage graph covers signals in open backends, not vendor dashboards and
+monitors, so it is not an input here yet.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return pruneRun(f, cmd.OutOrStdout())
+		},
+	}
+	fl := cmd.Flags()
+	fl.StringVarP(&f.input, "input", "i", "snapshot.json", "snapshot file written by opsmk extract")
+	fl.StringVar(&f.usage, "usage", "", "usage CSV")
+	fl.StringVarP(&f.out, "out", "o", "snapshot.pruned.json", "where to write the marked snapshot")
+	fl.IntVar(&f.idle, "idle-days", 90, "retire assets unused for more than this many days")
+	fl.StringVar(&f.now, "now", "", "reference date, YYYY-MM-DD (default: SOURCE_DATE_EPOCH or today)")
+	_ = cmd.MarkFlagRequired("usage")
+	return cmd
+}
+
+func pruneRun(f pruneFlags, out io.Writer) error {
+	if f.idle < 1 {
+		return fmt.Errorf("--idle-days must be at least 1")
+	}
+	snap, err := readSnapshot(f.input)
+	if err != nil {
+		return err
+	}
+	file, err := os.Open(f.usage)
+	if err != nil {
+		return fmt.Errorf("read usage: %w", err)
+	}
+	defer func() { _ = file.Close() }()
+	u, err := prune.ReadUsage(file, snap.Vendor)
+	if err != nil {
+		return fmt.Errorf("read usage %s: %w", f.usage, err)
+	}
+	now, err := generationTime()
+	if err != nil {
+		return err
+	}
+	if f.now != "" {
+		if now, err = time.Parse("2006-01-02", f.now); err != nil {
+			return fmt.Errorf("--now: %w", err)
+		}
+	}
+	cands := prune.Candidates(snap.Assets, u, now, time.Duration(f.idle)*24*time.Hour)
+	snap.Assets = prune.Mark(snap.Assets, cands)
+	if err := snap.Validate(); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(snap, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := writeFile(f.out, append(data, '\n')); err != nil {
+		return err
+	}
+	evidence := 0
+	for _, a := range snap.Assets {
+		if _, ok := u[a.ID]; ok {
+			evidence++
+		}
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Usage evidence for %d of %d assets. %d proposed for retirement (unused for more than %d days):\n", evidence, len(snap.Assets), len(cands), f.idle)
+	byID := map[string]string{}
+	for _, a := range snap.Assets {
+		byID[a.ID] = a.Title
+	}
+	for _, c := range cands {
+		fmt.Fprintf(&b, "  - %s %q: %s\n", c.AssetID, byID[c.AssetID], c.Reason)
+	}
+	fmt.Fprintf(&b, "Wrote %s. Translate it to report the retirements for sign-off.\n", f.out)
+	_, err = io.WriteString(out, b.String())
+	return err
+}

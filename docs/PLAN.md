@@ -71,11 +71,13 @@ Design: [design/dashboards.md](design/dashboards.md). Status 2026-12-09: all gat
 
 | Task | Tier | Gate |
 |---|---|---|
-| Ingest parity, Step 0: canaries, counters, top-N series diff, rejection scan | A | detects injected loss in the lab |
-| Alert parity from firing histories (done) wired to Prometheus and vendor APIs | A | known-answer tests |
-| `promtool test rules` generator for unproven alerts | B | generated tests pass |
-| Panel parity (data comparison) | A | tolerance rules documented |
-| `opsmk prune` with usage export | B | CSV and TVT inputs |
+| Ingest parity, Step 0: canaries, counters, top-N series diff, rejection scan | A | detects injected loss in the lab (done: `lab/scripts/parity-gate.sh`; clean run passes, a 20% canary drop fails on canary, exporter counters and top-N) |
+| Alert parity from firing histories (done) wired to Prometheus and vendor APIs | A | known-answer tests (done: `opsmk parity alerts`, Datadog v2 events and Prometheus range queries) |
+| `promtool test rules` generator for unproven alerts | B | generated tests pass (done: `make promtool-test`; 273 of 284 corpus rules get a test, all pass `promtool test rules`; the other 11 are skipped with a reason) |
+| Panel parity (data comparison) | A | tolerance rules documented (done: `opsmk parity panels`, rules in design/parity.md) |
+| `opsmk prune` with usage export | B | CSV and TVT inputs (CSV done; TVT blocked: its usage graph covers open-backend signals, not vendor assets) |
+
+Design: [design/parity.md](design/parity.md). Status 2026-12-09: gates met except the TVT input. The v2 events filter (`@monitor.id:<id>`) is not documented by Datadog and must be checked live; ingest checks run against two Prometheus-compatible backends (the lab), and Datadog-side canary and top-N reads are not built.
 
 ## M4: Collector config and GitOps check (week 11 to 12)
 
@@ -127,10 +129,13 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [ ] Decide the spec's open question: Perses or Grafana JSON as the default target
 
 **M3: prune and parity**
-- [ ] `opsmk prune` CLI over the existing usage logic, CSV and TVT input
-- [ ] Ingest parity step 0: canaries, counters, top-N series diff
-- [ ] `opsmk parity alerts`: vendor firing history and Prometheus range queries into the existing comparison, with an HTML and JSON parity report
-- [ ] `promtool test rules` cases for alerts that never fired
+- [x] `opsmk prune` CLI over the existing usage logic, CSV input (retired assets are reported by translate, not translated)
+- [ ] TVT input for prune (blocked until TVT exports vendor-asset usage)
+- [x] Ingest parity step 0: canaries, counters, top-N series diff, rejection scan (lab gate passes)
+- [x] `opsmk parity alerts`: vendor firing history and Prometheus range queries into the existing comparison, with a text and JSON parity report (HTML not built)
+- [ ] Check the Datadog v2 events filter `@monitor.id:<id>` against the live account
+- [x] `opsmk parity panels`
+- [x] `promtool test rules` cases for alerts that never fired
 - [ ] Fixture evaluation in the conformance suite, so `exact` can be earned
 
 **Other spec criteria**

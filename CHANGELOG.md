@@ -25,7 +25,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `make dashboards-lint` (`percli lint` with the pinned plugin schemas) and `scripts/grafana-import.sh` (imports into a Grafana and reads back).
 - `opsmk assess`: estate size, grades, automatic share, retire candidates and an effort estimate, as text or JSON (`internal/assess`).
 - Usage CSV accepts the `kind,id,last_used[,source]` layout of an audit-trail export.
-- `make lab-up`, `lab-down`, `lab-verify` targets.
+- Parity (M3): `opsmk parity ingest` (step 0: canary, exporter counters, top-N series, rejection scan), `opsmk parity alerts` (Datadog monitor events against rule evaluation on the open backend; `--tests` writes `promtool test rules` cases for unproven alerts, `internal/parity/promtest`), `opsmk parity panels` (series comparison with documented tolerances). Query clients in `internal/parity/backend`.
+- Lab parity setup: a `prometheus-vendor` backend, parity overlays and env files, and `lab/scripts/parity-gate.sh`.
+- `opsmk prune`: marks idle assets retire in a new snapshot; `opsmk translate` reports retired assets for sign-off instead of translating them.
+- `make lab-up`, `lab-down`, `lab-verify`, `promtool-test` targets.
 
 ### Fixed
 
