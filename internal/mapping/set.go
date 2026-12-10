@@ -117,7 +117,28 @@ func (e Entry) Simple() bool {
 		len(e.Where) == 0 &&
 		len(e.Attributes) == 0 &&
 		len(e.PackAttributes) == 0 &&
-		e.typesCompatible()
+		e.typesCompatible() &&
+		e.counterRead() == ""
+}
+
+// counterRead is how a query must read the OTel metric when a vendor count
+// or rate maps to a monotonic sum. A bare Datadog query on a count or rate
+// returns the per-interval count or per-second rate, but the OTel metric is
+// a cumulative counter: a bare selector would read its running total. The
+// writer adds increase() or rate() only when the source query asks for it
+// (.as_count(), .as_rate()), so these entries are not simple until it can
+// rewrite bare queries itself. Empty for every other entry.
+func (e Entry) counterRead() string {
+	if !e.typesCompatible() {
+		return ""
+	}
+	switch e.FromType {
+	case "count":
+		return "read the cumulative counter with increase() over the query interval"
+	case "rate":
+		return "read the cumulative counter with rate()"
+	}
+	return ""
 }
 
 // typesCompatible: a gauge stays a gauge (Prometheus stores a non-monotonic
@@ -149,6 +170,9 @@ func (e Entry) Transforms() []string {
 	}
 	if len(e.Attributes) > 0 || len(e.PackAttributes) > 0 {
 		t = append(t, "rename attributes")
+	}
+	if r := e.counterRead(); r != "" {
+		t = append(t, r)
 	}
 	if !e.typesCompatible() {
 		to := e.ToType

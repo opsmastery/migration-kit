@@ -119,6 +119,30 @@ func TestNamerPackWideRenameIsNotSimple(t *testing.T) {
 	}
 }
 
+// A bare query on a vendor count or rate must not be told the OTel counter's
+// name is mapped: it would read the counter's running total. The writer
+// keeps the vendor name and notes it unmapped instead.
+func TestNamerCountAndRateAreNotSimple(t *testing.T) {
+	p := validPack()
+	p.Metrics = append(p.Metrics,
+		Metric{From: "b.count", FromType: "count", To: "b.requests", ToType: "sum", Monotonic: true, Unit: "1", Scale: 1, Sources: []string{"src"}},
+		Metric{From: "c.rate", FromType: "rate", To: "c.requests", ToType: "sum", Monotonic: true, Unit: "1", Scale: 1, Sources: []string{"src"}},
+	)
+	s, err := NewSet(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := s.Namer("datadog", UnderscoreEscapingWithSuffixes, prometheus.SanitisingMapper{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for in, want := range map[string]string{"b.count": "b_count", "c.rate": "c_rate"} {
+		if got, mapped := n.MapMetric(in); mapped || got != want {
+			t.Errorf("MapMetric(%q) = %q, %v; want %q, unmapped", in, got, mapped, want)
+		}
+	}
+}
+
 func TestNamerErrors(t *testing.T) {
 	s, err := NewSet(validPack())
 	if err != nil {

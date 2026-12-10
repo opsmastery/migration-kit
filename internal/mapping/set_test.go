@@ -104,8 +104,9 @@ func TestSimple(t *testing.T) {
 	}{
 		{"gauge to gauge", func(*Entry) {}, true, nil},
 		{"gauge to non-monotonic sum", func(e *Entry) { e.ToType = "sum" }, true, nil},
-		{"count to monotonic sum", func(e *Entry) { e.FromType, e.ToType, e.Monotonic = "count", "sum", true }, true, nil},
-		{"rate to monotonic sum", func(e *Entry) { e.FromType, e.ToType, e.Monotonic = "rate", "sum", true }, true, nil},
+		// Compatible types, but a bare query would read the cumulative total.
+		{"count to monotonic sum", func(e *Entry) { e.FromType, e.ToType, e.Monotonic = "count", "sum", true }, false, []string{"read the cumulative counter with increase() over the query interval"}},
+		{"rate to monotonic sum", func(e *Entry) { e.FromType, e.ToType, e.Monotonic = "rate", "sum", true }, false, []string{"read the cumulative counter with rate()"}},
 		{"scale", func(e *Entry) { e.Scale = 0.01 }, false, []string{"scale by 0.01"}},
 		{"where", func(e *Entry) { e.Where = map[string]string{"state": "user", "cpu": "0"} }, false, []string{"select cpu=0,state=user"}},
 		{"per-metric rename", func(e *Entry) { e.Attributes = []Rename{{From: "a", To: "b"}} }, false, []string{"rename attributes"}},

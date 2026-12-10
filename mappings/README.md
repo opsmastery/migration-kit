@@ -66,7 +66,8 @@ metrics:
 - `scale` is 1;
 - there is no `where`;
 - there are no attribute renames, per-metric or pack-wide;
-- the types are compatible: vendor gauge to OTel gauge or non-monotonic sum, or vendor count or rate to OTel monotonic sum.
+- the types are compatible: vendor gauge to OTel gauge or non-monotonic sum;
+- the vendor metric is not a count or rate. A vendor count or rate maps to an OTel monotonic sum, which is compatible, but a bare Datadog query on it returns the per-interval count or per-second rate while the OTel metric is a cumulative counter. A bare selector on the new name would read the counter's running total, so the query needs `increase()` (count) or `rate()` (rate). The writer adds those only when the source query asks for them (`.as_count()`, `.as_rate()`), so count and rate entries stay non-simple, listed as `needs_transform` with the conversion, until the writer can rewrite bare queries.
 
 The writer adapter reports `mapped=true` **only for simple entries**. For every other entry it returns the fallback's sanitised vendor name with `mapped=false`, so the writer still adds `METRIC_NAME_UNMAPPED`.
 

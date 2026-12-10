@@ -56,6 +56,31 @@ func TestUnmapped(t *testing.T) {
 	}
 }
 
+// Bare queries on a count and a rate are listed with the conversion they
+// need, not hidden as mapped.
+func TestUnmappedCountAndRate(t *testing.T) {
+	p := validPack()
+	p.Metrics = append(p.Metrics,
+		Metric{From: "b.count", FromType: "count", To: "b.requests", ToType: "sum", Monotonic: true, Unit: "1", Scale: 1, Sources: []string{"src"}},
+		Metric{From: "c.rate", FromType: "rate", To: "c.requests", ToType: "sum", Monotonic: true, Unit: "1", Scale: 1, Sources: []string{"src"}},
+	)
+	s, err := NewSet(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap := ir.Snapshot{Vendor: "datadog", Assets: []ir.Asset{
+		asset(t, "m-count", "sum(last_5m):sum:b.count{*} > 100"),
+		asset(t, "m-rate", "avg(last_5m):avg:c.rate{*} > 5"),
+	}}
+	want := []Unmapped{
+		{Name: "b.count", Kind: KindNeedsTransform, Transforms: []string{"read the cumulative counter with increase() over the query interval"}, Assets: 1, AssetIDs: []string{"m-count"}},
+		{Name: "c.rate", Kind: KindNeedsTransform, Transforms: []string{"read the cumulative counter with rate()"}, Assets: 1, AssetIDs: []string{"m-rate"}},
+	}
+	if got := s.Unmapped(snap); !reflect.DeepEqual(got, want) {
+		t.Errorf("got\n %+v\nwant\n %+v", got, want)
+	}
+}
+
 func TestUnmappedEmpty(t *testing.T) {
 	s, err := NewSet(validPack())
 	if err != nil {
