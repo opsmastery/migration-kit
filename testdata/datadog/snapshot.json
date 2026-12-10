@@ -736,7 +736,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "last(last_10m):avg:shop.queue.depth{region:eu-west-1,env:prod} by {service} >= 36",
+          "text": "avg(last_10m):avg:shop.queue.depth{region:eu-west-1,env:prod} by {service} >= 36",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -744,7 +744,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "last",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -788,7 +788,7 @@
         "id": 100008,
         "name": "[search] shop.queue.depth threshold (8)",
         "type": "metric alert",
-        "query": "last(last_10m):avg:shop.queue.depth{region:eu-west-1,env:prod} by {service} \u003e= 36",
+        "query": "avg(last_10m):avg:shop.queue.depth{region:eu-west-1,env:prod} by {service} \u003e= 36",
         "tags": [
           "team:search",
           "corpus:synthetic"
@@ -817,7 +817,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "last(last_10m):avg:system.cpu.user{region:eu-west-1,env:prod} by {service,env} >= 73",
+          "text": "avg(last_10m):avg:system.cpu.user{region:eu-west-1,env:prod} by {service,env} >= 73",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -825,7 +825,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "last",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -873,7 +873,7 @@
         "id": 100009,
         "name": "[data] system.cpu.user threshold (9)",
         "type": "metric alert",
-        "query": "last(last_10m):avg:system.cpu.user{region:eu-west-1,env:prod} by {service,env} \u003e= 73",
+        "query": "avg(last_10m):avg:system.cpu.user{region:eu-west-1,env:prod} by {service,env} \u003e= 73",
         "tags": [
           "team:data",
           "corpus:synthetic"
@@ -1373,7 +1373,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
+          "text": "max(next_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -1409,7 +1409,7 @@
                   }
                 ],
                 "labels": {
-                  "window": "last_1d"
+                  "window": "next_1d"
                 }
               },
               {
@@ -1431,7 +1431,7 @@
         "id": 100015,
         "name": "[platform] needs review (15)",
         "type": "query alert",
-        "query": "max(last_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) \u003e= 0.95",
+        "query": "max(next_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) \u003e= 0.95",
         "tags": [
           "team:platform",
           "corpus:synthetic"
@@ -1461,7 +1461,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "sum(last_1h):avg:postgresql.connections{env:staging} by {host} < 62",
+          "text": "avg(last_1h):avg:postgresql.connections{env:staging} by {host} < 62",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -1469,7 +1469,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "sum",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -1512,7 +1512,7 @@
         "id": 100016,
         "name": "[payments] postgresql.connections threshold (16)",
         "type": "metric alert",
-        "query": "sum(last_1h):avg:postgresql.connections{env:staging} by {host} \u003c 62",
+        "query": "avg(last_1h):avg:postgresql.connections{env:staging} by {host} \u003c 62",
         "tags": [
           "team:payments",
           "corpus:synthetic"
@@ -1541,7 +1541,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "sum(last_1h):avg:shop.queue.depth{env:staging} by {host} < 99",
+          "text": "avg(last_1h):avg:shop.queue.depth{env:staging} by {host} < 99",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -1549,7 +1549,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "sum",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -1592,7 +1592,7 @@
         "id": 100017,
         "name": "[checkout] shop.queue.depth threshold (17)",
         "type": "metric alert",
-        "query": "sum(last_1h):avg:shop.queue.depth{env:staging} by {host} \u003c 99",
+        "query": "avg(last_1h):avg:shop.queue.depth{env:staging} by {host} \u003c 99",
         "tags": [
           "team:checkout",
           "corpus:synthetic"
@@ -2193,7 +2193,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "min(last_4h):avg:redis.mem.used{env:prod,service:checkout} <= 88",
+          "text": "avg(last_4h):avg:redis.mem.used{env:prod,service:checkout} <= 88",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -2201,7 +2201,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "min",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -2241,7 +2241,7 @@
         "id": 100024,
         "name": "[data] redis.mem.used threshold (24) on {{host.name}}",
         "type": "metric alert",
-        "query": "min(last_4h):avg:redis.mem.used{env:prod,service:checkout} \u003c= 88",
+        "query": "avg(last_4h):avg:redis.mem.used{env:prod,service:checkout} \u003c= 88",
         "tags": [
           "team:data",
           "corpus:synthetic"
@@ -2271,7 +2271,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "min(last_5m):avg:postgresql.connections{env:prod,service:checkout} <= 35",
+          "text": "avg(last_5m):avg:postgresql.connections{env:prod,service:checkout} <= 35",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -2279,7 +2279,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "min",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -2319,7 +2319,7 @@
         "id": 100025,
         "name": "[platform] postgresql.connections threshold (25)",
         "type": "metric alert",
-        "query": "min(last_5m):avg:postgresql.connections{env:prod,service:checkout} \u003c= 35",
+        "query": "avg(last_5m):avg:postgresql.connections{env:prod,service:checkout} \u003c= 35",
         "tags": [
           "team:platform",
           "corpus:synthetic"
@@ -2903,7 +2903,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_10m):avg:jvm.heap_memory{env:prod} by {service} > 24",
+          "text": "avg(last_10m):avg:jvm.heap_memory{env:prod} by {service} > 24",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -2911,7 +2911,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "max",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -2954,7 +2954,7 @@
         "id": 100032,
         "name": "[checkout] jvm.heap_memory threshold (32)",
         "type": "metric alert",
-        "query": "max(last_10m):avg:jvm.heap_memory{env:prod} by {service} \u003e 24",
+        "query": "avg(last_10m):avg:jvm.heap_memory{env:prod} by {service} \u003e 24",
         "tags": [
           "team:checkout",
           "corpus:synthetic"
@@ -2983,7 +2983,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_10m):avg:redis.mem.used{env:prod} by {service,env} > 61",
+          "text": "avg(last_10m):avg:redis.mem.used{env:prod} by {service,env} > 61",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -2991,7 +2991,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "max",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -3038,7 +3038,7 @@
         "id": 100033,
         "name": "[search] redis.mem.used threshold (33)",
         "type": "metric alert",
-        "query": "max(last_10m):avg:redis.mem.used{env:prod} by {service,env} \u003e 61",
+        "query": "avg(last_10m):avg:redis.mem.used{env:prod} by {service,env} \u003e 61",
         "tags": [
           "team:search",
           "corpus:synthetic"
@@ -4276,7 +4276,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "last(last_4h):avg:system.mem.usable{region:eu-west-1,env:prod} < 76",
+          "text": "avg(last_4h):avg:system.mem.usable{region:eu-west-1,env:prod} < 76",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -4284,7 +4284,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "last",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -4324,7 +4324,7 @@
         "id": 100048,
         "name": "[search] system.mem.usable threshold (48) on {{host.name}}",
         "type": "metric alert",
-        "query": "last(last_4h):avg:system.mem.usable{region:eu-west-1,env:prod} \u003c 76",
+        "query": "avg(last_4h):avg:system.mem.usable{region:eu-west-1,env:prod} \u003c 76",
         "tags": [
           "team:search",
           "corpus:synthetic"
@@ -4354,7 +4354,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "last(last_4h):avg:system.disk.in_use{region:eu-west-1,env:prod} <= 23",
+          "text": "avg(last_4h):avg:system.disk.in_use{region:eu-west-1,env:prod} <= 23",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -4362,7 +4362,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "last",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -4402,7 +4402,7 @@
         "id": 100049,
         "name": "[data] system.disk.in_use threshold (49)",
         "type": "metric alert",
-        "query": "last(last_4h):avg:system.disk.in_use{region:eu-west-1,env:prod} \u003c= 23",
+        "query": "avg(last_4h):avg:system.disk.in_use{region:eu-west-1,env:prod} \u003c= 23",
         "tags": [
           "team:data",
           "corpus:synthetic"
@@ -4922,7 +4922,7 @@
         ],
         "options": {
           "thresholds": {
-            "critical": 65
+            "critical": 2
           },
           "notify_no_data": true
         }
@@ -4945,7 +4945,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "sum(last_10m):avg:system.load.5{env:staging} by {service} > 12",
+          "text": "avg(last_10m):avg:system.load.5{env:staging} by {service} > 12",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -4953,7 +4953,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "sum",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -4996,7 +4996,7 @@
         "id": 100056,
         "name": "[payments] system.load.5 threshold (56)",
         "type": "metric alert",
-        "query": "sum(last_10m):avg:system.load.5{env:staging} by {service} \u003e 12",
+        "query": "avg(last_10m):avg:system.load.5{env:staging} by {service} \u003e 12",
         "tags": [
           "team:payments",
           "corpus:synthetic"
@@ -5025,7 +5025,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "sum(last_10m):avg:system.mem.usable{env:staging} by {service,env} > 49",
+          "text": "avg(last_10m):avg:system.mem.usable{env:staging} by {service,env} > 49",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -5033,7 +5033,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "sum",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -5080,7 +5080,7 @@
         "id": 100057,
         "name": "[checkout] system.mem.usable threshold (57)",
         "type": "metric alert",
-        "query": "sum(last_10m):avg:system.mem.usable{env:staging} by {service,env} \u003e 49",
+        "query": "avg(last_10m):avg:system.mem.usable{env:staging} by {service,env} \u003e 49",
         "tags": [
           "team:checkout",
           "corpus:synthetic"
@@ -5621,7 +5621,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "min(last_15m):avg:system.load.1{env:prod,service:checkout} by {host} >= 38",
+          "text": "avg(last_15m):avg:system.load.1{env:prod,service:checkout} by {host} >= 38",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -5629,7 +5629,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "min",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -5673,7 +5673,7 @@
         "id": 100064,
         "name": "[data] system.load.1 threshold (64)",
         "type": "metric alert",
-        "query": "min(last_15m):avg:system.load.1{env:prod,service:checkout} by {host} \u003e= 38",
+        "query": "avg(last_15m):avg:system.load.1{env:prod,service:checkout} by {host} \u003e= 38",
         "tags": [
           "team:data",
           "corpus:synthetic"
@@ -5702,7 +5702,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "min(last_1h):avg:system.load.5{env:prod,service:checkout} by {host} >= 75",
+          "text": "avg(last_1h):avg:system.load.5{env:prod,service:checkout} by {host} >= 75",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -5710,7 +5710,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "min",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -5754,7 +5754,7 @@
         "id": 100065,
         "name": "[platform] system.load.5 threshold (65)",
         "type": "metric alert",
-        "query": "min(last_1h):avg:system.load.5{env:prod,service:checkout} by {host} \u003e= 75",
+        "query": "avg(last_1h):avg:system.load.5{env:prod,service:checkout} by {host} \u003e= 75",
         "tags": [
           "team:platform",
           "corpus:synthetic"
@@ -6349,7 +6349,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_4h):avg:system.cpu.user{env:prod} < 64",
+          "text": "avg(last_4h):avg:system.cpu.user{env:prod} < 64",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -6357,7 +6357,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "max",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -6396,7 +6396,7 @@
         "id": 100072,
         "name": "[checkout] system.cpu.user threshold (72) on {{host.name}}",
         "type": "metric alert",
-        "query": "max(last_4h):avg:system.cpu.user{env:prod} \u003c 64",
+        "query": "avg(last_4h):avg:system.cpu.user{env:prod} \u003c 64",
         "tags": [
           "team:checkout",
           "corpus:synthetic"
@@ -6426,7 +6426,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_4h):avg:system.load.1{env:prod} < 11",
+          "text": "avg(last_4h):avg:system.load.1{env:prod} < 11",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -6434,7 +6434,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "max",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -6473,7 +6473,7 @@
         "id": 100073,
         "name": "[search] system.load.1 threshold (73)",
         "type": "metric alert",
-        "query": "max(last_4h):avg:system.load.1{env:prod} \u003c 11",
+        "query": "avg(last_4h):avg:system.load.1{env:prod} \u003c 11",
         "tags": [
           "team:search",
           "corpus:synthetic"
@@ -6985,7 +6985,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "avg(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
+          "text": "sum(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -6993,7 +6993,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "avg",
+                "name": "sum",
                 "args": [
                   {
                     "kind": "binary",
@@ -7057,7 +7057,7 @@
         "id": 100079,
         "name": "[data] needs review (79)",
         "type": "metric alert",
-        "query": "avg(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() \u003e 1",
+        "query": "sum(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() \u003e 1",
         "tags": [
           "team:data",
           "corpus:synthetic"
@@ -7809,7 +7809,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "last(last_15m):avg:postgresql.connections{region:eu-west-1,env:prod} by {host} > 26",
+          "text": "avg(last_15m):avg:postgresql.connections{region:eu-west-1,env:prod} by {host} > 26",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -7817,7 +7817,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "last",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -7861,7 +7861,7 @@
         "id": 100088,
         "name": "[search] postgresql.connections threshold (88)",
         "type": "metric alert",
-        "query": "last(last_15m):avg:postgresql.connections{region:eu-west-1,env:prod} by {host} \u003e 26",
+        "query": "avg(last_15m):avg:postgresql.connections{region:eu-west-1,env:prod} by {host} \u003e 26",
         "tags": [
           "team:search",
           "corpus:synthetic"
@@ -7891,7 +7891,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "last(last_15m):avg:shop.queue.depth{region:eu-west-1,env:prod} by {host} > 63",
+          "text": "avg(last_15m):avg:shop.queue.depth{region:eu-west-1,env:prod} by {host} > 63",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -7899,7 +7899,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "last",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -7943,7 +7943,7 @@
         "id": 100089,
         "name": "[data] shop.queue.depth threshold (89)",
         "type": "metric alert",
-        "query": "last(last_15m):avg:shop.queue.depth{region:eu-west-1,env:prod} by {host} \u003e 63",
+        "query": "avg(last_15m):avg:shop.queue.depth{region:eu-west-1,env:prod} by {host} \u003e 63",
         "tags": [
           "team:data",
           "corpus:synthetic"
@@ -8454,7 +8454,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
+          "text": "max(next_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -8490,7 +8490,7 @@
                   }
                 ],
                 "labels": {
-                  "window": "last_1d"
+                  "window": "next_1d"
                 }
               },
               {
@@ -8512,7 +8512,7 @@
         "id": 100095,
         "name": "[platform] needs review (95)",
         "type": "query alert",
-        "query": "max(last_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) \u003e= 0.95",
+        "query": "max(next_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) \u003e= 0.95",
         "tags": [
           "team:platform",
           "corpus:synthetic"
@@ -8541,7 +8541,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "sum(last_4h):avg:redis.mem.used{env:staging} >= 52",
+          "text": "avg(last_4h):avg:redis.mem.used{env:staging} >= 52",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -8549,7 +8549,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "sum",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -8588,7 +8588,7 @@
         "id": 100096,
         "name": "[payments] redis.mem.used threshold (96) on {{host.name}}",
         "type": "metric alert",
-        "query": "sum(last_4h):avg:redis.mem.used{env:staging} \u003e= 52",
+        "query": "avg(last_4h):avg:redis.mem.used{env:staging} \u003e= 52",
         "tags": [
           "team:payments",
           "corpus:synthetic"
@@ -8618,7 +8618,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "sum(last_4h):avg:postgresql.connections{env:staging} >= 89",
+          "text": "avg(last_4h):avg:postgresql.connections{env:staging} >= 89",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -8626,7 +8626,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "sum",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -8665,7 +8665,7 @@
         "id": 100097,
         "name": "[checkout] postgresql.connections threshold (97)",
         "type": "metric alert",
-        "query": "sum(last_4h):avg:postgresql.connections{env:staging} \u003e= 89",
+        "query": "avg(last_4h):avg:postgresql.connections{env:staging} \u003e= 89",
         "tags": [
           "team:checkout",
           "corpus:synthetic"
@@ -9254,7 +9254,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "min(last_5m):avg:jvm.heap_memory{env:prod,service:checkout} by {service} < 78",
+          "text": "avg(last_5m):avg:jvm.heap_memory{env:prod,service:checkout} by {service} < 78",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -9262,7 +9262,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "min",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -9306,7 +9306,7 @@
         "id": 100104,
         "name": "[data] jvm.heap_memory threshold (104)",
         "type": "metric alert",
-        "query": "min(last_5m):avg:jvm.heap_memory{env:prod,service:checkout} by {service} \u003c 78",
+        "query": "avg(last_5m):avg:jvm.heap_memory{env:prod,service:checkout} by {service} \u003c 78",
         "tags": [
           "team:data",
           "corpus:synthetic"
@@ -9335,7 +9335,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "min(last_10m):avg:redis.mem.used{env:prod,service:checkout} by {service,env} <= 25",
+          "text": "avg(last_10m):avg:redis.mem.used{env:prod,service:checkout} by {service,env} <= 25",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -9343,7 +9343,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "min",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -9391,7 +9391,7 @@
         "id": 100105,
         "name": "[platform] redis.mem.used threshold (105)",
         "type": "metric alert",
-        "query": "min(last_10m):avg:redis.mem.used{env:prod,service:checkout} by {service,env} \u003c= 25",
+        "query": "avg(last_10m):avg:redis.mem.used{env:prod,service:checkout} by {service,env} \u003c= 25",
         "tags": [
           "team:platform",
           "corpus:synthetic"
@@ -9973,7 +9973,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_15m):avg:system.disk.in_use{env:prod} by {host} > 14",
+          "text": "avg(last_15m):avg:system.disk.in_use{env:prod} by {host} > 14",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -9981,7 +9981,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "max",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -10024,7 +10024,7 @@
         "id": 100112,
         "name": "[checkout] system.disk.in_use threshold (112)",
         "type": "metric alert",
-        "query": "max(last_15m):avg:system.disk.in_use{env:prod} by {host} \u003e 14",
+        "query": "avg(last_15m):avg:system.disk.in_use{env:prod} by {host} \u003e 14",
         "tags": [
           "team:checkout",
           "corpus:synthetic"
@@ -10053,7 +10053,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_15m):avg:jvm.heap_memory{env:prod} by {host} > 51",
+          "text": "avg(last_15m):avg:jvm.heap_memory{env:prod} by {host} > 51",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -10061,7 +10061,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "max",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -10104,7 +10104,7 @@
         "id": 100113,
         "name": "[search] jvm.heap_memory threshold (113)",
         "type": "metric alert",
-        "query": "max(last_15m):avg:jvm.heap_memory{env:prod} by {host} \u003e 51",
+        "query": "avg(last_15m):avg:jvm.heap_memory{env:prod} by {host} \u003e 51",
         "tags": [
           "team:search",
           "corpus:synthetic"
@@ -11341,7 +11341,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "last(last_5m):avg:system.load.5{region:eu-west-1,env:prod} by {service} < 66",
+          "text": "avg(last_5m):avg:system.load.5{region:eu-west-1,env:prod} by {service} < 66",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -11349,7 +11349,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "last",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -11393,7 +11393,7 @@
         "id": 100128,
         "name": "[search] system.load.5 threshold (128)",
         "type": "metric alert",
-        "query": "last(last_5m):avg:system.load.5{region:eu-west-1,env:prod} by {service} \u003c 66",
+        "query": "avg(last_5m):avg:system.load.5{region:eu-west-1,env:prod} by {service} \u003c 66",
         "tags": [
           "team:search",
           "corpus:synthetic"
@@ -11422,7 +11422,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "last(last_5m):avg:system.mem.usable{region:eu-west-1,env:prod} by {service,env} < 13",
+          "text": "avg(last_5m):avg:system.mem.usable{region:eu-west-1,env:prod} by {service,env} < 13",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -11430,7 +11430,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "last",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -11478,7 +11478,7 @@
         "id": 100129,
         "name": "[data] system.mem.usable threshold (129)",
         "type": "metric alert",
-        "query": "last(last_5m):avg:system.mem.usable{region:eu-west-1,env:prod} by {service,env} \u003c 13",
+        "query": "avg(last_5m):avg:system.mem.usable{region:eu-west-1,env:prod} by {service,env} \u003c 13",
         "tags": [
           "team:data",
           "corpus:synthetic"
@@ -11995,8 +11995,8 @@
         ],
         "options": {
           "thresholds": {
-            "critical": 55,
-            "warning": 44
+            "critical": 2,
+            "warning": 1.6
           }
         }
       }
@@ -12018,7 +12018,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "sum(last_15m):avg:system.load.1{env:staging} by {host} <= 92",
+          "text": "avg(last_15m):avg:system.load.1{env:staging} by {host} <= 92",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -12026,7 +12026,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "sum",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -12069,7 +12069,7 @@
         "id": 100136,
         "name": "[payments] system.load.1 threshold (136)",
         "type": "metric alert",
-        "query": "sum(last_15m):avg:system.load.1{env:staging} by {host} \u003c= 92",
+        "query": "avg(last_15m):avg:system.load.1{env:staging} by {host} \u003c= 92",
         "tags": [
           "team:payments",
           "corpus:synthetic"
@@ -12098,7 +12098,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "sum(last_15m):avg:system.load.5{env:staging} by {host} <= 39",
+          "text": "avg(last_15m):avg:system.load.5{env:staging} by {host} <= 39",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -12106,7 +12106,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "sum",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -12149,7 +12149,7 @@
         "id": 100137,
         "name": "[checkout] system.load.5 threshold (137)",
         "type": "metric alert",
-        "query": "sum(last_15m):avg:system.load.5{env:staging} by {host} \u003c= 39",
+        "query": "avg(last_15m):avg:system.load.5{env:staging} by {host} \u003c= 39",
         "tags": [
           "team:checkout",
           "corpus:synthetic"
@@ -12702,7 +12702,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "min(last_1h):avg:system.cpu.user{env:prod,service:checkout} > 28",
+          "text": "avg(last_1h):avg:system.cpu.user{env:prod,service:checkout} > 28",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -12710,7 +12710,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "min",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -12750,7 +12750,7 @@
         "id": 100144,
         "name": "[data] system.cpu.user threshold (144) on {{host.name}}",
         "type": "metric alert",
-        "query": "min(last_1h):avg:system.cpu.user{env:prod,service:checkout} \u003e 28",
+        "query": "avg(last_1h):avg:system.cpu.user{env:prod,service:checkout} \u003e 28",
         "tags": [
           "team:data",
           "corpus:synthetic"
@@ -12780,7 +12780,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "min(last_4h):avg:system.load.1{env:prod,service:checkout} > 65",
+          "text": "avg(last_4h):avg:system.load.1{env:prod,service:checkout} > 65",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -12788,7 +12788,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "min",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -12828,7 +12828,7 @@
         "id": 100145,
         "name": "[platform] system.load.1 threshold (145)",
         "type": "metric alert",
-        "query": "min(last_4h):avg:system.load.1{env:prod,service:checkout} \u003e 65",
+        "query": "avg(last_4h):avg:system.load.1{env:prod,service:checkout} \u003e 65",
         "tags": [
           "team:platform",
           "corpus:synthetic"
@@ -13410,7 +13410,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_5m):avg:shop.queue.depth{env:prod} by {service} >= 54",
+          "text": "avg(last_5m):avg:shop.queue.depth{env:prod} by {service} >= 54",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -13418,7 +13418,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "max",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -13461,7 +13461,7 @@
         "id": 100152,
         "name": "[checkout] shop.queue.depth threshold (152)",
         "type": "metric alert",
-        "query": "max(last_5m):avg:shop.queue.depth{env:prod} by {service} \u003e= 54",
+        "query": "avg(last_5m):avg:shop.queue.depth{env:prod} by {service} \u003e= 54",
         "tags": [
           "team:checkout",
           "corpus:synthetic"
@@ -13490,7 +13490,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_5m):avg:system.cpu.user{env:prod} by {service,env} >= 91",
+          "text": "avg(last_5m):avg:system.cpu.user{env:prod} by {service,env} >= 91",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -13498,7 +13498,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "max",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -13545,7 +13545,7 @@
         "id": 100153,
         "name": "[search] system.cpu.user threshold (153)",
         "type": "metric alert",
-        "query": "max(last_5m):avg:system.cpu.user{env:prod} by {service,env} \u003e= 91",
+        "query": "avg(last_5m):avg:system.cpu.user{env:prod} by {service,env} \u003e= 91",
         "tags": [
           "team:search",
           "corpus:synthetic"
@@ -14053,7 +14053,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "avg(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
+          "text": "sum(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -14061,7 +14061,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "avg",
+                "name": "sum",
                 "args": [
                   {
                     "kind": "binary",
@@ -14125,7 +14125,7 @@
         "id": 100159,
         "name": "[data] needs review (159)",
         "type": "metric alert",
-        "query": "avg(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() \u003e 1",
+        "query": "sum(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() \u003e 1",
         "tags": [
           "team:data",
           "corpus:synthetic"
@@ -14890,7 +14890,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "last(last_1h):avg:redis.mem.used{region:eu-west-1,env:prod} > 16",
+          "text": "avg(last_1h):avg:redis.mem.used{region:eu-west-1,env:prod} > 16",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -14898,7 +14898,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "last",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -14938,7 +14938,7 @@
         "id": 100168,
         "name": "[search] redis.mem.used threshold (168) on {{host.name}}",
         "type": "metric alert",
-        "query": "last(last_1h):avg:redis.mem.used{region:eu-west-1,env:prod} \u003e 16",
+        "query": "avg(last_1h):avg:redis.mem.used{region:eu-west-1,env:prod} \u003e 16",
         "tags": [
           "team:search",
           "corpus:synthetic"
@@ -14968,7 +14968,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "last(last_1h):avg:postgresql.connections{region:eu-west-1,env:prod} > 53",
+          "text": "avg(last_1h):avg:postgresql.connections{region:eu-west-1,env:prod} > 53",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -14976,7 +14976,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "last",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -15016,7 +15016,7 @@
         "id": 100169,
         "name": "[data] postgresql.connections threshold (169)",
         "type": "metric alert",
-        "query": "last(last_1h):avg:postgresql.connections{region:eu-west-1,env:prod} \u003e 53",
+        "query": "avg(last_1h):avg:postgresql.connections{region:eu-west-1,env:prod} \u003e 53",
         "tags": [
           "team:data",
           "corpus:synthetic"
@@ -15519,7 +15519,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
+          "text": "max(next_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -15555,7 +15555,7 @@
                   }
                 ],
                 "labels": {
-                  "window": "last_1d"
+                  "window": "next_1d"
                 }
               },
               {
@@ -15577,7 +15577,7 @@
         "id": 100175,
         "name": "[platform] needs review (175)",
         "type": "query alert",
-        "query": "max(last_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) \u003e= 0.95",
+        "query": "max(next_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) \u003e= 0.95",
         "tags": [
           "team:platform",
           "corpus:synthetic"
@@ -15606,7 +15606,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "sum(last_5m):avg:jvm.heap_memory{env:staging} by {service} >= 42",
+          "text": "avg(last_5m):avg:jvm.heap_memory{env:staging} by {service} >= 42",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -15614,7 +15614,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "sum",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -15657,7 +15657,7 @@
         "id": 100176,
         "name": "[payments] jvm.heap_memory threshold (176)",
         "type": "metric alert",
-        "query": "sum(last_5m):avg:jvm.heap_memory{env:staging} by {service} \u003e= 42",
+        "query": "avg(last_5m):avg:jvm.heap_memory{env:staging} by {service} \u003e= 42",
         "tags": [
           "team:payments",
           "corpus:synthetic"
@@ -15687,7 +15687,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "sum(last_5m):avg:redis.mem.used{env:staging} by {service,env} >= 79",
+          "text": "avg(last_5m):avg:redis.mem.used{env:staging} by {service,env} >= 79",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -15695,7 +15695,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "sum",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -15742,7 +15742,7 @@
         "id": 100177,
         "name": "[checkout] redis.mem.used threshold (177)",
         "type": "metric alert",
-        "query": "sum(last_5m):avg:redis.mem.used{env:staging} by {service,env} \u003e= 79",
+        "query": "avg(last_5m):avg:redis.mem.used{env:staging} by {service,env} \u003e= 79",
         "tags": [
           "team:checkout",
           "corpus:synthetic"
@@ -16327,7 +16327,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "min(last_10m):avg:system.disk.in_use{env:prod,service:checkout} by {host} < 68",
+          "text": "avg(last_10m):avg:system.disk.in_use{env:prod,service:checkout} by {host} < 68",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -16335,7 +16335,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "min",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -16379,7 +16379,7 @@
         "id": 100184,
         "name": "[data] system.disk.in_use threshold (184)",
         "type": "metric alert",
-        "query": "min(last_10m):avg:system.disk.in_use{env:prod,service:checkout} by {host} \u003c 68",
+        "query": "avg(last_10m):avg:system.disk.in_use{env:prod,service:checkout} by {host} \u003c 68",
         "tags": [
           "team:data",
           "corpus:synthetic"
@@ -16408,7 +16408,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "min(last_15m):avg:jvm.heap_memory{env:prod,service:checkout} by {host} < 15",
+          "text": "avg(last_15m):avg:jvm.heap_memory{env:prod,service:checkout} by {host} < 15",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -16416,7 +16416,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "min",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -16460,7 +16460,7 @@
         "id": 100185,
         "name": "[platform] jvm.heap_memory threshold (185)",
         "type": "metric alert",
-        "query": "min(last_15m):avg:jvm.heap_memory{env:prod,service:checkout} by {host} \u003c 15",
+        "query": "avg(last_15m):avg:jvm.heap_memory{env:prod,service:checkout} by {host} \u003c 15",
         "tags": [
           "team:platform",
           "corpus:synthetic"
@@ -17053,7 +17053,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_1h):avg:system.mem.usable{env:prod} <= 94",
+          "text": "avg(last_1h):avg:system.mem.usable{env:prod} <= 94",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -17061,7 +17061,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "max",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -17100,7 +17100,7 @@
         "id": 100192,
         "name": "[checkout] system.mem.usable threshold (192) on {{host.name}}",
         "type": "metric alert",
-        "query": "max(last_1h):avg:system.mem.usable{env:prod} \u003c= 94",
+        "query": "avg(last_1h):avg:system.mem.usable{env:prod} \u003c= 94",
         "tags": [
           "team:checkout",
           "corpus:synthetic"
@@ -17130,7 +17130,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_1h):avg:system.disk.in_use{env:prod} <= 41",
+          "text": "avg(last_1h):avg:system.disk.in_use{env:prod} <= 41",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -17138,7 +17138,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "max",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -17177,7 +17177,7 @@
         "id": 100193,
         "name": "[search] system.disk.in_use threshold (193)",
         "type": "metric alert",
-        "query": "max(last_1h):avg:system.disk.in_use{env:prod} \u003c= 41",
+        "query": "avg(last_1h):avg:system.disk.in_use{env:prod} \u003c= 41",
         "tags": [
           "team:search",
           "corpus:synthetic"
@@ -18410,7 +18410,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "last(last_10m):avg:system.load.1{region:eu-west-1,env:prod} by {host} >= 56",
+          "text": "avg(last_10m):avg:system.load.1{region:eu-west-1,env:prod} by {host} >= 56",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -18418,7 +18418,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "last",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -18462,7 +18462,7 @@
         "id": 100208,
         "name": "[search] system.load.1 threshold (208)",
         "type": "metric alert",
-        "query": "last(last_10m):avg:system.load.1{region:eu-west-1,env:prod} by {host} \u003e= 56",
+        "query": "avg(last_10m):avg:system.load.1{region:eu-west-1,env:prod} by {host} \u003e= 56",
         "tags": [
           "team:search",
           "corpus:synthetic"
@@ -18491,7 +18491,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "last(last_10m):avg:system.load.5{region:eu-west-1,env:prod} by {host} >= 93",
+          "text": "avg(last_10m):avg:system.load.5{region:eu-west-1,env:prod} by {host} >= 93",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -18499,7 +18499,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "last",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -18543,7 +18543,7 @@
         "id": 100209,
         "name": "[data] system.load.5 threshold (209)",
         "type": "metric alert",
-        "query": "last(last_10m):avg:system.load.5{region:eu-west-1,env:prod} by {host} \u003e= 93",
+        "query": "avg(last_10m):avg:system.load.5{region:eu-west-1,env:prod} by {host} \u003e= 93",
         "tags": [
           "team:data",
           "corpus:synthetic"
@@ -19076,7 +19076,7 @@
         ],
         "options": {
           "thresholds": {
-            "critical": 45
+            "critical": 2
           }
         }
       }
@@ -19098,7 +19098,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "sum(last_1h):avg:system.cpu.user{env:staging} < 82",
+          "text": "avg(last_1h):avg:system.cpu.user{env:staging} < 82",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -19106,7 +19106,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "sum",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -19145,7 +19145,7 @@
         "id": 100216,
         "name": "[payments] system.cpu.user threshold (216) on {{host.name}}",
         "type": "metric alert",
-        "query": "sum(last_1h):avg:system.cpu.user{env:staging} \u003c 82",
+        "query": "avg(last_1h):avg:system.cpu.user{env:staging} \u003c 82",
         "tags": [
           "team:payments",
           "corpus:synthetic"
@@ -19175,7 +19175,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "sum(last_1h):avg:system.load.1{env:staging} <= 29",
+          "text": "avg(last_1h):avg:system.load.1{env:staging} <= 29",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -19183,7 +19183,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "sum",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -19222,7 +19222,7 @@
         "id": 100217,
         "name": "[checkout] system.load.1 threshold (217)",
         "type": "metric alert",
-        "query": "sum(last_1h):avg:system.load.1{env:staging} \u003c= 29",
+        "query": "avg(last_1h):avg:system.load.1{env:staging} \u003c= 29",
         "tags": [
           "team:checkout",
           "corpus:synthetic"
@@ -19767,7 +19767,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "min(last_4h):avg:shop.queue.depth{env:prod,service:checkout} by {service} > 18",
+          "text": "avg(last_4h):avg:shop.queue.depth{env:prod,service:checkout} by {service} > 18",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -19775,7 +19775,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "min",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -19819,7 +19819,7 @@
         "id": 100224,
         "name": "[data] shop.queue.depth threshold (224)",
         "type": "metric alert",
-        "query": "min(last_4h):avg:shop.queue.depth{env:prod,service:checkout} by {service} \u003e 18",
+        "query": "avg(last_4h):avg:shop.queue.depth{env:prod,service:checkout} by {service} \u003e 18",
         "tags": [
           "team:data",
           "corpus:synthetic"
@@ -19848,7 +19848,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "min(last_5m):avg:system.cpu.user{env:prod,service:checkout} by {service,env} > 55",
+          "text": "avg(last_5m):avg:system.cpu.user{env:prod,service:checkout} by {service,env} > 55",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -19856,7 +19856,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "min",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -19904,7 +19904,7 @@
         "id": 100225,
         "name": "[platform] system.cpu.user threshold (225)",
         "type": "metric alert",
-        "query": "min(last_5m):avg:system.cpu.user{env:prod,service:checkout} by {service,env} \u003e 55",
+        "query": "avg(last_5m):avg:system.cpu.user{env:prod,service:checkout} by {service,env} \u003e 55",
         "tags": [
           "team:platform",
           "corpus:synthetic"
@@ -20484,7 +20484,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_10m):avg:postgresql.connections{env:prod} by {host} >= 44",
+          "text": "avg(last_10m):avg:postgresql.connections{env:prod} by {host} >= 44",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -20492,7 +20492,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "max",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -20535,7 +20535,7 @@
         "id": 100232,
         "name": "[checkout] postgresql.connections threshold (232)",
         "type": "metric alert",
-        "query": "max(last_10m):avg:postgresql.connections{env:prod} by {host} \u003e= 44",
+        "query": "avg(last_10m):avg:postgresql.connections{env:prod} by {host} \u003e= 44",
         "tags": [
           "team:checkout",
           "corpus:synthetic"
@@ -20564,7 +20564,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "max(last_10m):avg:shop.queue.depth{env:prod} by {host} >= 81",
+          "text": "avg(last_10m):avg:shop.queue.depth{env:prod} by {host} >= 81",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -20572,7 +20572,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "max",
+                "name": "avg",
                 "args": [
                   {
                     "kind": "aggregate",
@@ -20615,7 +20615,7 @@
         "id": 100233,
         "name": "[search] shop.queue.depth threshold (233)",
         "type": "metric alert",
-        "query": "max(last_10m):avg:shop.queue.depth{env:prod} by {host} \u003e= 81",
+        "query": "avg(last_10m):avg:shop.queue.depth{env:prod} by {host} \u003e= 81",
         "tags": [
           "team:search",
           "corpus:synthetic"
@@ -21134,7 +21134,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "avg(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
+          "text": "sum(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -21142,7 +21142,7 @@
             "args": [
               {
                 "kind": "aggregate",
-                "name": "avg",
+                "name": "sum",
                 "args": [
                   {
                     "kind": "binary",
@@ -21206,7 +21206,7 @@
         "id": 100239,
         "name": "[data] needs review (239)",
         "type": "metric alert",
-        "query": "avg(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() \u003e 1",
+        "query": "sum(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() \u003e 1",
         "tags": [
           "team:data",
           "corpus:synthetic"

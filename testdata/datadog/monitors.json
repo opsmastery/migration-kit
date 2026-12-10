@@ -182,7 +182,7 @@
     "id": 100008,
     "name": "[search] shop.queue.depth threshold (8)",
     "type": "metric alert",
-    "query": "last(last_10m):avg:shop.queue.depth{region:eu-west-1,env:prod} by {service} >= 36",
+    "query": "avg(last_10m):avg:shop.queue.depth{region:eu-west-1,env:prod} by {service} >= 36",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:search",
@@ -204,7 +204,7 @@
     "id": 100009,
     "name": "[data] system.cpu.user threshold (9)",
     "type": "metric alert",
-    "query": "last(last_10m):avg:system.cpu.user{region:eu-west-1,env:prod} by {service,env} >= 73",
+    "query": "avg(last_10m):avg:system.cpu.user{region:eu-west-1,env:prod} by {service,env} >= 73",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",
@@ -338,7 +338,7 @@
     "id": 100015,
     "name": "[platform] needs review (15)",
     "type": "query alert",
-    "query": "max(last_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
+    "query": "max(next_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:platform",
@@ -361,7 +361,7 @@
     "id": 100016,
     "name": "[payments] postgresql.connections threshold (16)",
     "type": "metric alert",
-    "query": "sum(last_1h):avg:postgresql.connections{env:staging} by {host} < 62",
+    "query": "avg(last_1h):avg:postgresql.connections{env:staging} by {host} < 62",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:payments",
@@ -383,7 +383,7 @@
     "id": 100017,
     "name": "[checkout] shop.queue.depth threshold (17)",
     "type": "metric alert",
-    "query": "sum(last_1h):avg:shop.queue.depth{env:staging} by {host} < 99",
+    "query": "avg(last_1h):avg:shop.queue.depth{env:staging} by {host} < 99",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:checkout",
@@ -539,7 +539,7 @@
     "id": 100024,
     "name": "[data] redis.mem.used threshold (24) on {{host.name}}",
     "type": "metric alert",
-    "query": "min(last_4h):avg:redis.mem.used{env:prod,service:checkout} <= 88",
+    "query": "avg(last_4h):avg:redis.mem.used{env:prod,service:checkout} <= 88",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",
@@ -562,7 +562,7 @@
     "id": 100025,
     "name": "[platform] postgresql.connections threshold (25)",
     "type": "metric alert",
-    "query": "min(last_5m):avg:postgresql.connections{env:prod,service:checkout} <= 35",
+    "query": "avg(last_5m):avg:postgresql.connections{env:prod,service:checkout} <= 35",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:platform",
@@ -718,7 +718,7 @@
     "id": 100032,
     "name": "[checkout] jvm.heap_memory threshold (32)",
     "type": "metric alert",
-    "query": "max(last_10m):avg:jvm.heap_memory{env:prod} by {service} > 24",
+    "query": "avg(last_10m):avg:jvm.heap_memory{env:prod} by {service} > 24",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:checkout",
@@ -740,7 +740,7 @@
     "id": 100033,
     "name": "[search] redis.mem.used threshold (33)",
     "type": "metric alert",
-    "query": "max(last_10m):avg:redis.mem.used{env:prod} by {service,env} > 61",
+    "query": "avg(last_10m):avg:redis.mem.used{env:prod} by {service,env} > 61",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:search",
@@ -1075,7 +1075,7 @@
     "id": 100048,
     "name": "[search] system.mem.usable threshold (48) on {{host.name}}",
     "type": "metric alert",
-    "query": "last(last_4h):avg:system.mem.usable{region:eu-west-1,env:prod} < 76",
+    "query": "avg(last_4h):avg:system.mem.usable{region:eu-west-1,env:prod} < 76",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:search",
@@ -1098,7 +1098,7 @@
     "id": 100049,
     "name": "[data] system.disk.in_use threshold (49)",
     "type": "metric alert",
-    "query": "last(last_4h):avg:system.disk.in_use{region:eu-west-1,env:prod} <= 23",
+    "query": "avg(last_4h):avg:system.disk.in_use{region:eu-west-1,env:prod} <= 23",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",
@@ -1245,7 +1245,7 @@
       "renotify_interval": 0,
       "require_full_window": false,
       "thresholds": {
-        "critical": 65
+        "critical": 2
       }
     },
     "overall_state": "No Data"
@@ -1254,7 +1254,7 @@
     "id": 100056,
     "name": "[payments] system.load.5 threshold (56)",
     "type": "metric alert",
-    "query": "sum(last_10m):avg:system.load.5{env:staging} by {service} > 12",
+    "query": "avg(last_10m):avg:system.load.5{env:staging} by {service} > 12",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:payments",
@@ -1276,7 +1276,7 @@
     "id": 100057,
     "name": "[checkout] system.mem.usable threshold (57)",
     "type": "metric alert",
-    "query": "sum(last_10m):avg:system.mem.usable{env:staging} by {service,env} > 49",
+    "query": "avg(last_10m):avg:system.mem.usable{env:staging} by {service,env} > 49",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:checkout",
@@ -1433,7 +1433,7 @@
     "id": 100064,
     "name": "[data] system.load.1 threshold (64)",
     "type": "metric alert",
-    "query": "min(last_15m):avg:system.load.1{env:prod,service:checkout} by {host} >= 38",
+    "query": "avg(last_15m):avg:system.load.1{env:prod,service:checkout} by {host} >= 38",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",
@@ -1455,7 +1455,7 @@
     "id": 100065,
     "name": "[platform] system.load.5 threshold (65)",
     "type": "metric alert",
-    "query": "min(last_1h):avg:system.load.5{env:prod,service:checkout} by {host} >= 75",
+    "query": "avg(last_1h):avg:system.load.5{env:prod,service:checkout} by {host} >= 75",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:platform",
@@ -1611,7 +1611,7 @@
     "id": 100072,
     "name": "[checkout] system.cpu.user threshold (72) on {{host.name}}",
     "type": "metric alert",
-    "query": "max(last_4h):avg:system.cpu.user{env:prod} < 64",
+    "query": "avg(last_4h):avg:system.cpu.user{env:prod} < 64",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:checkout",
@@ -1634,7 +1634,7 @@
     "id": 100073,
     "name": "[search] system.load.1 threshold (73)",
     "type": "metric alert",
-    "query": "max(last_4h):avg:system.load.1{env:prod} < 11",
+    "query": "avg(last_4h):avg:system.load.1{env:prod} < 11",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:search",
@@ -1768,7 +1768,7 @@
     "id": 100079,
     "name": "[data] needs review (79)",
     "type": "metric alert",
-    "query": "avg(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
+    "query": "sum(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",
@@ -1969,7 +1969,7 @@
     "id": 100088,
     "name": "[search] postgresql.connections threshold (88)",
     "type": "metric alert",
-    "query": "last(last_15m):avg:postgresql.connections{region:eu-west-1,env:prod} by {host} > 26",
+    "query": "avg(last_15m):avg:postgresql.connections{region:eu-west-1,env:prod} by {host} > 26",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:search",
@@ -1991,7 +1991,7 @@
     "id": 100089,
     "name": "[data] shop.queue.depth threshold (89)",
     "type": "metric alert",
-    "query": "last(last_15m):avg:shop.queue.depth{region:eu-west-1,env:prod} by {host} > 63",
+    "query": "avg(last_15m):avg:shop.queue.depth{region:eu-west-1,env:prod} by {host} > 63",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",
@@ -2125,7 +2125,7 @@
     "id": 100095,
     "name": "[platform] needs review (95)",
     "type": "query alert",
-    "query": "max(last_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
+    "query": "max(next_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:platform",
@@ -2147,7 +2147,7 @@
     "id": 100096,
     "name": "[payments] redis.mem.used threshold (96) on {{host.name}}",
     "type": "metric alert",
-    "query": "sum(last_4h):avg:redis.mem.used{env:staging} >= 52",
+    "query": "avg(last_4h):avg:redis.mem.used{env:staging} >= 52",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:payments",
@@ -2170,7 +2170,7 @@
     "id": 100097,
     "name": "[checkout] postgresql.connections threshold (97)",
     "type": "metric alert",
-    "query": "sum(last_4h):avg:postgresql.connections{env:staging} >= 89",
+    "query": "avg(last_4h):avg:postgresql.connections{env:staging} >= 89",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:checkout",
@@ -2326,7 +2326,7 @@
     "id": 100104,
     "name": "[data] jvm.heap_memory threshold (104)",
     "type": "metric alert",
-    "query": "min(last_5m):avg:jvm.heap_memory{env:prod,service:checkout} by {service} < 78",
+    "query": "avg(last_5m):avg:jvm.heap_memory{env:prod,service:checkout} by {service} < 78",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",
@@ -2348,7 +2348,7 @@
     "id": 100105,
     "name": "[platform] redis.mem.used threshold (105)",
     "type": "metric alert",
-    "query": "min(last_10m):avg:redis.mem.used{env:prod,service:checkout} by {service,env} <= 25",
+    "query": "avg(last_10m):avg:redis.mem.used{env:prod,service:checkout} by {service,env} <= 25",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:platform",
@@ -2505,7 +2505,7 @@
     "id": 100112,
     "name": "[checkout] system.disk.in_use threshold (112)",
     "type": "metric alert",
-    "query": "max(last_15m):avg:system.disk.in_use{env:prod} by {host} > 14",
+    "query": "avg(last_15m):avg:system.disk.in_use{env:prod} by {host} > 14",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:checkout",
@@ -2527,7 +2527,7 @@
     "id": 100113,
     "name": "[search] jvm.heap_memory threshold (113)",
     "type": "metric alert",
-    "query": "max(last_15m):avg:jvm.heap_memory{env:prod} by {host} > 51",
+    "query": "avg(last_15m):avg:jvm.heap_memory{env:prod} by {host} > 51",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:search",
@@ -2862,7 +2862,7 @@
     "id": 100128,
     "name": "[search] system.load.5 threshold (128)",
     "type": "metric alert",
-    "query": "last(last_5m):avg:system.load.5{region:eu-west-1,env:prod} by {service} < 66",
+    "query": "avg(last_5m):avg:system.load.5{region:eu-west-1,env:prod} by {service} < 66",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:search",
@@ -2884,7 +2884,7 @@
     "id": 100129,
     "name": "[data] system.mem.usable threshold (129)",
     "type": "metric alert",
-    "query": "last(last_5m):avg:system.mem.usable{region:eu-west-1,env:prod} by {service,env} < 13",
+    "query": "avg(last_5m):avg:system.mem.usable{region:eu-west-1,env:prod} by {service,env} < 13",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",
@@ -3031,8 +3031,8 @@
       "renotify_interval": 0,
       "require_full_window": false,
       "thresholds": {
-        "critical": 55,
-        "warning": 44
+        "critical": 2,
+        "warning": 1.6
       }
     },
     "overall_state": "No Data"
@@ -3041,7 +3041,7 @@
     "id": 100136,
     "name": "[payments] system.load.1 threshold (136)",
     "type": "metric alert",
-    "query": "sum(last_15m):avg:system.load.1{env:staging} by {host} <= 92",
+    "query": "avg(last_15m):avg:system.load.1{env:staging} by {host} <= 92",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:payments",
@@ -3063,7 +3063,7 @@
     "id": 100137,
     "name": "[checkout] system.load.5 threshold (137)",
     "type": "metric alert",
-    "query": "sum(last_15m):avg:system.load.5{env:staging} by {host} <= 39",
+    "query": "avg(last_15m):avg:system.load.5{env:staging} by {host} <= 39",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:checkout",
@@ -3219,7 +3219,7 @@
     "id": 100144,
     "name": "[data] system.cpu.user threshold (144) on {{host.name}}",
     "type": "metric alert",
-    "query": "min(last_1h):avg:system.cpu.user{env:prod,service:checkout} > 28",
+    "query": "avg(last_1h):avg:system.cpu.user{env:prod,service:checkout} > 28",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",
@@ -3242,7 +3242,7 @@
     "id": 100145,
     "name": "[platform] system.load.1 threshold (145)",
     "type": "metric alert",
-    "query": "min(last_4h):avg:system.load.1{env:prod,service:checkout} > 65",
+    "query": "avg(last_4h):avg:system.load.1{env:prod,service:checkout} > 65",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:platform",
@@ -3398,7 +3398,7 @@
     "id": 100152,
     "name": "[checkout] shop.queue.depth threshold (152)",
     "type": "metric alert",
-    "query": "max(last_5m):avg:shop.queue.depth{env:prod} by {service} >= 54",
+    "query": "avg(last_5m):avg:shop.queue.depth{env:prod} by {service} >= 54",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:checkout",
@@ -3420,7 +3420,7 @@
     "id": 100153,
     "name": "[search] system.cpu.user threshold (153)",
     "type": "metric alert",
-    "query": "max(last_5m):avg:system.cpu.user{env:prod} by {service,env} >= 91",
+    "query": "avg(last_5m):avg:system.cpu.user{env:prod} by {service,env} >= 91",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:search",
@@ -3554,7 +3554,7 @@
     "id": 100159,
     "name": "[data] needs review (159)",
     "type": "metric alert",
-    "query": "avg(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
+    "query": "sum(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",
@@ -3755,7 +3755,7 @@
     "id": 100168,
     "name": "[search] redis.mem.used threshold (168) on {{host.name}}",
     "type": "metric alert",
-    "query": "last(last_1h):avg:redis.mem.used{region:eu-west-1,env:prod} > 16",
+    "query": "avg(last_1h):avg:redis.mem.used{region:eu-west-1,env:prod} > 16",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:search",
@@ -3778,7 +3778,7 @@
     "id": 100169,
     "name": "[data] postgresql.connections threshold (169)",
     "type": "metric alert",
-    "query": "last(last_1h):avg:postgresql.connections{region:eu-west-1,env:prod} > 53",
+    "query": "avg(last_1h):avg:postgresql.connections{region:eu-west-1,env:prod} > 53",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",
@@ -3912,7 +3912,7 @@
     "id": 100175,
     "name": "[platform] needs review (175)",
     "type": "query alert",
-    "query": "max(last_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
+    "query": "max(next_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:platform",
@@ -3934,7 +3934,7 @@
     "id": 100176,
     "name": "[payments] jvm.heap_memory threshold (176)",
     "type": "metric alert",
-    "query": "sum(last_5m):avg:jvm.heap_memory{env:staging} by {service} >= 42",
+    "query": "avg(last_5m):avg:jvm.heap_memory{env:staging} by {service} >= 42",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:payments",
@@ -3956,7 +3956,7 @@
     "id": 100177,
     "name": "[checkout] redis.mem.used threshold (177)",
     "type": "metric alert",
-    "query": "sum(last_5m):avg:redis.mem.used{env:staging} by {service,env} >= 79",
+    "query": "avg(last_5m):avg:redis.mem.used{env:staging} by {service,env} >= 79",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:checkout",
@@ -4113,7 +4113,7 @@
     "id": 100184,
     "name": "[data] system.disk.in_use threshold (184)",
     "type": "metric alert",
-    "query": "min(last_10m):avg:system.disk.in_use{env:prod,service:checkout} by {host} < 68",
+    "query": "avg(last_10m):avg:system.disk.in_use{env:prod,service:checkout} by {host} < 68",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",
@@ -4135,7 +4135,7 @@
     "id": 100185,
     "name": "[platform] jvm.heap_memory threshold (185)",
     "type": "metric alert",
-    "query": "min(last_15m):avg:jvm.heap_memory{env:prod,service:checkout} by {host} < 15",
+    "query": "avg(last_15m):avg:jvm.heap_memory{env:prod,service:checkout} by {host} < 15",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:platform",
@@ -4291,7 +4291,7 @@
     "id": 100192,
     "name": "[checkout] system.mem.usable threshold (192) on {{host.name}}",
     "type": "metric alert",
-    "query": "max(last_1h):avg:system.mem.usable{env:prod} <= 94",
+    "query": "avg(last_1h):avg:system.mem.usable{env:prod} <= 94",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:checkout",
@@ -4314,7 +4314,7 @@
     "id": 100193,
     "name": "[search] system.disk.in_use threshold (193)",
     "type": "metric alert",
-    "query": "max(last_1h):avg:system.disk.in_use{env:prod} <= 41",
+    "query": "avg(last_1h):avg:system.disk.in_use{env:prod} <= 41",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:search",
@@ -4649,7 +4649,7 @@
     "id": 100208,
     "name": "[search] system.load.1 threshold (208)",
     "type": "metric alert",
-    "query": "last(last_10m):avg:system.load.1{region:eu-west-1,env:prod} by {host} >= 56",
+    "query": "avg(last_10m):avg:system.load.1{region:eu-west-1,env:prod} by {host} >= 56",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:search",
@@ -4671,7 +4671,7 @@
     "id": 100209,
     "name": "[data] system.load.5 threshold (209)",
     "type": "metric alert",
-    "query": "last(last_10m):avg:system.load.5{region:eu-west-1,env:prod} by {host} >= 93",
+    "query": "avg(last_10m):avg:system.load.5{region:eu-west-1,env:prod} by {host} >= 93",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",
@@ -4818,7 +4818,7 @@
       "renotify_interval": 0,
       "require_full_window": false,
       "thresholds": {
-        "critical": 45
+        "critical": 2
       }
     },
     "overall_state": "No Data"
@@ -4827,7 +4827,7 @@
     "id": 100216,
     "name": "[payments] system.cpu.user threshold (216) on {{host.name}}",
     "type": "metric alert",
-    "query": "sum(last_1h):avg:system.cpu.user{env:staging} < 82",
+    "query": "avg(last_1h):avg:system.cpu.user{env:staging} < 82",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:payments",
@@ -4850,7 +4850,7 @@
     "id": 100217,
     "name": "[checkout] system.load.1 threshold (217)",
     "type": "metric alert",
-    "query": "sum(last_1h):avg:system.load.1{env:staging} <= 29",
+    "query": "avg(last_1h):avg:system.load.1{env:staging} <= 29",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:checkout",
@@ -5006,7 +5006,7 @@
     "id": 100224,
     "name": "[data] shop.queue.depth threshold (224)",
     "type": "metric alert",
-    "query": "min(last_4h):avg:shop.queue.depth{env:prod,service:checkout} by {service} > 18",
+    "query": "avg(last_4h):avg:shop.queue.depth{env:prod,service:checkout} by {service} > 18",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",
@@ -5028,7 +5028,7 @@
     "id": 100225,
     "name": "[platform] system.cpu.user threshold (225)",
     "type": "metric alert",
-    "query": "min(last_5m):avg:system.cpu.user{env:prod,service:checkout} by {service,env} > 55",
+    "query": "avg(last_5m):avg:system.cpu.user{env:prod,service:checkout} by {service,env} > 55",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:platform",
@@ -5185,7 +5185,7 @@
     "id": 100232,
     "name": "[checkout] postgresql.connections threshold (232)",
     "type": "metric alert",
-    "query": "max(last_10m):avg:postgresql.connections{env:prod} by {host} >= 44",
+    "query": "avg(last_10m):avg:postgresql.connections{env:prod} by {host} >= 44",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:checkout",
@@ -5207,7 +5207,7 @@
     "id": 100233,
     "name": "[search] shop.queue.depth threshold (233)",
     "type": "metric alert",
-    "query": "max(last_10m):avg:shop.queue.depth{env:prod} by {host} >= 81",
+    "query": "avg(last_10m):avg:shop.queue.depth{env:prod} by {host} >= 81",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:search",
@@ -5341,7 +5341,7 @@
     "id": 100239,
     "name": "[data] needs review (239)",
     "type": "metric alert",
-    "query": "avg(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
+    "query": "sum(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:data",

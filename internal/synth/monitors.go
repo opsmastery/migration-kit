@@ -39,7 +39,7 @@ var (
 	}
 	scopes    = []string{"*", "env:prod", "env:prod,service:checkout", "env:staging", "region:eu-west-1,env:prod"}
 	groupBys  = []string{"", " by {host}", " by {service}", " by {service,env}"}
-	timeAggs  = []string{"avg", "max", "min", "sum", "last"}
+	timeAggs  = []string{"avg", "max", "min", "sum"} // Datadog metric monitors accept these
 	windows   = []string{"last_5m", "last_10m", "last_15m", "last_1h", "last_4h"}
 	compare   = []string{">", ">=", "<", "<="}
 	teams     = []string{"platform", "payments", "checkout", "search", "data"}
@@ -48,7 +48,7 @@ var (
 	// Shapes the writer must refuse: each becomes manual with a note.
 	manualQueries = []struct{ typ, query string }{
 		{"query alert", "avg(last_4h):anomalies(avg:system.cpu.user{env:prod}, 'basic', 2) >= 1"},
-		{"query alert", "max(last_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95"},
+		{"query alert", "max(next_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95"}, // forecasts look ahead
 		{"query alert", "avg(last_15m):outliers(avg:system.load.1{*} by {host}, 'DBSCAN', 3) > 0"},
 		{"metric alert", "avg(last_5m):p99:trace.http.request.duration{env:prod} > 2"},
 		{"log alert", `logs("service:checkout status:error").index("*").rollup("count").last("5m") > 50`},
@@ -56,7 +56,7 @@ var (
 		{"service check", `"http.can_connect".over("env:prod").by("host").last(3).count_by_status()`},
 		{"composite", "1001 && 1002"},
 		{"metric alert", "avg(last_5m):avg:shop.queue.depth{!env:dev} > 100"},
-		{"metric alert", "avg(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1"},
+		{"metric alert", "sum(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1"}, // as_count needs sum
 	}
 )
 
@@ -110,10 +110,16 @@ func Monitors(n int) []Monitor {
 		}
 
 		thresholds := map[string]any{"critical": threshold}
+		if typ == "service check" {
+			// A service check counts check runs: its thresholds cannot
+			// exceed the last(N) it reads.
+			threshold = 2
+			thresholds["critical"] = threshold
+		}
 		if i%3 == 0 {
 			thresholds["warning"] = threshold * 0.8
 		}
-		if i%29 == 0 {
+		if i%29 == 0 && typ != "service check" {
 			thresholds["critical"] = threshold + 5 // disagrees with the query: THRESHOLD_MISMATCH
 		}
 		opts := map[string]any{
