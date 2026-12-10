@@ -365,21 +365,7 @@ func dashboardFormat(flag, out string) (format string, kept bool, warn string, e
 	format = flag
 	if format == "" {
 		var hasPerses, hasGrafana bool
-		linked := map[string]bool{}
 		for p := range recorded {
-			// Entries left under a symlinked folder (removeStale) are
-			// not a format the folder holds: opsmk cannot write there.
-			if err := noSymlink(out, p); err != nil {
-				switch {
-				case errors.Is(err, errSymlink):
-					linked[strings.SplitN(p, "/", 2)[0]] = true
-					continue
-				case errors.Is(err, syscall.ENOTDIR):
-					continue
-				default:
-					return "", false, "", err
-				}
-			}
 			hasPerses = hasPerses || strings.HasPrefix(p, "perses/")
 			hasGrafana = hasGrafana || strings.HasPrefix(p, "grafana/")
 		}
@@ -391,9 +377,6 @@ func dashboardFormat(flag, out string) (format string, kept bool, warn string, e
 		default:
 			format = translate.DashboardsPerses
 		}
-		if linked["grafana"] && !hasGrafana {
-			warn = fmt.Sprintf("%s is a symlink, so this run no longer writes Grafana dashboards there. Replace it with a folder and pass --dashboards both to keep them.", filepath.Join(out, "grafana"))
-		}
 	}
 	if format == translate.DashboardsPerses {
 		n := 0
@@ -402,7 +385,7 @@ func dashboardFormat(flag, out string) (format string, kept bool, warn string, e
 				n++
 			}
 		}
-		if n > 0 && warn == "" {
+		if n > 0 {
 			warn = fmt.Sprintf("%s holds %d Grafana dashboard file(s) that opsmk did not record writing; this run writes Perses only and leaves them as they are. Pass --dashboards grafana or both to translate into Grafana.", filepath.Join(out, "grafana"), n)
 		}
 	}
@@ -531,8 +514,8 @@ func removeStale(out string, written []string, noRules bool) (removed, warnings 
 	}
 	var errs []error
 	// The manifest is written whatever happens below, so the files this
-	// run wrote are recorded. A stale file left on disk stays recorded, so
-	// opsmk keeps owning it and a later run tries again.
+	// run wrote are recorded. A stale file that could not be removed stays
+	// recorded, so a later run tries again.
 	keep := append([]string(nil), written...)
 	// Removal goes through os.Root, which never leaves out: a symlinked
 	// folder cannot send it elsewhere, even if swapped in mid-run.
@@ -558,15 +541,17 @@ func removeStale(out string, written []string, noRules bool) (removed, warnings 
 			continue
 		}
 		if err := noSymlink(out, p); err != nil {
-			if errors.Is(err, syscall.ENOTDIR) {
-				continue // a folder on its path is now a file: the file is gone
-			}
-			keep = append(keep, p)
-			if errors.Is(err, errSymlink) {
-				// Not removed through a symlinked folder; the run goes on.
-				warnings = append(warnings, fmt.Sprintf("left stale %s in place: it is under a symlinked folder", p))
-			} else {
+			switch {
+			case errors.Is(err, syscall.ENOTDIR):
+				// A folder on its path is now a file: the file is gone.
+			case errors.Is(err, errSymlink):
+				// opsmk never works through a symlink, so a file reached
+				// only through one is not its to manage: left in place,
+				// warned about once and dropped from the manifest.
+				warnings = append(warnings, fmt.Sprintf("left stale %s in place and stopped tracking it: it is under a symlink", p))
+			default:
 				errs = append(errs, fmt.Errorf("remove stale %s: %w", p, err))
+				keep = append(keep, p)
 			}
 			continue
 		}

@@ -422,8 +422,8 @@ func manifestHas(t *testing.T, out, prefix string) int {
 }
 
 // Stale files under a symlinked folder are never removed: the folder could
-// point outside the output folder. The run warns and keeps them recorded,
-// and later runs are not blocked.
+// point outside the output folder. The run warns once and stops tracking
+// them, and later runs, with or without --dashboards, are not blocked.
 func TestTranslateStaleThroughSymlink(t *testing.T) {
 	out := t.TempDir()
 	if err := translateInto(t, out, "--dashboards", "both"); err != nil {
@@ -445,13 +445,13 @@ func TestTranslateStaleThroughSymlink(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(stdout.String(), "under a symlinked folder") {
+	if !strings.Contains(stdout.String(), "under a symlink") {
 		t.Errorf("no warning in:\n%s", stdout.String())
 	}
 	if after, _ := filepath.Glob(filepath.Join(shared, "*.json")); len(after) != len(before) || len(before) == 0 {
 		t.Errorf("shared folder: %d files before, %d after", len(before), len(after))
 	}
-	if manifestHas(t, out, "grafana/") != len(before) || manifestHas(t, out, "perses/") == 0 {
+	if manifestHas(t, out, "grafana/") != 0 || manifestHas(t, out, "perses/") == 0 {
 		t.Errorf("manifest: %d grafana, %d perses entries", manifestHas(t, out, "grafana/"), manifestHas(t, out, "perses/"))
 	}
 	if err := translateInto(t, out, "--dashboards", "perses"); err != nil {
@@ -465,8 +465,8 @@ func TestTranslateStaleThroughSymlink(t *testing.T) {
 	if err := root.Execute(); err != nil {
 		t.Errorf("next run, no --dashboards: %v", err)
 	}
-	if !strings.Contains(stdout.String(), "no longer writes Grafana") {
-		t.Errorf("no format warning in:\n%s", stdout.String())
+	if strings.Contains(stdout.String(), "under a symlink") {
+		t.Errorf("warned again:\n%s", stdout.String())
 	}
 }
 
