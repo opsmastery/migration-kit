@@ -80,24 +80,18 @@ func extractDatadog(ctx context.Context, output string, out io.Writer) error {
 // to a temporary file in the same folder renamed into place, so a failed
 // write never leaves a partial snapshot under the output name.
 func writeSnapshot(output string, snapshot any) error {
-	// One look at the path decides: a symlink updates its target (which
-	// must exist: a dangling link, perhaps planted in a shared folder, is
-	// refused rather than followed to create a file), and a device or pipe
-	// (-o /dev/stdout, a symlink on macOS and Linux) is written directly,
-	// as there is no folder to stage in.
-	if fi, err := os.Lstat(output); err == nil {
-		if fi.Mode()&os.ModeSymlink != 0 {
-			target, err := filepath.EvalSymlinks(output)
-			if err != nil {
-				return fmt.Errorf("write snapshot: %s is a symlink whose target cannot be resolved (%w); refusing to follow it", output, err)
-			}
-			if fi, err = os.Stat(target); err != nil {
-				return fmt.Errorf("write snapshot: %w", err)
-			}
-			output = target
-		}
-		if !fi.Mode().IsRegular() {
+	// A device or pipe (-o /dev/stdout, itself a symlink on macOS and
+	// Linux; os.Stat follows Linux's /proc magic links) is written
+	// directly, as there is no folder to stage in. Any other symlink is
+	// refused: following it would let a link planted in a shared folder
+	// overwrite, or create, a file of the user's anywhere.
+	if lfi, err := os.Lstat(output); err == nil {
+		fi, serr := os.Stat(output)
+		switch {
+		case serr == nil && !fi.Mode().IsRegular():
 			return writeSnapshotDirect(output, snapshot)
+		case lfi.Mode()&os.ModeSymlink != 0:
+			return fmt.Errorf("write snapshot: %s is a symlink; pass the path it points to", output)
 		}
 	}
 	f, err := os.CreateTemp(filepath.Dir(output), "."+filepath.Base(output)+".tmp-*")
