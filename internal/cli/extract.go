@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -81,24 +80,25 @@ func extractDatadog(ctx context.Context, output string, out io.Writer) error {
 // to a temporary file in the same folder renamed into place, so a failed
 // write never leaves a partial snapshot under the output name.
 func writeSnapshot(output string, snapshot any) error {
-	// A device or pipe, directly or through a symlink (-o /dev/stdout is
-	// a symlink on macOS and Linux): no folder to stage in.
-	if fi, err := os.Stat(output); err == nil && !fi.Mode().IsRegular() {
-		return writeSnapshotDirect(output, snapshot)
-	}
-	// A symlink: update its target, not replace the link. The target may
-	// not exist yet.
-	if fi, err := os.Lstat(output); err == nil && fi.Mode()&os.ModeSymlink != 0 {
-		target, err := filepath.EvalSymlinks(output)
-		if errors.Is(err, os.ErrNotExist) {
-			if target, err = os.Readlink(output); err == nil && !filepath.IsAbs(target) {
-				target = filepath.Join(filepath.Dir(output), target)
+	// One look at the path decides: a symlink updates its target (which
+	// must exist: a dangling link, perhaps planted in a shared folder, is
+	// refused rather than followed to create a file), and a device or pipe
+	// (-o /dev/stdout, a symlink on macOS and Linux) is written directly,
+	// as there is no folder to stage in.
+	if fi, err := os.Lstat(output); err == nil {
+		if fi.Mode()&os.ModeSymlink != 0 {
+			target, err := filepath.EvalSymlinks(output)
+			if err != nil {
+				return fmt.Errorf("write snapshot: %s is a symlink whose target cannot be resolved (%w); refusing to follow it", output, err)
 			}
+			if fi, err = os.Stat(target); err != nil {
+				return fmt.Errorf("write snapshot: %w", err)
+			}
+			output = target
 		}
-		if err != nil {
-			return fmt.Errorf("write snapshot: %w", err)
+		if !fi.Mode().IsRegular() {
+			return writeSnapshotDirect(output, snapshot)
 		}
-		output = target
 	}
 	f, err := os.CreateTemp(filepath.Dir(output), "."+filepath.Base(output)+".tmp-*")
 	if err != nil {

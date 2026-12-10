@@ -60,21 +60,20 @@ func TestWriteSnapshotSymlink(t *testing.T) {
 	}
 }
 
-// A dangling symlink: the target is created and the link kept.
+// A dangling symlink is refused, not followed to create a file where it
+// points (it may be planted in a shared folder).
 func TestWriteSnapshotDanglingSymlink(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(dir, "shared"), 0o755); err != nil {
-		t.Fatal(err)
-	}
 	link := filepath.Join(dir, "snapshot.json")
-	if err := os.Symlink(filepath.Join("shared", "snapshot.json"), link); err != nil {
+	target := filepath.Join(dir, "elsewhere", "config.json")
+	if err := os.Symlink(target, link); err != nil {
 		t.Skip("symlinks not available:", err)
 	}
-	if err := writeSnapshot(link, map[string]int{"assets": 3}); err != nil {
-		t.Fatal(err)
+	if err := writeSnapshot(link, map[string]int{"assets": 3}); err == nil || !strings.Contains(err.Error(), "refusing to follow") {
+		t.Errorf("err = %v", err)
 	}
-	if data, _ := os.ReadFile(filepath.Join(dir, "shared", "snapshot.json")); !strings.Contains(string(data), `"assets": 3`) {
-		t.Errorf("target not written: %s", data)
+	if _, err := os.Stat(target); err == nil {
+		t.Error("created the dangling link's target")
 	}
 }
 
