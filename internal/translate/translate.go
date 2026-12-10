@@ -35,6 +35,9 @@ type Options struct {
 	Strategy mapping.Strategy
 	// Step is the PromQL subquery step. Default: the writer's (1m).
 	Step time.Duration
+	// SampleInterval is how often the backend receives each series.
+	// Default: the writer's (1m). See docs/design/counter-range.md.
+	SampleInterval time.Duration
 	// GeneratedAt and ToolVersion are written into the report.
 	GeneratedAt time.Time
 	ToolVersion string
@@ -142,7 +145,7 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 	if len(monitors) == 0 && len(dashboards) == 0 && len(retired) == 0 {
 		return Output{}, errors.New("translate: the snapshot has no monitors or dashboards")
 	}
-	popts := prometheus.Options{Names: namer, Step: opts.Step}
+	popts := prometheus.Options{Names: namer, Step: opts.Step, SampleInterval: opts.SampleInterval}
 
 	var res prometheus.Result
 	if len(monitors) > 0 {

@@ -62,6 +62,7 @@ default on both sides (or match everything).`,
 	fl.BoolVar(&f.noMappings, "no-mappings", false, "use no mapping packs")
 	fl.StringVar(&f.strategy, "strategy", "UnderscoreEscapingWithSuffixes", "the backend's OTLP translation strategy")
 	fl.DurationVar(&f.step, "step", time.Minute, "comparison step")
+	fl.DurationVar(&f.sampleIntv, "sample-interval", time.Minute, "how often the backend receives each series (scrape or OTLP export interval); counter reads cover at least 4")
 	fl.StringVar(&f.jsonOut, "json", "", "also write the result as JSON to this file")
 	_ = cmd.MarkFlagRequired("open")
 	return cmd
@@ -176,7 +177,7 @@ func panelsRun(ctx context.Context, f panelsFlags, out io.Writer, getenv func(st
 		if a.Kind != ir.KindDashboard || a.Grade == ir.GradeRetire || (len(only) > 0 && !only[a.Origin.ID]) {
 			continue
 		}
-		tr, err := prometheus.TranslateDashboard(a, prometheus.Options{Names: namer, Step: f.step})
+		tr, err := prometheus.TranslateDashboard(a, prometheus.Options{Names: namer, Step: f.step, SampleInterval: f.sampleIntv})
 		if err != nil {
 			return err
 		}

@@ -30,7 +30,9 @@ type promqlCase struct {
 	// Mappings: "" for none (names are only sanitised), "builtin" for the
 	// shipped mapping packs (mappings/), applied by the writer.
 	Mappings string `yaml:"mappings"`
-	Source   struct {
+	// SampleInterval is the writer's sample interval; default the writer's.
+	SampleInterval string `yaml:"sample_interval"`
+	Source         struct {
 		Query   string `yaml:"query"`
 		Monitor struct {
 			Type       string             `yaml:"type"`
@@ -111,6 +113,13 @@ func runPromQLCase(t *testing.T, c promqlCase) {
 		opts.Names = namer
 	default:
 		t.Fatalf("mappings: %q is not one of \"\" or builtin", c.Mappings)
+	}
+	if c.SampleInterval != "" {
+		d, err := model.ParseDuration(c.SampleInterval)
+		if err != nil {
+			t.Fatalf("sample_interval: %v", err)
+		}
+		opts.SampleInterval = time.Duration(d)
 	}
 	res, err := prometheus.WriteRules([]ir.Asset{asset}, opts)
 	if err != nil {

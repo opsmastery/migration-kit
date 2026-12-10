@@ -2,6 +2,6 @@ name: "per_minute multiplies a rate by 60 outside the aggregation"
 source:
   query: "avg(last_5m):per_minute(sum:logins{*}) > 30"
 expected:
-  expr: "avg_over_time((sum(rate(logins[1m])) * 60)[5m:1m]) > 30"
+  expr: "avg_over_time((sum(rate(logins[4m])) * 60)[5m:1m]) > 30"
   grade: approximate
-  notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, TIME_AGG_SUBQUERY]
+  notes: [COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, TIME_AGG_SUBQUERY]

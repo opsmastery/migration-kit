@@ -42,6 +42,7 @@ type translateFlags struct {
 	noMappings bool
 	strategy   string
 	step       time.Duration
+	sampleIntv time.Duration
 	dashboards string
 	force      bool
 }
@@ -96,6 +97,7 @@ time; set SOURCE_DATE_EPOCH to fix it.`,
 	fl.StringVar(&f.strategy, "strategy", string(mapping.UnderscoreEscapingWithSuffixes),
 		"the backend's OTLP translation strategy (otlp.translation_strategy): UnderscoreEscapingWithSuffixes, UnderscoreEscapingWithoutSuffixes, NoUTF8EscapingWithSuffixes or NoTranslation")
 	fl.DurationVar(&f.step, "step", time.Minute, "PromQL subquery step and default range")
+	fl.DurationVar(&f.sampleIntv, "sample-interval", time.Minute, "how often the backend receives each series (scrape or OTLP export interval); counter reads cover at least 4")
 	fl.BoolVar(&f.force, "force", false, "replace files in the output folder that opsmk did not record writing")
 	fl.StringVar(&f.dashboards, "dashboards", "", "dashboard format to write: perses, grafana or both (default perses, or the formats the output folder already holds)")
 	cmd.MarkFlagsMutuallyExclusive("mappings", "no-mappings")
@@ -127,12 +129,13 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		_, _ = fmt.Fprintf(stdout, "Dashboards: %s, the format(s) %s already holds; pass --dashboards to change it.\n", dashboards, f.out)
 	}
 	out, err := translate.Run(snap, translate.Options{
-		Mappings:    set,
-		Strategy:    mapping.Strategy(f.strategy),
-		Step:        f.step,
-		Dashboards:  dashboards,
-		GeneratedAt: generatedAt,
-		ToolVersion: version,
+		Mappings:       set,
+		Strategy:       mapping.Strategy(f.strategy),
+		Step:           f.step,
+		SampleInterval: f.sampleIntv,
+		Dashboards:     dashboards,
+		GeneratedAt:    generatedAt,
+		ToolVersion:    version,
 	})
 	if err != nil {
 		return err

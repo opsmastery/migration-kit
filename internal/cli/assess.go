@@ -51,6 +51,7 @@ with the --effort-* flags.`,
 	fl.BoolVar(&f.noMappings, "no-mappings", false, "use no mapping packs")
 	fl.StringVar(&f.strategy, "strategy", string(mapping.UnderscoreEscapingWithSuffixes), "the backend's OTLP translation strategy")
 	fl.DurationVar(&f.step, "step", time.Minute, "PromQL subquery step and default range")
+	fl.DurationVar(&f.sampleIntv, "sample-interval", time.Minute, "how often the backend receives each series (scrape or OTLP export interval); counter reads cover at least 4")
 	fl.StringVar(&f.usage, "usage", "", "usage CSV for retirement (asset_id,last_used or kind,id,last_used)")
 	fl.IntVar(&f.idle, "idle-days", 90, "retire assets unused for more than this many days")
 	fl.StringVar(&f.now, "now", "", "reference date for idleness, YYYY-MM-DD (default: SOURCE_DATE_EPOCH or today)")
@@ -81,7 +82,7 @@ func assessRun(f assessFlags, stdout io.Writer) error {
 		return err
 	}
 	opts := assess.Options{
-		Translate: translate.Options{Mappings: set, Strategy: mapping.Strategy(f.strategy), Step: f.step},
+		Translate: translate.Options{Mappings: set, Strategy: mapping.Strategy(f.strategy), Step: f.step, SampleInterval: f.sampleIntv},
 		Idle:      time.Duration(f.idle) * 24 * time.Hour,
 		Effort:    &f.effort,
 	}
