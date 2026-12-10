@@ -475,6 +475,60 @@ func memQueryable(ins []input) storage.Queryable {
 		}
 		all = append(all, storage.NewListSeries(in.lset, ss))
 	}
+	return queryableOf(all)
+}
+
+// Active evaluates expr at every minute 0..minutes-1 (a range query with
+// a one-minute step and the default 5-minute lookback) over series given
+// in promtool notation ("name{labels} 1+1x10"), sampled every interval
+// from time 0. It returns, for each output label set without __name__
+// (written {a="b"}), the minutes at which expr returned a value. For
+// conformance fixtures; see docs/design/fixture-evaluation.md.
+func Active(expr string, series []string, interval time.Duration, minutes int) (map[string][]int, error) {
+	if interval <= 0 || minutes <= 0 {
+		return nil, fmt.Errorf("interval and minutes must be positive")
+	}
+	var all []storage.Series
+	for _, desc := range series {
+		lset, vals, err := parser.NewParser(parser.Options{}).ParseSeriesDesc(desc)
+		if err != nil {
+			return nil, fmt.Errorf("series %q: %w", desc, err)
+		}
+		var ss []chunks.Sample
+		for i, v := range vals {
+			if v.Omitted {
+				continue
+			}
+			ss = append(ss, sample{t: int64(i) * interval.Milliseconds(), f: v.Value})
+		}
+		all = append(all, storage.NewListSeries(lset, ss))
+	}
+	eng := promql.NewEngine(promql.EngineOpts{MaxSamples: 5e7, Timeout: time.Minute, LookbackDelta: 5 * time.Minute})
+	t0 := time.Unix(0, 0).UTC()
+	qry, err := eng.NewRangeQuery(context.Background(), queryableOf(all), nil, expr, t0, t0.Add(time.Duration(minutes-1)*time.Minute), time.Minute)
+	if err != nil {
+		return nil, fmt.Errorf("evaluating: %w", err)
+	}
+	defer qry.Close()
+	res := qry.Exec(context.Background())
+	if res.Err != nil {
+		return nil, fmt.Errorf("evaluating: %w", res.Err)
+	}
+	mat, err := res.Matrix()
+	if err != nil {
+		return nil, fmt.Errorf("evaluating: %w", err)
+	}
+	out := map[string][]int{}
+	for _, s := range mat {
+		key := s.Metric.DropReserved(func(n string) bool { return n == model.MetricNameLabel }).String()
+		for _, p := range s.Floats {
+			out[key] = append(out[key], int(p.T/60000))
+		}
+	}
+	return out, nil
+}
+
+func queryableOf(all []storage.Series) storage.Queryable {
 	return storage.QueryableFunc(func(_, _ int64) (storage.Querier, error) {
 		return &memQuerier{series: all}, nil
 	})

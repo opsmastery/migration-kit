@@ -10,3 +10,17 @@ expected:
   grade: approximate
   notes: [METRIC_MAPPED, RESOURCE_ATTRIBUTE_LABEL, TIME_AGG_SUBQUERY]
   labels: "host=host_name"
+# OTel keeps one ratio per core and state; Datadog's system.cpu.user is
+# the host's percent across cores: 50 until minute 9, then 90 (cores at
+# 0.8 and 1.0). As in gauge-group-by-warning: warning from minute 12,
+# critical from 13. The idle series must not count.
+fixture:
+  series:
+    - 'system_cpu_utilization_ratio{host_name="a",cpu="cpu0",state="user"} 0.5x9 0.8x21'
+    - 'system_cpu_utilization_ratio{host_name="a",cpu="cpu1",state="user"} 0.5x9 1x21'
+    - 'system_cpu_utilization_ratio{host_name="a",cpu="cpu0",state="idle"} 0.5x9 0.2x21'
+expected_result:
+  critical:
+    '{host_name="a"}': "13-29"
+  warning:
+    '{host_name="a"}': "12-29"
