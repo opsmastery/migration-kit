@@ -1,0 +1,231 @@
+package cli
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/opsmastery/migration-kit/internal/ir"
+	"github.com/opsmastery/migration-kit/internal/mapping"
+	"github.com/opsmastery/migration-kit/internal/translate"
+	"github.com/opsmastery/migration-kit/mappings"
+)
+
+// Output layout under --out.
+const (
+	rulesFile    = "prometheus/datadog-monitors.rules.yaml"
+	reportJSON   = "report/fidelity.json"
+	reportHTML   = "report/fidelity.html"
+	reportMD     = "report/fidelity.md"
+	unmappedJSON = "report/unmapped-metrics.json"
+)
+
+type translateFlags struct {
+	input      string
+	out        string
+	mappings   string
+	noMappings bool
+	strategy   string
+	step       time.Duration
+}
+
+func translateCmd() *cobra.Command {
+	var f translateFlags
+	cmd := &cobra.Command{
+		Use:   "translate",
+		Short: "Translate a snapshot into open formats, grading every asset",
+		Long: `Translate reads a snapshot written by "opsmk extract" and writes:
+
+  <out>/` + rulesFile + `   Prometheus alerting rules
+  <out>/` + reportJSON + `                    fidelity report (JSON)
+  <out>/` + reportHTML + `                    fidelity report (offline HTML)
+  <out>/` + reportMD + `                      fidelity summary for a pull request
+  <out>/` + unmappedJSON + `           metric names that need a mapping
+  <out>/perses/<name>.json                 one Perses dashboard per dashboard
+  <out>/grafana/<name>.json                the same dashboard for Grafana
+
+Every monitor and dashboard is graded exact, approximate or manual, and every
+non-exact grade carries a note. Monitors that cannot be translated safely get
+no rule; they are listed at the top of the rule file and in the report. A
+dashboard panel that cannot be translated becomes a text panel holding the
+original queries and the reason; a dashboard is graded by its worst panel.
+
+Metric names go through the mapping packs built into opsmk, or the packs in
+--mappings. A name is only replaced when the mapping changes nothing but the
+name; anything else (units, splits, renamed labels) is listed as needs_transform.
+
+This milestone translates Datadog monitors and dashboards. SLOs and routes in
+the snapshot are counted and skipped.
+
+The output is the same for the same snapshot, except the report's generation
+time; set SOURCE_DATE_EPOCH to fix it.`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			return translateRun(f, cmd.OutOrStdout())
+		},
+	}
+	fl := cmd.Flags()
+	fl.StringVarP(&f.input, "input", "i", "snapshot.json", "snapshot file written by opsmk extract")
+	fl.StringVarP(&f.out, "out", "o", "opsmk-out", "directory to write the rules and reports to")
+	fl.StringVar(&f.mappings, "mappings", "", "directory of mapping packs to use instead of the built-in ones")
+	fl.BoolVar(&f.noMappings, "no-mappings", false, "use no mapping packs: every metric name is only sanitised")
+	fl.StringVar(&f.strategy, "strategy", string(mapping.UnderscoreEscapingWithSuffixes),
+		"the backend's OTLP translation strategy (otlp.translation_strategy): UnderscoreEscapingWithSuffixes, UnderscoreEscapingWithoutSuffixes, NoUTF8EscapingWithSuffixes or NoTranslation")
+	fl.DurationVar(&f.step, "step", time.Minute, "PromQL subquery step and default range")
+	cmd.MarkFlagsMutuallyExclusive("mappings", "no-mappings")
+	return cmd
+}
+
+func translateRun(f translateFlags, stdout io.Writer) error {
+	snap, err := readSnapshot(f.input)
+	if err != nil {
+		return err
+	}
+	set, source, err := loadMappings(f)
+	if err != nil {
+		return err
+	}
+	generatedAt, err := generationTime()
+	if err != nil {
+		return err
+	}
+
+	out, err := translate.Run(snap, translate.Options{
+		Mappings:    set,
+		Strategy:    mapping.Strategy(f.strategy),
+		Step:        f.step,
+		GeneratedAt: generatedAt,
+		ToolVersion: version,
+	})
+	if err != nil {
+		return err
+	}
+
+	var j, h, m bytes.Buffer
+	if err := out.Report.WriteJSON(&j); err != nil {
+		return err
+	}
+	if err := out.Report.WriteHTML(&h); err != nil {
+		return err
+	}
+	if err := out.Report.WriteMarkdown(&m); err != nil {
+		return err
+	}
+	unmapped, err := json.MarshalIndent(out.Unmapped, "", "  ")
+	if err != nil {
+		return err
+	}
+	files := []struct {
+		path string
+		data []byte
+	}{
+		{rulesFile, out.RuleFile},
+		{reportJSON, j.Bytes()},
+		{reportHTML, h.Bytes()},
+		{reportMD, m.Bytes()},
+		{unmappedJSON, append(unmapped, '\n')},
+	}
+	if len(out.RuleFile) == 0 {
+		files = files[1:] // no monitors, no rule file
+	}
+	for _, d := range out.Dashboards {
+		files = append(files, struct {
+			path string
+			data []byte
+		}{d.PersesFile, d.Perses}, struct {
+			path string
+			data []byte
+		}{d.GrafanaFile, d.Grafana})
+	}
+	for _, file := range files {
+		if err := writeFile(filepath.Join(f.out, filepath.FromSlash(file.path)), file.data); err != nil {
+			return err
+		}
+	}
+
+	c := out.Report.Coverage
+	var b strings.Builder
+	monitors := len(out.Assets) - len(out.Dashboards)
+	fmt.Fprintf(&b, "Translated %d assets from %s (%d monitors, %d dashboards): %d exact, %d approximate, %d manual (%.0f%% automatic).\n",
+		c.Total, f.input, monitors, len(out.Dashboards), c.Exact, c.Approximate, c.Manual, c.AutoShare*100)
+	unknown, transform := 0, 0
+	for _, u := range out.Unmapped {
+		if u.Kind == "needs_transform" {
+			transform++
+		} else {
+			unknown++
+		}
+	}
+	fmt.Fprintf(&b, "Metric names: %d with no mapping, %d mapped but needing a query transform (mappings: %s).\n", unknown, transform, source)
+	for _, s := range out.Skipped {
+		fmt.Fprintf(&b, "Skipped %d %s asset(s): %s.\n", s.Count, s.Kind, s.Reason)
+	}
+	fmt.Fprintf(&b, "Wrote %s. Open %s to review.\n", f.out, filepath.Join(f.out, filepath.FromSlash(reportHTML)))
+	_, err = io.WriteString(stdout, b.String())
+	return err
+}
+
+func readSnapshot(path string) (ir.Snapshot, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return ir.Snapshot{}, fmt.Errorf("read snapshot: %w", err)
+	}
+	var snap ir.Snapshot
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&snap); err != nil {
+		return ir.Snapshot{}, fmt.Errorf("read snapshot %s: %w", path, err)
+	}
+	return snap, nil
+}
+
+// loadMappings returns the pack set and a description of where it came from.
+func loadMappings(f translateFlags) (*mapping.Set, string, error) {
+	switch {
+	case f.noMappings:
+		return nil, "none", nil
+	case f.mappings != "":
+		set, err := mapping.Load(os.DirFS(f.mappings), ".")
+		if err != nil {
+			return nil, "", fmt.Errorf("load mappings from %s: %w", f.mappings, err)
+		}
+		return set, fmt.Sprintf("%s, %d entries", f.mappings, set.Len()), nil
+	default:
+		set, err := mapping.Load(mappings.FS, ".")
+		if err != nil {
+			return nil, "", fmt.Errorf("load built-in mappings: %w", err)
+		}
+		return set, fmt.Sprintf("built-in, %d entries", set.Len()), nil
+	}
+}
+
+// generationTime honours SOURCE_DATE_EPOCH (reproducible-builds convention).
+func generationTime() (time.Time, error) {
+	v := os.Getenv("SOURCE_DATE_EPOCH")
+	if v == "" {
+		return time.Now().UTC().Truncate(time.Second), nil
+	}
+	secs, err := strconv.ParseInt(v, 10, 64)
+	if err != nil {
+		return time.Time{}, fmt.Errorf("SOURCE_DATE_EPOCH %q is not a number of seconds", v)
+	}
+	return time.Unix(secs, 0).UTC(), nil
+}
+
+func writeFile(path string, data []byte) error {
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	if err := os.WriteFile(path, data, 0o644); err != nil {
+		return fmt.Errorf("write %s: %w", path, err)
+	}
+	return nil
+}

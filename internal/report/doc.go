@@ -1,5 +1,14 @@
-// Package report renders coverage, fidelity and parity reports as static
-// HTML and JSON that work offline. Milestones M2, M3.
+// Package report renders the reports a reviewer reads: today the fidelity
+// report (coverage plus one row per asset, with its grade and every note), and
+// later the parity report (M3).
 //
-// Not implemented yet; see docs/PLAN.md.
+// Reports are static files that work offline and air-gapped: JSON for tools,
+// self-contained HTML for people (no scripts, no external assets), and
+// Markdown for a pull-request description. Output is deterministic for a given
+// input, so reports can be committed and diffed. Nothing here reads the clock;
+// the caller passes the generation time.
+//
+// The report never hides anything: an ungraded asset is an error, a
+// non-exact asset without a note is an error (ir.ValidateGraded), and rows are
+// ordered so the assets that need a human come first.
 package report

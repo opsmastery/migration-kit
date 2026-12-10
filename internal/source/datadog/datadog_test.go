@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -24,39 +25,28 @@ func TestClientSnapshot(t *testing.T) {
 		switch {
 		case strings.Contains(r.URL.Path, "/api/v1/monitor"):
 			// Mock monitors response
+			// The real endpoint returns a bare array with integer ids.
 			mockMonitors := []Monitor{
 				{
-					ID:    "12345",
+					ID:    12345,
 					Name:  "Test Monitor",
 					Type:  "metric alert",
 					Query: "avg(last_1h):sum:system.cpu.user{host:host1} > 80",
 				},
 			}
 
-			response := map[string]interface{}{
-				"monitors": mockMonitors,
-			}
-
 			w.Header().Set("Content-Type", "application/json")
-			_ = json.NewEncoder(w).Encode(response)
+			_ = json.NewEncoder(w).Encode(mockMonitors)
 
-		case strings.Contains(r.URL.Path, "/api/v1/dashboard"):
-			// Mock dashboards response
-			mockDashboards := []Dashboard{
-				{
-					ID:   "67890",
-					Name: "Test Dashboard",
-					Widgets: []struct {
-						Type  string `json:"type"`
-						Query string `json:"query,omitempty"`
-					}{
-						{Type: "metric", Query: "avg(last_1h):sum:system.cpu.user{host:host1}"},
-					},
-				},
-			}
+		case r.URL.Path == "/api/v1/dashboard/67890":
+			// The detail endpoint carries the widgets.
+			_ = json.NewEncoder(w).Encode(Dashboard{ID: "67890", Name: "Test Dashboard", LayoutType: "ordered",
+				Widgets: []Widget{tsWidget("sum:system.cpu.user{host:host1}")}})
 
+		case r.URL.Path == "/api/v1/dashboard":
+			// The list endpoint returns summaries without widgets.
 			response := map[string]interface{}{
-				"dashboards": mockDashboards,
+				"dashboards": []map[string]string{{"id": "67890", "title": "Test Dashboard"}},
 			}
 
 			w.Header().Set("Content-Type", "application/json")
@@ -64,22 +54,10 @@ func TestClientSnapshot(t *testing.T) {
 
 		case strings.Contains(r.URL.Path, "/api/v1/slo"):
 			// Mock SLOs response
-			mockSLOs := []SLO{
-				{
-					ID:   "54321",
-					Name: "Test SLO",
-					Indicator: &struct {
-						Type  string `json:"type"`
-						Query string `json:"query,omitempty"`
-					}{
-						Type:  "metric",
-						Query: "avg(last_1h):sum:system.cpu.user{host:host1} > 80",
-					},
-				},
-			}
+			mockSLOs := []SLO{metricSLO("54321", "Test SLO")}
 
 			response := map[string]interface{}{
-				"slos": mockSLOs,
+				"data": mockSLOs,
 			}
 
 			w.Header().Set("Content-Type", "application/json")
@@ -158,7 +136,8 @@ func TestMonitorToAsset(t *testing.T) {
 	client := &Client{}
 
 	monitor := Monitor{
-		ID:    "12345",
+		ID:    12345,
+		Tags:  []string{"team:platform", "env:prod"},
 		Name:  "Test Monitor",
 		Type:  "metric alert",
 		Query: "avg(last_1h):sum:system.cpu.user{host:host1} > 80",
@@ -190,6 +169,10 @@ func TestMonitorToAsset(t *testing.T) {
 		t.Errorf("Expected query 'avg(last_1h):sum:system.cpu.user{host:host1} > 80', got '%s'", asset.Queries[0].Text)
 	}
 
+	if want := []string{"team:platform", "env:prod"}; !reflect.DeepEqual(asset.Origin.Tags, want) {
+		t.Errorf("tags = %v, want %v", asset.Origin.Tags, want)
+	}
+
 	assertParsed(t, asset)
 }
 
@@ -197,14 +180,9 @@ func TestDashboardToAsset(t *testing.T) {
 	client := &Client{}
 
 	dashboard := Dashboard{
-		ID:   "67890",
-		Name: "Test Dashboard",
-		Widgets: []struct {
-			Type  string `json:"type"`
-			Query string `json:"query,omitempty"`
-		}{
-			{Type: "metric", Query: "avg(last_1h):sum:system.cpu.user{host:host1}"},
-		},
+		ID:      "67890",
+		Name:    "Test Dashboard",
+		Widgets: []Widget{tsWidget("sum:system.cpu.user{host:host1}")},
 	}
 
 	ctx := context.Background()
@@ -229,8 +207,11 @@ func TestDashboardToAsset(t *testing.T) {
 		t.Errorf("Expected 1 query, got %d", len(asset.Queries))
 	}
 
-	if asset.Queries[0].Text != "avg(last_1h):sum:system.cpu.user{host:host1}" {
-		t.Errorf("Expected query 'avg(last_1h):sum:system.cpu.user{host:host1}', got '%s'", asset.Queries[0].Text)
+	if asset.Queries[0].Text != "sum:system.cpu.user{host:host1}" {
+		t.Errorf("Expected query 'sum:system.cpu.user{host:host1}', got '%s'", asset.Queries[0].Text)
+	}
+	if len(asset.Panels) != 1 || asset.Panels[0].Type != ir.PanelTimeseries || asset.Panels[0].Queries[0].Name != "q1" {
+		t.Errorf("panels = %+v", asset.Panels)
 	}
 
 	assertParsed(t, asset)
@@ -239,17 +220,7 @@ func TestDashboardToAsset(t *testing.T) {
 func TestSLOToAsset(t *testing.T) {
 	client := &Client{}
 
-	slo := SLO{
-		ID:   "54321",
-		Name: "Test SLO",
-		Indicator: &struct {
-			Type  string `json:"type"`
-			Query string `json:"query,omitempty"`
-		}{
-			Type:  "metric",
-			Query: "avg(last_1h):sum:system.cpu.user{host:host1} > 80",
-		},
-	}
+	slo := metricSLO("54321", "Test SLO")
 
 	ctx := context.Background()
 	asset, err := client.sloToAsset(ctx, slo)
@@ -269,15 +240,30 @@ func TestSLOToAsset(t *testing.T) {
 		t.Errorf("Expected title 'Test SLO', got '%s'", asset.Title)
 	}
 
-	if len(asset.Queries) != 1 {
-		t.Errorf("Expected 1 query, got %d", len(asset.Queries))
+	// A metric SLO carries its numerator and denominator as two queries.
+	if len(asset.Queries) != 2 {
+		t.Fatalf("Expected 2 queries, got %d", len(asset.Queries))
 	}
-
-	if asset.Queries[0].Text != "avg(last_1h):sum:system.cpu.user{host:host1} > 80" {
-		t.Errorf("Expected query 'avg(last_1h):sum:system.cpu.user{host:host1} > 80', got '%s'", asset.Queries[0].Text)
+	if asset.Queries[0].Text != sloGood || asset.Queries[1].Text != sloTotal {
+		t.Errorf("queries = %q, %q; want numerator then denominator", asset.Queries[0].Text, asset.Queries[1].Text)
 	}
 
 	assertParsed(t, asset)
+}
+
+const (
+	sloGood  = "sum:http.requests{status:ok}.as_count()"
+	sloTotal = "sum:http.requests{*}.as_count()"
+)
+
+// metricSLO is a metric SLO shaped like the API's list response.
+func metricSLO(id, name string) SLO {
+	s := SLO{ID: id, Name: name, Type: "metric"}
+	s.Query = &struct {
+		Numerator   string `json:"numerator"`
+		Denominator string `json:"denominator"`
+	}{Numerator: sloGood, Denominator: sloTotal}
+	return s
 }
 
 // assertParsed checks an asset whose queries all parsed: approximate, every
@@ -303,22 +289,16 @@ func assertParsed(t *testing.T, asset *ir.Asset) {
 func TestGradingStaysManual(t *testing.T) {
 	c := &Client{}
 	ctx := context.Background()
-	type widget = struct {
-		Type  string `json:"type"`
-		Query string `json:"query,omitempty"`
-	}
 
-	monitorBad, _ := c.monitorToAsset(ctx, Monitor{ID: "1", Type: "metric alert", Query: "avg(last_5m):sum:a{!env:prod} > 1"})
-	monitorEmpty, _ := c.monitorToAsset(ctx, Monitor{ID: "2", Type: "metric alert"})
-	monitorLogs, _ := c.monitorToAsset(ctx, Monitor{ID: "3", Type: "log alert", Query: `logs("status:error").index("*").rollup("count").last("5m") > 1`})
-	dashMixed, _ := c.dashboardToAsset(ctx, Dashboard{ID: "4", Widgets: []widget{
-		{Type: "timeseries", Query: "sum:a{*}"},
-		{Type: "timeseries", Query: "frobnicate(sum:b{*})"},
+	monitorBad, _ := c.monitorToAsset(ctx, Monitor{ID: 1, Type: "metric alert", Query: "avg(last_5m):sum:a{!env:prod} > 1"})
+	monitorEmpty, _ := c.monitorToAsset(ctx, Monitor{ID: 2, Type: "metric alert"})
+	monitorLogs, _ := c.monitorToAsset(ctx, Monitor{ID: 3, Type: "log alert", Query: `logs("status:error").index("*").rollup("count").last("5m") > 1`})
+	dashMixed, _ := c.dashboardToAsset(ctx, Dashboard{ID: "4", Widgets: []Widget{
+		tsWidget("sum:a{*}"), tsWidget("frobnicate(sum:b{*})"),
 	}})
-	sloLogs, _ := c.sloToAsset(ctx, SLO{ID: "5", Indicator: &struct {
-		Type  string `json:"type"`
-		Query string `json:"query,omitempty"`
-	}{Type: "log", Query: "status:error"}})
+	// The API has no log SLO type (only metric, monitor, time_slice); a
+	// monitor-based SLO has no metric query and stays manual.
+	sloMonitor, _ := c.sloToAsset(ctx, SLO{ID: "5", Type: "monitor"})
 
 	tests := []struct {
 		name     string
@@ -329,7 +309,7 @@ func TestGradingStaysManual(t *testing.T) {
 		{"monitor without query", monitorEmpty, noteNoQuery},
 		{"log monitor", monitorLogs, noteNotMetric},
 		{"dashboard with one bad widget", dashMixed, noteParseError},
-		{"log SLO", sloLogs, noteNotMetric},
+		{"monitor SLO", sloMonitor, noteSLOType},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -349,10 +329,14 @@ func TestGradingStaysManual(t *testing.T) {
 		})
 	}
 
-	if sloLogs.Queries[0].Signal != ir.SignalLogs {
-		t.Errorf("log SLO signal = %q, want logs", sloLogs.Queries[0].Signal)
-	}
 	if dashMixed.Queries[0].Expr == nil || dashMixed.Queries[1].Expr != nil {
 		t.Error("dashboard: want the good widget parsed and the bad one left without an Expr")
 	}
 }
+
+// tsWidget is a classic timeseries widget with one request.
+func tsWidget(q string) Widget {
+	return Widget{Definition: WidgetDefinition{Type: "timeseries", Requests: json.RawMessage(`[{"q":` + strconvQuote(q) + `}]`)}}
+}
+
+func strconvQuote(s string) string { b, _ := json.Marshal(s); return string(b) }

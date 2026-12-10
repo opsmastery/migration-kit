@@ -1,6 +1,8 @@
 package prune
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -60,5 +62,44 @@ func TestCandidates(t *testing.T) {
 	}
 	if !ids["stale"] || !ids["never"] || len(ids) != 2 {
 		t.Errorf("want only stale and never, got %v", ids)
+	}
+}
+
+func TestReadUsageVendorLayout(t *testing.T) {
+	in := "kind,id,last_used,source\ndashboard,abc,2026-12-01,audit trail\ndashboard,abc,2026-11-01,audit trail\nmonitor,42,,audit trail\n"
+	u, err := ReadUsage(strings.NewReader(in), "datadog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := u["datadog-dashboard-abc"]; got.Format("2006-01-02") != "2026-12-01" {
+		t.Errorf("latest use = %v", got)
+	}
+	if got, ok := u["datadog-monitor-42"]; !ok || !got.IsZero() {
+		t.Errorf("monitor 42 = %v, %v", got, ok)
+	}
+	if _, err := ReadUsage(strings.NewReader(in), ""); err == nil {
+		t.Error("kind,id layout accepted without a vendor")
+	}
+	if _, err := ReadUsage(strings.NewReader("kind,id,last_used\ndashboard,,2026-01-01\n"), "datadog"); err == nil {
+		t.Error("empty id accepted")
+	}
+	if _, err := ReadUsage(strings.NewReader("foo,last_used\nx,2026-01-01\n"), "datadog"); err == nil {
+		t.Error("unknown layout accepted")
+	}
+}
+
+// The prototype estate's usage export reads, and finds its stale assets.
+func TestEstateUsage(t *testing.T) {
+	f, err := os.Open(filepath.Join("..", "..", "testdata", "datadog", "estate", "usage.csv"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	u, err := ReadUsage(f, "datadog")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(u) == 0 {
+		t.Fatal("no usage rows")
 	}
 }

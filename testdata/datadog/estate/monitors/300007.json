@@ -1,0 +1,24 @@
+{
+  "created": "2025-03-01T00:00:00Z",
+  "id": 300007,
+  "message": "",
+  "modified": "2026-01-15T00:00:00Z",
+  "name": "Recommendation pod outlier",
+  "options": {
+    "notify_no_data": false,
+    "silenced": {
+      "*": null
+    },
+    "thresholds": {
+      "critical": 0
+    }
+  },
+  "overall_state": "OK",
+  "overall_state_modified": "2026-05-02T10:00:00Z",
+  "priority": null,
+  "query": "avg(last_15m):outliers(avg:kubernetes.cpu.usage.total{service:recommendation} by {pod_name}, 'DBSCAN', 3) > 0",
+  "tags": [
+    "team:ml"
+  ],
+  "type": "query alert"
+}

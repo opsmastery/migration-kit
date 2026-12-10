@@ -1,0 +1,217 @@
+{
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "opsmk-datadog-syn-000",
+    "project": "opsmk"
+  },
+  "spec": {
+    "display": {
+      "name": "[platform] frontend service overview (0)",
+      "description": "Migrated by opsmk from datadog dashboard (syn-000). Fidelity: approximate."
+    },
+    "duration": "6h",
+    "variables": [
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "name": "env",
+          "display": {
+            "name": "env"
+          },
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": ".*",
+          "defaultValue": [
+            "prod"
+          ],
+          "plugin": {
+            "kind": "PrometheusLabelValuesVariable",
+            "spec": {
+              "labelName": "env"
+            }
+          }
+        }
+      }
+    ],
+    "panels": {
+      "panel-1": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "system.cpu.user by host",
+            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, METRIC_TYPE_ASSUMED_GAUGE"
+          },
+          "plugin": {
+            "kind": "TimeSeriesChart",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "TimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "PrometheusTimeSeriesQuery",
+                  "spec": {
+                    "query": "avg by (host) (system_cpu_user{env=~\"$env\"})"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "panel-2": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "frontend error ratio",
+            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED"
+          },
+          "plugin": {
+            "kind": "TimeSeriesChart",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "TimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "PrometheusTimeSeriesQuery",
+                  "spec": {
+                    "query": "100 * sum(increase(trace_http_request_errors{env=~\"$env\",service=\"frontend\"}[1m])) / sum(increase(trace_http_request_hits{env=~\"$env\",service=\"frontend\"}[1m]))",
+                    "seriesNameFormat": "100 * a / b"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "panel-3": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "trace.http.request.hits rate",
+            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED"
+          },
+          "plugin": {
+            "kind": "StatChart",
+            "spec": {
+              "calculation": "mean"
+            }
+          },
+          "queries": [
+            {
+              "kind": "TimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "PrometheusTimeSeriesQuery",
+                  "spec": {
+                    "query": "sum(rate(trace_http_request_hits{env=~\"$env\",service=\"frontend\"}[1m]))"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "panel-4": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Busiest platform hosts",
+            "description": "Migrated by opsmk (approximate). Notes: TOPLIST_TOP_N, METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, METRIC_TYPE_ASSUMED_GAUGE"
+          },
+          "plugin": {
+            "kind": "BarChart",
+            "spec": {
+              "calculation": "last",
+              "sort": "desc"
+            }
+          },
+          "queries": [
+            {
+              "kind": "TimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "PrometheusTimeSeriesQuery",
+                  "spec": {
+                    "query": "avg by (host) (system_cpu_user{env=~\"$env\"})"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "panel-5": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Text"
+          },
+          "plugin": {
+            "kind": "Markdown",
+            "spec": {
+              "text": "Synthetic dashboard for the opsmk test estate."
+            }
+          }
+        }
+      }
+    },
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 12,
+              "height": 6,
+              "content": {
+                "$ref": "#/spec/panels/panel-1"
+              }
+            },
+            {
+              "x": 12,
+              "y": 0,
+              "width": 12,
+              "height": 6,
+              "content": {
+                "$ref": "#/spec/panels/panel-2"
+              }
+            },
+            {
+              "x": 0,
+              "y": 6,
+              "width": 12,
+              "height": 6,
+              "content": {
+                "$ref": "#/spec/panels/panel-3"
+              }
+            },
+            {
+              "x": 12,
+              "y": 6,
+              "width": 12,
+              "height": 6,
+              "content": {
+                "$ref": "#/spec/panels/panel-4"
+              }
+            },
+            {
+              "x": 0,
+              "y": 12,
+              "width": 12,
+              "height": 6,
+              "content": {
+                "$ref": "#/spec/panels/panel-5"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

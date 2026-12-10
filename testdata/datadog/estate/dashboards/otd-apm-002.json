@@ -1,0 +1,131 @@
+{
+  "created_at": "2025-03-01T00:00:00Z",
+  "id": "otd-apm-002",
+  "layout_type": "ordered",
+  "modified_at": "2026-10-01T00:00:00Z",
+  "template_variables": [
+    {
+      "default": "prod",
+      "name": "env",
+      "prefix": "env"
+    }
+  ],
+  "title": "OTel Demo: Frontend APM",
+  "widgets": [
+    {
+      "definition": {
+        "env": "prod",
+        "service": "frontend",
+        "show_errors": true,
+        "show_hits": true,
+        "show_latency": true,
+        "span_name": "http.request",
+        "title": "frontend",
+        "type": "trace_service"
+      },
+      "id": 1011,
+      "layout": {
+        "height": 3,
+        "width": 12,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "formulas": [
+              {
+                "formula": "a"
+              }
+            ],
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "a",
+                "query": "sum:trace.http.request.hits{service:frontend,$env} by {resource_name}.as_rate()"
+              }
+            ],
+            "response_format": "timeseries"
+          },
+          {
+            "formulas": [
+              {
+                "formula": "b"
+              }
+            ],
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "b",
+                "query": "sum:trace.http.request.errors{service:frontend,$env} by {resource_name}.as_rate()"
+              }
+            ],
+            "response_format": "timeseries"
+          }
+        ],
+        "title": "Requests and errors",
+        "type": "timeseries"
+      },
+      "id": 1012,
+      "layout": {
+        "height": 2,
+        "width": 6,
+        "x": 0,
+        "y": 3
+      }
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "q": "p95:trace.http.request{service:frontend,$env}"
+          }
+        ],
+        "title": "Frontend latency",
+        "type": "distribution"
+      },
+      "id": 1013,
+      "layout": {
+        "height": 2,
+        "width": 6,
+        "x": 6,
+        "y": 3
+      }
+    },
+    {
+      "definition": {
+        "slo_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        "time_windows": [
+          "30d"
+        ],
+        "title": "Checkout availability",
+        "type": "slo",
+        "view_type": "detail"
+      },
+      "id": 1014,
+      "layout": {
+        "height": 2,
+        "width": 4,
+        "x": 0,
+        "y": 5
+      }
+    },
+    {
+      "definition": {
+        "alert_id": "300003",
+        "title": "Frontend error rate alert",
+        "type": "alert_graph",
+        "viz_type": "timeseries"
+      },
+      "id": 1015,
+      "layout": {
+        "height": 2,
+        "width": 8,
+        "x": 4,
+        "y": 5
+      }
+    }
+  ]
+}

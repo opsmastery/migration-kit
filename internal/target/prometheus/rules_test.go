@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"text/template"
 
 	"github.com/opsmastery/migration-kit/internal/ir"
 	"github.com/opsmastery/migration-kit/internal/lang"
@@ -225,6 +226,73 @@ func TestAlertName(t *testing.T) {
 	} {
 		if got := alertName(ir.Asset{Title: title, Origin: ir.Origin{ID: "7"}}); got != want {
 			t.Errorf("alertName(%q) = %q, want %q", title, got, want)
+		}
+	}
+}
+
+// Exprs holds each translated asset's critical expression, matching the
+// first rule written for it, and nothing for manual assets.
+func TestWriteRulesExprs(t *testing.T) {
+	res, err := WriteRules(goldenAssets(t), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	groups, errs := ParseRuleFile(res.RuleFile)
+	if len(errs) > 0 {
+		t.Fatal(errs)
+	}
+	critical := map[string]string{} // opsmk_source_id → expr
+	for _, r := range groups.Groups[0].Rules {
+		if r.Labels["severity"] == "critical" {
+			critical["datadog-monitor-"+r.Labels["opsmk_source_id"]] = r.Expr
+		}
+	}
+	if !reflect.DeepEqual(res.Exprs, critical) {
+		t.Errorf("Exprs = %v, want %v", res.Exprs, critical)
+	}
+	for _, a := range res.Manual {
+		if _, ok := res.Exprs[a.ID]; ok {
+			t.Errorf("manual asset %s has an expression", a.ID)
+		}
+	}
+}
+
+// Datadog monitor names often hold template variables such as {{host.name}}.
+// Prometheus parses annotations as templates, so they must render literally.
+func TestTemplateVariablesInNameAreEscaped(t *testing.T) {
+	for _, title := range []string{
+		"CPU usage is high for host {{host.name}}",
+		"Disk {{device.name}} on {{ host.name }} is {{#is_alert}}bad{{/is_alert}}",
+		"unbalanced }} and {{",
+		`quotes "{{x}}" and back\slash`,
+	} {
+		a := monitor(t, "1", title, "avg(last_5m):avg:a{*} > 1", "")
+		res, err := WriteRules([]ir.Asset{a}, Options{})
+		if err != nil {
+			t.Fatalf("%q: %v", title, err)
+		}
+		groups, errs := ParseRuleFile(res.RuleFile)
+		if len(errs) > 0 {
+			t.Fatalf("%q: %v", title, errs)
+		}
+		summary := groups.Groups[0].Rules[0].Annotations["summary"]
+		var b strings.Builder
+		tmpl, err := template.New("s").Parse(summary)
+		if err != nil {
+			t.Fatalf("%q: summary is not a valid template: %v", title, err)
+		}
+		if err := tmpl.Execute(&b, nil); err != nil {
+			t.Fatalf("%q: %v", title, err)
+		}
+		if b.String() != title {
+			t.Errorf("summary renders as %q, want %q", b.String(), title)
+		}
+		found := false
+		for _, n := range res.Assets[0].Notes {
+			found = found || n.Code == NoteTemplateVarsLiteral
+		}
+		if !found {
+			t.Errorf("%q: no %s note", title, NoteTemplateVarsLiteral)
 		}
 	}
 }

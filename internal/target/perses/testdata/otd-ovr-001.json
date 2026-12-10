@@ -1,0 +1,392 @@
+{
+  "kind": "Dashboard",
+  "metadata": {
+    "name": "opsmk-datadog-otd-ovr-001",
+    "project": "opsmk"
+  },
+  "spec": {
+    "display": {
+      "name": "OTel Demo: Overview",
+      "description": "Migrated by opsmk from datadog dashboard (otd-ovr-001). Fidelity: approximate."
+    },
+    "duration": "6h",
+    "variables": [
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "name": "env",
+          "display": {
+            "name": "env"
+          },
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": ".*",
+          "defaultValue": [
+            "prod"
+          ],
+          "plugin": {
+            "kind": "PrometheusLabelValuesVariable",
+            "spec": {
+              "labelName": "env"
+            }
+          }
+        }
+      },
+      {
+        "kind": "ListVariable",
+        "spec": {
+          "name": "service",
+          "display": {
+            "name": "service"
+          },
+          "allowAllValue": true,
+          "allowMultiple": true,
+          "customAllValue": ".*",
+          "plugin": {
+            "kind": "PrometheusLabelValuesVariable",
+            "spec": {
+              "labelName": "service"
+            }
+          }
+        }
+      }
+    ],
+    "panels": {
+      "panel-1": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Text"
+          },
+          "plugin": {
+            "kind": "Markdown",
+            "spec": {
+              "text": "## Astronomy Shop\nOwned by the platform team. Synthetic fixture."
+            }
+          }
+        }
+      },
+      "panel-2": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "CPU by host",
+            "description": "Migrated by opsmk (approximate). Notes: DISPLAY_OPTIONS_DROPPED, METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, METRIC_TYPE_ASSUMED_GAUGE"
+          },
+          "plugin": {
+            "kind": "TimeSeriesChart",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "TimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "PrometheusTimeSeriesQuery",
+                  "spec": {
+                    "query": "avg by (host) (system_cpu_user{env=~\"$env\"})"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "panel-3": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Checkout error rate",
+            "description": "Migrated by opsmk (approximate). Notes: DISPLAY_OPTIONS_DROPPED, METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED"
+          },
+          "plugin": {
+            "kind": "StatChart",
+            "spec": {
+              "calculation": "mean",
+              "format": {
+                "unit": "percent"
+              }
+            }
+          },
+          "queries": [
+            {
+              "kind": "TimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "PrometheusTimeSeriesQuery",
+                  "spec": {
+                    "query": "sum(increase(trace_grpc_server_errors{env=~\"$env\",service=\"checkout\"}[1m])) / sum(increase(trace_grpc_server_hits{env=~\"$env\",service=\"checkout\"}[1m])) * 100",
+                    "seriesNameFormat": "a / b * 100"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "panel-4": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Busiest services",
+            "description": "Migrated by opsmk (approximate). Notes: TOPLIST_TOP_N, METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED"
+          },
+          "plugin": {
+            "kind": "BarChart",
+            "spec": {
+              "calculation": "last",
+              "sort": "desc"
+            }
+          },
+          "queries": [
+            {
+              "kind": "TimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "PrometheusTimeSeriesQuery",
+                  "spec": {
+                    "query": "sum by (service) (rate(trace_http_request_hits{env=~\"$env\"}[1m]))"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "panel-5": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Memory by host",
+            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, METRIC_TYPE_ASSUMED_GAUGE"
+          },
+          "plugin": {
+            "kind": "Table",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "TimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "PrometheusTimeSeriesQuery",
+                  "spec": {
+                    "query": "avg by (host) (system_mem_used{env=~\"$env\"})"
+                  }
+                }
+              }
+            },
+            {
+              "kind": "TimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "PrometheusTimeSeriesQuery",
+                  "spec": {
+                    "query": "avg by (host) (system_mem_total{env=~\"$env\"})"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "panel-6": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Cart request rate",
+            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED"
+          },
+          "plugin": {
+            "kind": "TimeSeriesChart",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "TimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "PrometheusTimeSeriesQuery",
+                  "spec": {
+                    "query": "sum(rate(trace_grpc_server_hits{env=~\"$env\",service=\"cart\"}[1m]))",
+                    "seriesNameFormat": "a"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "panel-7": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Cart error ratio",
+            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, COUNTER_ASSUMED"
+          },
+          "plugin": {
+            "kind": "TimeSeriesChart",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "TimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "PrometheusTimeSeriesQuery",
+                  "spec": {
+                    "query": "100 * sum(increase(trace_grpc_server_errors{service=\"cart\"}[1m])) / sum(increase(trace_grpc_server_hits{service=\"cart\"}[1m]))",
+                    "seriesNameFormat": "100 * a / b"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "panel-8": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Valkey command latency",
+            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE"
+          },
+          "plugin": {
+            "kind": "HeatMapChart",
+            "spec": {}
+          },
+          "queries": [
+            {
+              "kind": "TimeSeriesQuery",
+              "spec": {
+                "plugin": {
+                  "kind": "PrometheusTimeSeriesQuery",
+                  "spec": {
+                    "query": "avg by (command) (valkey_command_latency{service=\"cart\"})"
+                  }
+                }
+              }
+            }
+          ]
+        }
+      },
+      "panel-9": {
+        "kind": "Panel",
+        "spec": {
+          "display": {
+            "name": "Text"
+          },
+          "plugin": {
+            "kind": "Markdown",
+            "spec": {
+              "text": "Dashboards migrated by omk carry a fidelity note on every panel."
+            }
+          }
+        }
+      }
+    },
+    "layouts": [
+      {
+        "kind": "Grid",
+        "spec": {
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 8,
+              "height": 6,
+              "content": {
+                "$ref": "#/spec/panels/panel-1"
+              }
+            },
+            {
+              "x": 8,
+              "y": 0,
+              "width": 16,
+              "height": 6,
+              "content": {
+                "$ref": "#/spec/panels/panel-2"
+              }
+            },
+            {
+              "x": 0,
+              "y": 6,
+              "width": 6,
+              "height": 6,
+              "content": {
+                "$ref": "#/spec/panels/panel-3"
+              }
+            },
+            {
+              "x": 6,
+              "y": 6,
+              "width": 6,
+              "height": 6,
+              "content": {
+                "$ref": "#/spec/panels/panel-4"
+              }
+            },
+            {
+              "x": 12,
+              "y": 6,
+              "width": 12,
+              "height": 6,
+              "content": {
+                "$ref": "#/spec/panels/panel-5"
+              }
+            },
+            {
+              "x": 0,
+              "y": 27,
+              "width": 24,
+              "height": 3,
+              "content": {
+                "$ref": "#/spec/panels/panel-9"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "kind": "Grid",
+        "spec": {
+          "display": {
+            "title": "Cart service",
+            "collapse": {
+              "open": true
+            }
+          },
+          "items": [
+            {
+              "x": 0,
+              "y": 0,
+              "width": 12,
+              "height": 6,
+              "content": {
+                "$ref": "#/spec/panels/panel-6"
+              }
+            },
+            {
+              "x": 12,
+              "y": 0,
+              "width": 12,
+              "height": 6,
+              "content": {
+                "$ref": "#/spec/panels/panel-7"
+              }
+            },
+            {
+              "x": 0,
+              "y": 6,
+              "width": 24,
+              "height": 6,
+              "content": {
+                "$ref": "#/spec/panels/panel-8"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

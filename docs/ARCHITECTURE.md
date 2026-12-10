@@ -25,12 +25,14 @@ Verify has two stages. Asset parity is meaningless until both backends are shown
 | `internal/ir` | Asset, query and snapshot model; validation, including "never translate silently" |
 | `internal/source` | One reader per source system |
 | `internal/lang` | Hand-written parsers producing `ir.Expr` |
-| `internal/mapping` | Metric name and unit mapping packs |
+| `internal/mapping` | Metric name and unit mapping packs (the shipped packs are embedded from `mappings/`) |
 | `internal/grade` | Fidelity roll-up and coverage |
-| `internal/target` | One writer per output format |
+| `internal/target` | One writer per output format: `prometheus` (rules and panel queries), `perses`, `grafana` |
 | `internal/prune` | Usage evidence and retire candidates |
 | `internal/parity` | Ingest, alert, panel and SLO comparison |
-| `internal/report` | HTML and JSON reports |
+| `internal/assess` | Estate assessment: counts, grades, retire candidates, effort model |
+| `internal/report` | Fidelity report as JSON, offline HTML and pull-request Markdown; parity report later |
+| `internal/translate` | Snapshot to rules and reports: runs mapping, writer and report together, with no I/O |
 | `internal/gitops` | Repo layout, pull request payloads, offline check |
 | `internal/mcpserver` | Read-only MCP server |
 | `internal/cli` | Cobra commands; thin |

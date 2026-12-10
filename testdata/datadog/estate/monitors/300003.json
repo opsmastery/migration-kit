@@ -1,0 +1,23 @@
+{
+  "created": "2025-03-01T00:00:00Z",
+  "id": 300003,
+  "message": "Error rate is {{value}}. @pagerduty-web",
+  "modified": "2026-01-15T00:00:00Z",
+  "name": "Frontend error rate above 5%",
+  "options": {
+    "notify_no_data": false,
+    "thresholds": {
+      "critical": 0.05,
+      "warning": 0.02
+    }
+  },
+  "overall_state": "OK",
+  "overall_state_modified": "2026-11-28T00:00:00Z",
+  "priority": null,
+  "query": "sum(last_10m):sum:trace.http.request.errors{service:frontend,env:prod}.as_count() / sum:trace.http.request.hits{service:frontend,env:prod}.as_count() > 0.05",
+  "tags": [
+    "team:web",
+    "service:frontend"
+  ],
+  "type": "query alert"
+}

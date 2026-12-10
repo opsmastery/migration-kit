@@ -1,0 +1,19 @@
+{
+  "created": "2025-03-01T00:00:00Z",
+  "id": 300014,
+  "message": "",
+  "modified": "2026-01-15T00:00:00Z",
+  "name": "Checkout down (composite)",
+  "options": {
+    "notify_no_data": false,
+    "thresholds": {}
+  },
+  "overall_state": "OK",
+  "overall_state_modified": "2026-11-28T00:00:00Z",
+  "priority": null,
+  "query": "300003 && 300004",
+  "tags": [
+    "team:checkout"
+  ],
+  "type": "composite"
+}

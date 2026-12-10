@@ -1,0 +1,118 @@
+{
+  "schemaVersion": "opsmk.dev/report/fidelity/v1alpha1",
+  "vendor": "datadog",
+  "target": "prometheus-rules",
+  "generatedAt": "2026-12-09T10:00:00Z",
+  "toolVersion": "v0.0.0-test",
+  "coverage": {
+    "total": 5,
+    "exact": 1,
+    "approximate": 2,
+    "manual": 1,
+    "retire": 1,
+    "autoShare": 0.75
+  },
+  "noteCodes": [
+    {
+      "code": "METRIC_NAME_UNMAPPED",
+      "assets": 2
+    },
+    {
+      "code": "TIME_AGG_SUBQUERY",
+      "assets": 1
+    },
+    {
+      "code": "UNSUPPORTED_FUNCTION",
+      "assets": 1
+    },
+    {
+      "code": "UNUSED_90D",
+      "assets": 1
+    }
+  ],
+  "rows": [
+    {
+      "id": "datadog-monitor-104",
+      "kind": "monitor",
+      "title": "Disk <script>alert(\"x\")</script> | anomalies",
+      "originId": "104",
+      "grade": "manual",
+      "source": [
+        "avg(last_1h):anomalies(avg:disk.used{*}, 'basic', 2) >= 1"
+      ],
+      "notes": [
+        {
+          "code": "UNSUPPORTED_FUNCTION",
+          "message": "anomalies() has no PromQL equivalent"
+        }
+      ]
+    },
+    {
+      "id": "datadog-monitor-102",
+      "kind": "monitor",
+      "title": "Monitor 102",
+      "originId": "102",
+      "grade": "approximate",
+      "source": [
+        "avg(last_5m):avg:system.cpu.user{env:prod} by {host} > 80"
+      ],
+      "translation": "avg_over_time((avg by (host) (system_cpu_user{env=\"prod\"}))[5m:1m]) > 80",
+      "notes": [
+        {
+          "code": "METRIC_NAME_UNMAPPED",
+          "message": "system.cpu.user has no mapping; name sanitised to system_cpu_user"
+        },
+        {
+          "code": "TIME_AGG_SUBQUERY",
+          "message": "last_5m time aggregation becomes a 5m subquery"
+        }
+      ]
+    },
+    {
+      "id": "datadog-monitor-103",
+      "kind": "monitor",
+      "title": "Monitor 103",
+      "originId": "103",
+      "grade": "approximate",
+      "source": [
+        "sum(last_10m):sum:http.requests{status:500}.as_count() > 100"
+      ],
+      "translation": "sum(increase(http_requests{status=\"500\"}[10m])) > 100",
+      "notes": [
+        {
+          "code": "METRIC_NAME_UNMAPPED",
+          "message": "http.requests has no mapping"
+        }
+      ]
+    },
+    {
+      "id": "datadog-monitor-101",
+      "kind": "monitor",
+      "title": "Monitor 101",
+      "originId": "101",
+      "originUrl": "https://app.example.test/monitors/101",
+      "owner": "team-platform",
+      "grade": "exact",
+      "source": [
+        "avg(last_5m):avg:system.load.1{*} > 4"
+      ],
+      "translation": "avg(system_cpu_load_average_1m) > 4"
+    },
+    {
+      "id": "datadog-monitor-105",
+      "kind": "monitor",
+      "title": "Monitor 105",
+      "originId": "105",
+      "grade": "retire",
+      "source": [
+        "avg(last_5m):avg:old.metric{*} > 1"
+      ],
+      "notes": [
+        {
+          "code": "UNUSED_90D",
+          "message": "no views or firings in 90 days"
+        }
+      ]
+    }
+  ]
+}

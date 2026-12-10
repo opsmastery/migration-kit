@@ -4,7 +4,7 @@ Move the assets locked inside an observability vendor (dashboards, monitors and 
 
 `opsmk` is vendor-neutral. It converts to Prometheus alerting rules, Perses or Grafana dashboards and OpenSLO, not to any one paid platform.
 
-> **Status: pre-alpha.** The design is written down; the code is a scaffold. Nothing here migrates anything yet. See [docs/PLAN.md](docs/PLAN.md) for what is built and what is next.
+> **Status: pre-alpha.** Datadog monitors can be extracted and translated into graded Prometheus alerting rules with a fidelity report (milestone M1). Nothing is proven equivalent yet: parity checking is M3. See [docs/PLAN.md](docs/PLAN.md) for what is built and what is next.
 
 ## How it works
 
@@ -28,14 +28,32 @@ The full list, with phases, is in [docs/SPEC.md](docs/SPEC.md).
 
 | Command | Does | Planned |
 |---|---|---|
-| `opsmk extract` | Snapshot a source estate | M1 |
-| `opsmk translate` | Translate and grade | M1 |
-| `opsmk assess` | Estate size, translatable share, retire candidates | M2 |
+| `opsmk extract` | Snapshot a source estate | M1, built |
+| `opsmk translate` | Translate and grade: Prometheus rules, Perses and Grafana dashboards | M1 and M2, built |
+| `opsmk assess` | Estate size, translatable share, retire candidates, effort estimate | M2, built |
 | `opsmk prune` | Mark unused assets for retirement | M3 |
 | `opsmk parity ingest\|alerts\|panels\|slo` | Prove equivalence | M3, M5 |
 | `opsmk collector-config` | Generate a dual-write Collector config | M4 |
 | `opsmk check` | Offline CI check of a migration repo | M4 |
 | `opsmk mcp` | Read-only MCP server | M5 |
+
+## Try it
+
+```bash
+export DATADOG_API_KEY=... DATADOG_APP_KEY=...   # read-only keys; DD_SITE for EU and other sites
+opsmk extract -o snapshot.json
+opsmk translate -i snapshot.json -o opsmk-out
+open opsmk-out/report/fidelity.html
+```
+
+Without a Datadog account, translate the synthetic corpus instead:
+
+```bash
+make build
+bin/opsmk translate -i testdata/datadog/snapshot.json -o /tmp/opsmk-out
+```
+
+`translate` writes a Prometheus rule file, a fidelity report (JSON, offline HTML and Markdown for a pull request) and a list of metric names that still need a mapping. Monitors that cannot be translated safely get no rule and are listed for a person to handle.
 
 ## Build
 

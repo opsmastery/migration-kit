@@ -1,0 +1,22 @@
+{
+  "created": "2025-03-01T00:00:00Z",
+  "id": 300004,
+  "message": "p95 above {{threshold}}s. @slack-checkout",
+  "modified": "2026-01-15T00:00:00Z",
+  "name": "Checkout p95 latency",
+  "options": {
+    "notify_no_data": false,
+    "thresholds": {
+      "critical": 0.5
+    }
+  },
+  "overall_state": "OK",
+  "overall_state_modified": "2026-11-28T00:00:00Z",
+  "priority": null,
+  "query": "avg(last_5m):p95:trace.grpc.server{service:checkout,env:prod} > 0.5",
+  "tags": [
+    "team:checkout",
+    "service:checkout"
+  ],
+  "type": "query alert"
+}

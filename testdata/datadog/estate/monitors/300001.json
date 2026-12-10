@@ -1,0 +1,24 @@
+{
+  "created": "2025-03-01T00:00:00Z",
+  "id": 300001,
+  "message": "{{#is_alert}}CPU is {{value}} on {{host.name}}.{{/is_alert}} @slack-platform-alerts @pagerduty-platform",
+  "modified": "2026-01-15T00:00:00Z",
+  "name": "High CPU on {{host.name}}",
+  "options": {
+    "no_data_timeframe": 10,
+    "notify_no_data": true,
+    "thresholds": {
+      "critical": 90,
+      "warning": 80
+    }
+  },
+  "overall_state": "Alert",
+  "overall_state_modified": "2026-12-03T22:10:00Z",
+  "priority": null,
+  "query": "avg(last_5m):avg:system.cpu.user{env:prod} by {host} > 90",
+  "tags": [
+    "team:platform",
+    "env:prod"
+  ],
+  "type": "metric alert"
+}

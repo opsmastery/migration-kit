@@ -1,0 +1,225 @@
+package translate
+
+import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/opsmastery/migration-kit/internal/ir"
+	"github.com/opsmastery/migration-kit/internal/lang"
+	"github.com/opsmastery/migration-kit/internal/mapping"
+	"github.com/opsmastery/migration-kit/mappings"
+)
+
+var fixed = time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+
+func corpus(t *testing.T) ir.Snapshot {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "datadog", "snapshot.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s ir.Snapshot
+	if err := json.Unmarshal(data, &s); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+func shippedPacks(t *testing.T) *mapping.Set {
+	t.Helper()
+	set, err := mapping.Load(mappings.FS, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return set
+}
+
+func monitor(t *testing.T, id, query string) ir.Asset {
+	t.Helper()
+	expr, err := lang.ParseDatadogQuery(query)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ir.Asset{
+		ID: "datadog-monitor-" + id, Kind: ir.KindMonitor, Title: "m" + id,
+		Origin:  ir.Origin{Vendor: "datadog", ID: id},
+		Queries: []ir.Query{{Language: "datadog-query", Text: query, Signal: ir.SignalMetrics, Expr: expr}},
+		Grade:   ir.GradeApproximate,
+		Notes:   []ir.Note{{Code: "QUERY_PARSED_UNVERIFIED", Message: "parsed"}},
+	}
+}
+
+func snapshot(assets ...ir.Asset) ir.Snapshot {
+	return ir.Snapshot{SchemaVersion: ir.SchemaVersion, Vendor: "datadog", ExtractedAt: fixed, Assets: assets}
+}
+
+func TestRunOnSyntheticCorpus(t *testing.T) {
+	out, err := Run(corpus(t), Options{Mappings: shippedPacks(t), GeneratedAt: fixed, ToolVersion: "test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	c := out.Report.Coverage
+	if c.Total < 200 || c.Total != len(out.Assets) {
+		t.Errorf("coverage total %d, assets %d", c.Total, len(out.Assets))
+	}
+	for _, a := range out.Assets {
+		if err := a.ValidateGraded(); err != nil {
+			t.Error(err)
+		}
+	}
+	// Every translated asset has a translation in the report; manual ones don't.
+	for _, r := range out.Report.Rows {
+		if (r.Translation == "") != (r.Grade == ir.GradeManual) {
+			t.Errorf("%s: grade %s with translation %q", r.ID, r.Grade, r.Translation)
+		}
+	}
+	// Host metrics in the corpus are known to the host pack but need a
+	// transform; app metrics are unknown.
+	kinds := map[string]string{}
+	for _, u := range out.Unmapped {
+		kinds[u.Name] = u.Kind
+	}
+	if kinds["system.cpu.user"] != "needs_transform" || kinds["shop.queue.depth"] != "unmapped" {
+		t.Errorf("unmapped kinds = %v", kinds)
+	}
+}
+
+// Same snapshot and options, same bytes.
+func TestRunIsDeterministic(t *testing.T) {
+	opts := Options{Mappings: shippedPacks(t), GeneratedAt: fixed}
+	a, err := Run(corpus(t), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := Run(corpus(t), opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ja, jb bytes.Buffer
+	_ = a.Report.WriteJSON(&ja)
+	_ = b.Report.WriteJSON(&jb)
+	if !bytes.Equal(a.RuleFile, b.RuleFile) || !bytes.Equal(ja.Bytes(), jb.Bytes()) || !reflect.DeepEqual(a.Unmapped, b.Unmapped) {
+		t.Error("two runs on the same input differ")
+	}
+}
+
+// A simple mapping entry changes the metric name in the rule; a non-simple
+// one is left sanitised and listed as needs_transform.
+func TestRunUsesSimpleMappingsOnly(t *testing.T) {
+	pack, err := mapping.Parse([]byte(`apiVersion: opsmk.dev/mapping/v1alpha1
+kind: MappingPack
+metadata:
+  name: test-pack
+  vendor: datadog
+  sources:
+    - {id: s, url: "https://example.test/doc"}
+metrics:
+  - {from: app.inflight, from_type: gauge, to: app.requests.inflight, to_type: gauge, unit: "{request}", sources: [s]}
+  - {from: app.cpu.pct, from_type: gauge, to: app.cpu.utilization, to_type: gauge, unit: "1", scale: 0.01, sources: [s]}
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	set, err := mapping.NewSet(pack)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := Run(snapshot(
+		monitor(t, "1", "avg(last_5m):avg:app.inflight{*} > 10"),
+		monitor(t, "2", "avg(last_5m):avg:app.cpu.pct{*} > 80"),
+		monitor(t, "3", "avg(last_5m):avg:app.unknown{*} > 1"),
+	), Options{Mappings: set, GeneratedAt: fixed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := string(out.RuleFile)
+	for _, want := range []string{"avg(app_requests_inflight)", "avg(app_cpu_pct)", "avg(app_unknown)"} {
+		if !strings.Contains(rules, want) {
+			t.Errorf("rule file lacks %s:\n%s", want, rules)
+		}
+	}
+	if strings.Contains(rules, "app_cpu_utilization") {
+		t.Error("a scaled entry was used by name; its 80% threshold would compare against a 0-1 ratio")
+	}
+	want := []UnmappedMetric{
+		{Name: "app.cpu.pct", Kind: "needs_transform", Transforms: []string{"scale by 0.01"}, Assets: 1, AssetIDs: []string{"datadog-monitor-2"}},
+		{Name: "app.unknown", Kind: "unmapped", Assets: 1, AssetIDs: []string{"datadog-monitor-3"}},
+	}
+	if !reflect.DeepEqual(out.Unmapped, want) {
+		t.Errorf("unmapped = %+v\nwant %+v", out.Unmapped, want)
+	}
+	// The mapped monitor no longer carries METRIC_NAME_UNMAPPED.
+	for _, a := range out.Assets {
+		has := false
+		for _, n := range a.Notes {
+			has = has || n.Code == "METRIC_NAME_UNMAPPED"
+		}
+		if has == (a.ID == "datadog-monitor-1") {
+			t.Errorf("%s: METRIC_NAME_UNMAPPED present = %v", a.ID, has)
+		}
+	}
+}
+
+func TestRunSkipsOtherKinds(t *testing.T) {
+	dash := ir.Asset{ID: "datadog-dashboard-x", Kind: ir.KindDashboard, Origin: ir.Origin{Vendor: "datadog", ID: "x"},
+		Grade: ir.GradeExact, Panels: []ir.Panel{{Type: ir.PanelText, Text: "hello", Grade: ir.GradeExact}}}
+	slo := ir.Asset{ID: "datadog-slo-y", Kind: ir.KindSLO, Origin: ir.Origin{Vendor: "datadog", ID: "y"}}
+	out, err := Run(snapshot(monitor(t, "1", "avg(last_5m):avg:a{*} > 1"), dash, slo), Options{GeneratedAt: fixed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Skipped) != 1 || out.Skipped[0].Kind != ir.KindSLO || out.Skipped[0].Reason == "" {
+		t.Errorf("skipped = %+v", out.Skipped)
+	}
+	if out.Report.Coverage.Total != 2 || len(out.Dashboards) != 1 {
+		t.Errorf("report covers %d assets, %d dashboards; want 2 and 1", out.Report.Coverage.Total, len(out.Dashboards))
+	}
+	d := out.Dashboards[0]
+	if d.PersesFile != "perses/opsmk-datadog-x.json" || d.GrafanaFile != "grafana/opsmk-datadog-x.json" || d.Asset.Grade != ir.GradeExact {
+		t.Errorf("dashboard = %s %s %s", d.PersesFile, d.GrafanaFile, d.Asset.Grade)
+	}
+}
+
+// A snapshot with only dashboards translates without a rule file.
+func TestRunDashboardsOnly(t *testing.T) {
+	dash := ir.Asset{ID: "datadog-dashboard-x", Kind: ir.KindDashboard, Origin: ir.Origin{Vendor: "datadog", ID: "x"},
+		Grade: ir.GradeExact, Panels: []ir.Panel{{Type: ir.PanelText, Text: "hello", Grade: ir.GradeExact}}}
+	out, err := Run(snapshot(dash), Options{GeneratedAt: fixed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.RuleFile) != 0 || len(out.Dashboards) != 1 {
+		t.Errorf("rule file %d bytes, %d dashboards", len(out.RuleFile), len(out.Dashboards))
+	}
+}
+
+func TestRunRejects(t *testing.T) {
+	other := snapshot(monitor(t, "1", "avg(last_5m):avg:a{*} > 1"))
+	other.Vendor = "newrelic"
+	noMonitors := snapshot(ir.Asset{ID: "s", Kind: ir.KindSLO, Origin: ir.Origin{Vendor: "datadog"}})
+	badVersion := snapshot(monitor(t, "1", "avg(last_5m):avg:a{*} > 1"))
+	badVersion.SchemaVersion = "v0"
+	for name, tc := range map[string]struct {
+		snap ir.Snapshot
+		opts Options
+		want string
+	}{
+		"other vendor":   {other, Options{}, "not supported"},
+		"no monitors":    {noMonitors, Options{}, "no monitors or dashboards"},
+		"schema version": {badVersion, Options{}, "schema version"},
+		"bad strategy":   {snapshot(monitor(t, "1", "avg(last_5m):avg:a{*} > 1")), Options{Strategy: "Nope"}, "strategy"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			_, err := Run(tc.snap, tc.opts)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("err = %v, want it to mention %q", err, tc.want)
+			}
+		})
+	}
+}

@@ -120,3 +120,29 @@ func TestSnapshotJSONRoundTrip(t *testing.T) {
 		t.Errorf("expression lost in round trip: %+v", out.Assets[0].Queries[0].Expr)
 	}
 }
+
+func TestValidatePanels(t *testing.T) {
+	base := func() Asset {
+		return Asset{ID: "d", Kind: KindDashboard, Origin: Origin{Vendor: "datadog"}, Panels: []Panel{
+			{Type: PanelTimeseries, Queries: []PanelQuery{{Name: "a"}, {Name: "b"}}, Formulas: []string{"a / b"}},
+			{Type: PanelGroup, Panels: []Panel{{Type: PanelText, Text: "hi"}}},
+		}}
+	}
+	if err := base().Validate(); err != nil {
+		t.Fatal(err)
+	}
+	for name, mutate := range map[string]func(*Asset){
+		"unknown type":      func(a *Asset) { a.Panels[0].Type = "pie" },
+		"bad grade":         func(a *Asset) { a.Panels[1].Panels[0].Grade = "great" },
+		"duplicate name":    func(a *Asset) { a.Panels[0].Queries[1].Name = "a" },
+		"empty name":        func(a *Asset) { a.Panels[0].Queries[0].Name = "" },
+		"panels on monitor": func(a *Asset) { a.Kind = KindMonitor },
+		"nested bad type":   func(a *Asset) { a.Panels[1].Panels[0].Type = "" },
+	} {
+		a := base()
+		mutate(&a)
+		if err := a.Validate(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}

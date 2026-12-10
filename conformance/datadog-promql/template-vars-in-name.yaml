@@ -1,0 +1,10 @@
+name: "CPU usage is high for host {{host.name}}"
+source:
+  query: "avg(last_5m):avg:system.cpu.user{env:prod} by {host} > 90"
+  monitor:
+    thresholds:
+      critical: 90
+expected:
+  expr: "avg_over_time((avg by (host) (system_cpu_user{env=\"prod\"}))[5m:1m]) > 90"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TEMPLATE_VARIABLES_LITERAL, TIME_AGG_SUBQUERY]

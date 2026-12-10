@@ -44,3 +44,7 @@ Gateway OTLP is on `127.0.0.1:14317` (gRPC) and `14318` (HTTP), and its own metr
 - The OpenTelemetry demo application. Load is `telemetrygen` for now; the full demo needs about 6 GB of memory. To use it, point the demo's `OTEL_EXPORTER_OTLP_ENDPOINT` at the gateway.
 - Persistent queues and the failure-injection test (blackhole one branch, assert the other keeps receiving) are the next M0 task.
 - Perses is not in the local backends yet.
+
+## Seeding a lab Datadog account
+
+`lab/ddseed` creates synthetic monitors, dashboards and SLOs in a lab Datadog account, so `opsmk extract` and `translate` can run against the real API at a realistic size. See [ddseed/README.md](ddseed/README.md).

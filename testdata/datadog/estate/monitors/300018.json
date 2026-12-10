@@ -1,0 +1,21 @@
+{
+  "created": "2025-03-01T00:00:00Z",
+  "id": 300018,
+  "message": "",
+  "modified": "2026-01-15T00:00:00Z",
+  "name": "Shop URL reachable",
+  "options": {
+    "notify_no_data": false,
+    "thresholds": {
+      "critical": 1
+    }
+  },
+  "overall_state": "OK",
+  "overall_state_modified": "2026-06-15T00:00:00Z",
+  "priority": null,
+  "query": "\"http.can_connect\".over(\"url:https://shop.example.com\").by(\"*\").last(2).count_by_status()",
+  "tags": [
+    "team:web"
+  ],
+  "type": "service check"
+}

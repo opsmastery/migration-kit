@@ -1,0 +1,283 @@
+{
+  "created_at": "2025-03-01T00:00:00Z",
+  "description": "Service health for the Astronomy Shop demo.",
+  "id": "otd-ovr-001",
+  "layout_type": "ordered",
+  "modified_at": "2026-11-30T00:00:00Z",
+  "template_variables": [
+    {
+      "default": "prod",
+      "name": "env",
+      "prefix": "env"
+    },
+    {
+      "defaults": [
+        "*"
+      ],
+      "name": "service",
+      "prefix": "service"
+    }
+  ],
+  "title": "OTel Demo: Overview",
+  "widgets": [
+    {
+      "definition": {
+        "background_color": "white",
+        "content": "## Astronomy Shop\nOwned by the platform team. Synthetic fixture.",
+        "type": "note"
+      },
+      "id": 1001,
+      "layout": {
+        "height": 2,
+        "width": 4,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "definition": {
+        "markers": [
+          {
+            "display_type": "warning dashed",
+            "value": "y = 80"
+          },
+          {
+            "display_type": "error dashed",
+            "value": "y = 95"
+          }
+        ],
+        "requests": [
+          {
+            "display_type": "line",
+            "q": "avg:system.cpu.user{$env} by {host}"
+          }
+        ],
+        "title": "CPU by host",
+        "type": "timeseries",
+        "yaxis": {
+          "max": "100",
+          "min": "0",
+          "scale": "linear"
+        }
+      },
+      "id": 1002,
+      "layout": {
+        "height": 2,
+        "width": 8,
+        "x": 4,
+        "y": 0
+      }
+    },
+    {
+      "definition": {
+        "precision": 2,
+        "requests": [
+          {
+            "conditional_formats": [
+              {
+                "comparator": ">",
+                "palette": "white_on_yellow",
+                "value": 1
+              },
+              {
+                "comparator": ">",
+                "palette": "white_on_red",
+                "value": 5
+              }
+            ],
+            "formulas": [
+              {
+                "formula": "a / b * 100",
+                "number_format": {
+                  "unit": {
+                    "type": "canonical_unit",
+                    "unit_name": "percent"
+                  }
+                }
+              }
+            ],
+            "queries": [
+              {
+                "data_source": "metrics",
+                "name": "a",
+                "query": "sum:trace.grpc.server.errors{service:checkout,$env}.as_count()"
+              },
+              {
+                "data_source": "metrics",
+                "name": "b",
+                "query": "sum:trace.grpc.server.hits{service:checkout,$env}.as_count()"
+              }
+            ],
+            "response_format": "scalar"
+          }
+        ],
+        "title": "Checkout error rate",
+        "type": "query_value"
+      },
+      "id": 1003,
+      "layout": {
+        "height": 2,
+        "width": 3,
+        "x": 0,
+        "y": 2
+      }
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "q": "top(sum:trace.http.request.hits{$env} by {service}.as_rate(), 10, 'mean', 'desc')"
+          }
+        ],
+        "title": "Busiest services",
+        "type": "toplist"
+      },
+      "id": 1004,
+      "layout": {
+        "height": 2,
+        "width": 3,
+        "x": 3,
+        "y": 2
+      }
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "aggregator": "avg",
+            "alias": "used",
+            "q": "avg:system.mem.used{$env} by {host}"
+          },
+          {
+            "aggregator": "avg",
+            "alias": "total",
+            "q": "avg:system.mem.total{$env} by {host}"
+          }
+        ],
+        "title": "Memory by host",
+        "type": "query_table"
+      },
+      "id": 1005,
+      "layout": {
+        "height": 2,
+        "width": 6,
+        "x": 6,
+        "y": 2
+      }
+    },
+    {
+      "definition": {
+        "layout_type": "ordered",
+        "title": "Cart service",
+        "type": "group",
+        "widgets": [
+          {
+            "definition": {
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "alias": "req/s",
+                      "formula": "a"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:trace.grpc.server.hits{service:cart,$env}.as_rate()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "title": "Cart request rate",
+              "type": "timeseries"
+            },
+            "id": 1006,
+            "layout": {
+              "height": 2,
+              "width": 6,
+              "x": 0,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "formulas": [
+                    {
+                      "formula": "100 * a / b"
+                    }
+                  ],
+                  "queries": [
+                    {
+                      "data_source": "metrics",
+                      "name": "a",
+                      "query": "sum:trace.grpc.server.errors{service:cart}.as_count()"
+                    },
+                    {
+                      "data_source": "metrics",
+                      "name": "b",
+                      "query": "sum:trace.grpc.server.hits{service:cart}.as_count()"
+                    }
+                  ],
+                  "response_format": "timeseries"
+                }
+              ],
+              "title": "Cart error ratio",
+              "type": "timeseries"
+            },
+            "id": 1007,
+            "layout": {
+              "height": 2,
+              "width": 6,
+              "x": 6,
+              "y": 0
+            }
+          },
+          {
+            "definition": {
+              "requests": [
+                {
+                  "q": "avg:valkey.command.latency{service:cart} by {command}"
+                }
+              ],
+              "title": "Valkey command latency",
+              "type": "heatmap"
+            },
+            "id": 1008,
+            "layout": {
+              "height": 2,
+              "width": 12,
+              "x": 0,
+              "y": 2
+            }
+          }
+        ]
+      },
+      "id": 1009,
+      "layout": {
+        "height": 5,
+        "width": 12,
+        "x": 0,
+        "y": 4
+      }
+    },
+    {
+      "definition": {
+        "font_size": "14",
+        "text": "Dashboards migrated by omk carry a fidelity note on every panel.",
+        "type": "free_text"
+      },
+      "id": 1010,
+      "layout": {
+        "height": 1,
+        "width": 12,
+        "x": 0,
+        "y": 9
+      }
+    }
+  ]
+}

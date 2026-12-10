@@ -1,0 +1,22 @@
+{
+  "created": "2025-03-01T00:00:00Z",
+  "id": 300009,
+  "message": "",
+  "modified": "2026-01-15T00:00:00Z",
+  "name": "Cart traffic drop",
+  "options": {
+    "notify_no_data": false,
+    "thresholds": {
+      "critical": -50
+    }
+  },
+  "overall_state": "OK",
+  "overall_state_modified": "2026-11-28T00:00:00Z",
+  "priority": null,
+  "query": "pct_change(sum(last_10m),last_1d):sum:trace.grpc.server.hits{service:cart}.as_count() < -50",
+  "tags": [
+    "team:checkout",
+    "service:cart"
+  ],
+  "type": "query alert"
+}

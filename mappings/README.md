@@ -59,6 +59,7 @@ metrics:
 - `Set.Lookup(vendor, name)` finds an entry. `Entry.PrometheusName(strategy)` gives the name a Prometheus backend stores, using Prometheus's own `otlptranslator`. For example, `system.network.io` with unit `By`, a monotonic sum, becomes `system_network_io_bytes_total`.
 - `Set.Unmapped(snapshot)` lists every vendor metric name the snapshot's queries use that has no entry (`unmapped`), or whose entry needs a transform the writer can't apply yet (`needs_transform`). That makes it a to-do list for a migration.
 - `Set.Namer(vendor, strategy, fallback)` adapts a set to the PromQL writer's `NameMapper`.
+- The packs in this folder are embedded in the binary (package `mappings`), so `opsmk translate` uses them by default. `--mappings DIR` replaces them with your own packs (copy this folder and edit it); `--no-mappings` uses none. A test fails if a pack on disk is not embedded.
 
 ### Why most entries are not "simple"
 

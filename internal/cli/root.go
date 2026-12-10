@@ -36,8 +36,8 @@ dashboards and OpenSLO, not to any one paid platform.`,
 	}
 	root.AddCommand(
 		extractCmd(),
-		stub("translate", "Translate a snapshot into open formats, grading every asset", "M1"),
-		stub("assess", "Print estate size, translatable share and retire candidates", "M2"),
+		translateCmd(),
+		assessCmd(),
 		stub("prune", "Mark assets for retirement from usage evidence", "M3"),
 		parityCmd(),
 		stub("collector-config", "Generate an OpenTelemetry Collector dual-write config", "M4"),

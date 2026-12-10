@@ -1,0 +1,5362 @@
+[
+  {
+    "id": 100000,
+    "name": "[platform] system.cpu.user threshold (0) on {{host.name}}",
+    "type": "metric alert",
+    "query": "avg(last_5m):avg:system.cpu.user{*} > 10",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": 1,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 15,
+        "warning": 8
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100001,
+    "name": "[payments] system.load.1 threshold (1)",
+    "type": "metric alert",
+    "query": "avg(last_5m):avg:system.load.1{*} > 47",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 47
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100002,
+    "name": "[checkout] shop.checkout.orders count (2)",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:shop.checkout.orders{env:prod}.as_count() > 84",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 84
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100003,
+    "name": "[search] trace.http.request.errors rate (3)",
+    "type": "query alert",
+    "query": "avg(last_5m):sum:trace.http.request.errors{env:prod} by {host}.as_rate() > 31",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 31,
+        "warning": 24.8
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100004,
+    "name": "[data] error ratio (4)",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:trace.http.request.errors{env:prod,service:checkout} by {host}.as_count() / sum:trace.http.request.hits{env:prod,service:checkout} by {host}.as_count() * 100 > 5",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": 5,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 5
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100005,
+    "name": "[platform] system.load.1 rollup (5)",
+    "type": "metric alert",
+    "query": "avg(last_10m):avg:system.load.1{env:prod,service:checkout} by {host}.rollup(max, 60) > 15",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 15
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100006,
+    "name": "[payments] system.cpu.user function (6) on {{host.name}}",
+    "type": "metric alert",
+    "query": "avg(last_10m):abs(avg:system.cpu.user{env:staging} by {service}) > 52",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 52,
+        "warning": 41.6
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100007,
+    "name": "[checkout] needs review (7)",
+    "type": "query alert",
+    "query": "avg(last_4h):anomalies(avg:system.cpu.user{env:prod}, 'basic', 2) >= 1",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 89
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100008,
+    "name": "[search] shop.queue.depth threshold (8)",
+    "type": "metric alert",
+    "query": "last(last_10m):avg:shop.queue.depth{region:eu-west-1,env:prod} by {service} >= 36",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": 4,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 36
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100009,
+    "name": "[data] system.cpu.user threshold (9)",
+    "type": "metric alert",
+    "query": "last(last_10m):avg:system.cpu.user{region:eu-west-1,env:prod} by {service,env} >= 73",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 73,
+        "warning": 58.400000000000006
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100010,
+    "name": "[platform] trace.http.request.hits count (10)",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:trace.http.request.hits{*} by {service,env}.as_count() > 20",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 20
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100011,
+    "name": "[payments] shop.payment.failures rate (11)",
+    "type": "query alert",
+    "query": "avg(last_15m):sum:shop.payment.failures{*} by {service,env}.as_rate() > 57",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 57
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100012,
+    "name": "[checkout] error ratio (12) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:trace.http.request.errors{env:prod}.as_count() / sum:trace.http.request.hits{env:prod}.as_count() * 100 > 4",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": 3,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 4,
+        "warning": 3.2
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100013,
+    "name": "[search] system.load.5 rollup (13)",
+    "type": "metric alert",
+    "query": "avg(last_15m):avg:system.load.5{env:prod}.rollup(max, 240) >= 41",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 41
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100014,
+    "name": "[data] system.load.5 function (14)",
+    "type": "metric alert",
+    "query": "avg(last_15m):clamp_min(avg:system.load.5{env:prod,service:checkout}, 0) < 78",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 78
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100015,
+    "name": "[platform] needs review (15)",
+    "type": "query alert",
+    "query": "max(last_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 25,
+        "warning": 20
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100016,
+    "name": "[payments] postgresql.connections threshold (16)",
+    "type": "metric alert",
+    "query": "sum(last_1h):avg:postgresql.connections{env:staging} by {host} < 62",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": 2,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 62
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100017,
+    "name": "[checkout] shop.queue.depth threshold (17)",
+    "type": "metric alert",
+    "query": "sum(last_1h):avg:shop.queue.depth{env:staging} by {host} < 99",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 99
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100018,
+    "name": "[search] shop.payment.failures count (18) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_1h):sum:shop.payment.failures{region:eu-west-1,env:prod} by {service}.as_count() > 46",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 46,
+        "warning": 36.800000000000004
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100019,
+    "name": "[data] trace.http.request.errors rate (19)",
+    "type": "query alert",
+    "query": "avg(last_1h):sum:trace.http.request.errors{region:eu-west-1,env:prod} by {service}.as_rate() > 83",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 83
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100020,
+    "name": "[platform] error ratio (20)",
+    "type": "query alert",
+    "query": "sum(last_4h):sum:trace.http.request.errors{*} by {service}.as_count() / sum:trace.http.request.hits{*} by {service}.as_count() * 100 > 3",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": 1,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 3
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100021,
+    "name": "[payments] system.disk.in_use rollup (21)",
+    "type": "metric alert",
+    "query": "avg(last_4h):avg:system.disk.in_use{*} by {service,env}.rollup(max, 120) <= 67",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 67,
+        "warning": 53.6
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100022,
+    "name": "[checkout] system.mem.usable function (22)",
+    "type": "metric alert",
+    "query": "avg(last_4h):week_before(avg:system.mem.usable{env:prod} by {service,env}) <= 14",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 14
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100023,
+    "name": "[search] needs review (23)",
+    "type": "query alert",
+    "query": "avg(last_15m):outliers(avg:system.load.1{*} by {host}, 'DBSCAN', 3) > 0",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 51
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100024,
+    "name": "[data] redis.mem.used threshold (24) on {{host.name}}",
+    "type": "metric alert",
+    "query": "min(last_4h):avg:redis.mem.used{env:prod,service:checkout} <= 88",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": 5,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 88,
+        "warning": 70.4
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100025,
+    "name": "[platform] postgresql.connections threshold (25)",
+    "type": "metric alert",
+    "query": "min(last_5m):avg:postgresql.connections{env:prod,service:checkout} <= 35",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 35
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100026,
+    "name": "[payments] trace.http.request.errors count (26)",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:trace.http.request.errors{env:staging}.as_count() > 72",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 72
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100027,
+    "name": "[checkout] nginx.net.request rate (27)",
+    "type": "query alert",
+    "query": "avg(last_5m):sum:nginx.net.request{env:staging} by {host}.as_rate() > 19",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 19,
+        "warning": 15.200000000000001
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100028,
+    "name": "[search] error ratio (28)",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:trace.http.request.errors{region:eu-west-1,env:prod} by {host}.as_count() / sum:trace.http.request.hits{region:eu-west-1,env:prod} by {host}.as_count() * 100 > 2",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": 4,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 2
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100029,
+    "name": "[data] jvm.heap_memory rollup (29)",
+    "type": "metric alert",
+    "query": "avg(last_5m):avg:jvm.heap_memory{region:eu-west-1,env:prod} by {host}.rollup(max, 300) > 93",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 98
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100030,
+    "name": "[platform] system.disk.in_use function (30) on {{host.name}}",
+    "type": "metric alert",
+    "query": "avg(last_10m):timeshift(avg:system.disk.in_use{*} by {service}, -3600) > 40",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 40,
+        "warning": 32
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100031,
+    "name": "[payments] needs review (31)",
+    "type": "metric alert",
+    "query": "avg(last_5m):p99:trace.http.request.duration{env:prod} > 2",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 77
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100032,
+    "name": "[checkout] jvm.heap_memory threshold (32)",
+    "type": "metric alert",
+    "query": "max(last_10m):avg:jvm.heap_memory{env:prod} by {service} > 24",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": 3,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 24
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100033,
+    "name": "[search] redis.mem.used threshold (33)",
+    "type": "metric alert",
+    "query": "max(last_10m):avg:redis.mem.used{env:prod} by {service,env} > 61",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 61,
+        "warning": 48.800000000000004
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100034,
+    "name": "[data] nginx.net.request count (34)",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:nginx.net.request{env:prod,service:checkout} by {service,env}.as_count() > 98",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 98
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100035,
+    "name": "[platform] trace.http.request.errors rate (35)",
+    "type": "query alert",
+    "query": "avg(last_15m):sum:trace.http.request.errors{env:prod,service:checkout} by {service,env}.as_rate() > 45",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 45
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100036,
+    "name": "[payments] error ratio (36) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:trace.http.request.errors{env:staging}.as_count() / sum:trace.http.request.hits{env:staging}.as_count() * 100 > 1",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": 2,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 1,
+        "warning": 0.8
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100037,
+    "name": "[checkout] postgresql.connections rollup (37)",
+    "type": "metric alert",
+    "query": "avg(last_15m):avg:postgresql.connections{env:staging}.rollup(max, 180) >= 29",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 29
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100038,
+    "name": "[search] jvm.heap_memory function (38)",
+    "type": "metric alert",
+    "query": "avg(last_15m):diff(avg:jvm.heap_memory{region:eu-west-1,env:prod}) >= 66",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 66
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100039,
+    "name": "[data] needs review (39)",
+    "type": "log alert",
+    "query": "logs(\"service:checkout status:error\").index(\"*\").rollup(\"count\").last(\"5m\") > 50",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 13,
+        "warning": 10.4
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100040,
+    "name": "[platform] system.disk.in_use threshold (40)",
+    "type": "metric alert",
+    "query": "avg(last_1h):avg:system.disk.in_use{*} by {host} >= 50",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": 1,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 50
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100041,
+    "name": "[payments] jvm.heap_memory threshold (41)",
+    "type": "metric alert",
+    "query": "avg(last_1h):avg:jvm.heap_memory{*} by {host} >= 87",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 87
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100042,
+    "name": "[checkout] shop.checkout.orders count (42) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_1h):sum:shop.checkout.orders{env:prod} by {service}.as_count() > 34",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 34,
+        "warning": 27.200000000000003
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100043,
+    "name": "[search] nginx.net.request rate (43)",
+    "type": "query alert",
+    "query": "avg(last_1h):sum:nginx.net.request{env:prod} by {service}.as_rate() > 71",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 71
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100044,
+    "name": "[data] error ratio (44)",
+    "type": "query alert",
+    "query": "sum(last_1h):sum:trace.http.request.errors{env:prod,service:checkout} by {service}.as_count() / sum:trace.http.request.hits{env:prod,service:checkout} by {service}.as_count() * 100 > 9",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": 5,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 9
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100045,
+    "name": "[platform] system.cpu.user rollup (45)",
+    "type": "metric alert",
+    "query": "avg(last_4h):avg:system.cpu.user{env:prod,service:checkout} by {service,env}.rollup(max, 60) < 55",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 55,
+        "warning": 44
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100046,
+    "name": "[payments] redis.mem.used function (46)",
+    "type": "metric alert",
+    "query": "avg(last_4h):per_minute(avg:redis.mem.used{env:staging} by {service,env}) < 92",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 92
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100047,
+    "name": "[checkout] needs review (47)",
+    "type": "trace-analytics alert",
+    "query": "trace-analytics(\"service:payments @http.status_code:5*\").rollup(\"count\").last(\"10m\") > 20",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 39
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100048,
+    "name": "[search] system.mem.usable threshold (48) on {{host.name}}",
+    "type": "metric alert",
+    "query": "last(last_4h):avg:system.mem.usable{region:eu-west-1,env:prod} < 76",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": 4,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 76,
+        "warning": 60.800000000000004
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100049,
+    "name": "[data] system.disk.in_use threshold (49)",
+    "type": "metric alert",
+    "query": "last(last_4h):avg:system.disk.in_use{region:eu-west-1,env:prod} <= 23",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 23
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100050,
+    "name": "[platform] trace.http.request.hits count (50)",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:trace.http.request.hits{*}.as_count() > 60",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 60
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100051,
+    "name": "[payments] shop.checkout.orders rate (51)",
+    "type": "query alert",
+    "query": "avg(last_5m):sum:shop.checkout.orders{*} by {host}.as_rate() > 97",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 97,
+        "warning": 77.60000000000001
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100052,
+    "name": "[checkout] error ratio (52)",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:trace.http.request.errors{env:prod} by {host}.as_count() / sum:trace.http.request.hits{env:prod} by {host}.as_count() * 100 > 8",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": 3,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 8
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100053,
+    "name": "[search] system.load.1 rollup (53)",
+    "type": "metric alert",
+    "query": "avg(last_5m):avg:system.load.1{env:prod} by {host}.rollup(max, 240) <= 81",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 81
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100054,
+    "name": "[data] postgresql.connections function (54) on {{host.name}}",
+    "type": "metric alert",
+    "query": "avg(last_5m):abs(avg:postgresql.connections{env:prod,service:checkout} by {service}) <= 28",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 28,
+        "warning": 22.400000000000002
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100055,
+    "name": "[platform] needs review (55)",
+    "type": "service check",
+    "query": "\"http.can_connect\".over(\"env:prod\").by(\"host\").last(3).count_by_status()",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 65
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100056,
+    "name": "[payments] system.load.5 threshold (56)",
+    "type": "metric alert",
+    "query": "sum(last_10m):avg:system.load.5{env:staging} by {service} > 12",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": 2,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 12
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100057,
+    "name": "[checkout] system.mem.usable threshold (57)",
+    "type": "metric alert",
+    "query": "sum(last_10m):avg:system.mem.usable{env:staging} by {service,env} > 49",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 49,
+        "warning": 39.2
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100058,
+    "name": "[search] shop.payment.failures count (58)",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:shop.payment.failures{region:eu-west-1,env:prod} by {service,env}.as_count() > 86",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 91
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100059,
+    "name": "[data] nginx.net.request rate (59)",
+    "type": "query alert",
+    "query": "avg(last_10m):sum:nginx.net.request{region:eu-west-1,env:prod} by {service,env}.as_rate() > 33",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 33
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100060,
+    "name": "[platform] error ratio (60) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:trace.http.request.errors{*}.as_count() / sum:trace.http.request.hits{*}.as_count() * 100 > 7",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": 1,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 7,
+        "warning": 5.6000000000000005
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100061,
+    "name": "[payments] system.mem.usable rollup (61)",
+    "type": "metric alert",
+    "query": "avg(last_15m):avg:system.mem.usable{*}.rollup(max, 120) > 17",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 17
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100062,
+    "name": "[checkout] shop.queue.depth function (62)",
+    "type": "metric alert",
+    "query": "avg(last_15m):clamp_min(avg:shop.queue.depth{env:prod}, 0) > 54",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 54
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100063,
+    "name": "[search] needs review (63)",
+    "type": "composite",
+    "query": "1001 && 1002",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 91,
+        "warning": 72.8
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100064,
+    "name": "[data] system.load.1 threshold (64)",
+    "type": "metric alert",
+    "query": "min(last_15m):avg:system.load.1{env:prod,service:checkout} by {host} >= 38",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": 5,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 38
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100065,
+    "name": "[platform] system.load.5 threshold (65)",
+    "type": "metric alert",
+    "query": "min(last_1h):avg:system.load.5{env:prod,service:checkout} by {host} >= 75",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 75
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100066,
+    "name": "[payments] trace.http.request.errors count (66) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_1h):sum:trace.http.request.errors{env:staging} by {service}.as_count() > 22",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 22,
+        "warning": 17.6
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100067,
+    "name": "[checkout] shop.checkout.orders rate (67)",
+    "type": "query alert",
+    "query": "avg(last_1h):sum:shop.checkout.orders{env:staging} by {service}.as_rate() > 59",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 59
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100068,
+    "name": "[search] error ratio (68)",
+    "type": "query alert",
+    "query": "sum(last_1h):sum:trace.http.request.errors{region:eu-west-1,env:prod} by {service}.as_count() / sum:trace.http.request.hits{region:eu-west-1,env:prod} by {service}.as_count() * 100 > 6",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": 4,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 6
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100069,
+    "name": "[data] system.disk.in_use rollup (69)",
+    "type": "metric alert",
+    "query": "avg(last_1h):avg:system.disk.in_use{region:eu-west-1,env:prod} by {service,env}.rollup(max, 300) >= 43",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 43,
+        "warning": 34.4
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100070,
+    "name": "[platform] system.load.1 function (70)",
+    "type": "metric alert",
+    "query": "avg(last_4h):week_before(avg:system.load.1{*} by {service,env}) < 80",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 80
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100071,
+    "name": "[payments] needs review (71)",
+    "type": "metric alert",
+    "query": "avg(last_5m):avg:shop.queue.depth{!env:dev} > 100",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 27
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100072,
+    "name": "[checkout] system.cpu.user threshold (72) on {{host.name}}",
+    "type": "metric alert",
+    "query": "max(last_4h):avg:system.cpu.user{env:prod} < 64",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": 3,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 64,
+        "warning": 51.2
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100073,
+    "name": "[search] system.load.1 threshold (73)",
+    "type": "metric alert",
+    "query": "max(last_4h):avg:system.load.1{env:prod} < 11",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 11
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100074,
+    "name": "[data] nginx.net.request count (74)",
+    "type": "query alert",
+    "query": "sum(last_4h):sum:nginx.net.request{env:prod,service:checkout}.as_count() > 48",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 48
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100075,
+    "name": "[platform] trace.http.request.hits rate (75)",
+    "type": "query alert",
+    "query": "avg(last_5m):sum:trace.http.request.hits{env:prod,service:checkout} by {host}.as_rate() > 85",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 85,
+        "warning": 68
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100076,
+    "name": "[payments] error ratio (76)",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:trace.http.request.errors{env:staging} by {host}.as_count() / sum:trace.http.request.hits{env:staging} by {host}.as_count() * 100 > 5",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": 2,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 5
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100077,
+    "name": "[checkout] redis.mem.used rollup (77)",
+    "type": "metric alert",
+    "query": "avg(last_5m):avg:redis.mem.used{env:staging} by {host}.rollup(max, 180) <= 69",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 69
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100078,
+    "name": "[search] system.load.5 function (78) on {{host.name}}",
+    "type": "metric alert",
+    "query": "avg(last_5m):timeshift(avg:system.load.5{region:eu-west-1,env:prod} by {service}, -3600) <= 16",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 16,
+        "warning": 12.8
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100079,
+    "name": "[data] needs review (79)",
+    "type": "metric alert",
+    "query": "avg(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 53
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100080,
+    "name": "[platform] shop.queue.depth threshold (80)",
+    "type": "metric alert",
+    "query": "avg(last_10m):avg:shop.queue.depth{*} by {service} <= 90",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": 1,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 90
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100081,
+    "name": "[payments] system.cpu.user threshold (81)",
+    "type": "metric alert",
+    "query": "avg(last_10m):avg:system.cpu.user{*} by {service,env} <= 37",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 37,
+        "warning": 29.6
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100082,
+    "name": "[checkout] shop.checkout.orders count (82)",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:shop.checkout.orders{env:prod} by {service,env}.as_count() > 74",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 74
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100083,
+    "name": "[search] shop.checkout.orders rate (83)",
+    "type": "query alert",
+    "query": "avg(last_10m):sum:shop.checkout.orders{env:prod} by {service,env}.as_rate() > 21",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 21
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100084,
+    "name": "[data] error ratio (84) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:trace.http.request.errors{env:prod,service:checkout}.as_count() / sum:trace.http.request.hits{env:prod,service:checkout}.as_count() * 100 > 4",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": 5,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 4,
+        "warning": 3.2
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100085,
+    "name": "[platform] shop.queue.depth rollup (85)",
+    "type": "metric alert",
+    "query": "avg(last_15m):avg:shop.queue.depth{env:prod,service:checkout}.rollup(max, 60) > 95",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 95
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100086,
+    "name": "[payments] system.mem.usable function (86)",
+    "type": "metric alert",
+    "query": "avg(last_15m):diff(avg:system.mem.usable{env:staging}) > 42",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 42
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100087,
+    "name": "[checkout] needs review (87)",
+    "type": "query alert",
+    "query": "avg(last_4h):anomalies(avg:system.cpu.user{env:prod}, 'basic', 2) >= 1",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 84,
+        "warning": 63.2
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100088,
+    "name": "[search] postgresql.connections threshold (88)",
+    "type": "metric alert",
+    "query": "last(last_15m):avg:postgresql.connections{region:eu-west-1,env:prod} by {host} > 26",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": 4,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 26
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100089,
+    "name": "[data] shop.queue.depth threshold (89)",
+    "type": "metric alert",
+    "query": "last(last_15m):avg:shop.queue.depth{region:eu-west-1,env:prod} by {host} > 63",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 63
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100090,
+    "name": "[platform] trace.http.request.hits count (90) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_1h):sum:trace.http.request.hits{*} by {service}.as_count() > 10",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 10,
+        "warning": 8
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100091,
+    "name": "[payments] trace.http.request.hits rate (91)",
+    "type": "query alert",
+    "query": "avg(last_1h):sum:trace.http.request.hits{*} by {service}.as_rate() > 47",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 47
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100092,
+    "name": "[checkout] error ratio (92)",
+    "type": "query alert",
+    "query": "sum(last_1h):sum:trace.http.request.errors{env:prod} by {service}.as_count() / sum:trace.http.request.hits{env:prod} by {service}.as_count() * 100 > 3",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": 3,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 3
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100093,
+    "name": "[search] system.cpu.user rollup (93)",
+    "type": "metric alert",
+    "query": "avg(last_1h):avg:system.cpu.user{env:prod} by {service,env}.rollup(max, 240) >= 31",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 31,
+        "warning": 24.8
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100094,
+    "name": "[data] system.disk.in_use function (94)",
+    "type": "metric alert",
+    "query": "avg(last_1h):per_minute(avg:system.disk.in_use{env:prod,service:checkout} by {service,env}) >= 68",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 68
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100095,
+    "name": "[platform] needs review (95)",
+    "type": "query alert",
+    "query": "max(last_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 15
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100096,
+    "name": "[payments] redis.mem.used threshold (96) on {{host.name}}",
+    "type": "metric alert",
+    "query": "sum(last_4h):avg:redis.mem.used{env:staging} >= 52",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": 2,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 52,
+        "warning": 41.6
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100097,
+    "name": "[checkout] postgresql.connections threshold (97)",
+    "type": "metric alert",
+    "query": "sum(last_4h):avg:postgresql.connections{env:staging} >= 89",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 89
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100098,
+    "name": "[search] shop.payment.failures count (98)",
+    "type": "query alert",
+    "query": "sum(last_4h):sum:shop.payment.failures{region:eu-west-1,env:prod}.as_count() > 36",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 36
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100099,
+    "name": "[data] shop.payment.failures rate (99)",
+    "type": "query alert",
+    "query": "avg(last_4h):sum:shop.payment.failures{region:eu-west-1,env:prod} by {host}.as_rate() > 73",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 73,
+        "warning": 58.400000000000006
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100100,
+    "name": "[platform] error ratio (100)",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:trace.http.request.errors{*} by {host}.as_count() / sum:trace.http.request.hits{*} by {host}.as_count() * 100 > 2",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": 1,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 2
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100101,
+    "name": "[payments] system.load.5 rollup (101)",
+    "type": "metric alert",
+    "query": "avg(last_5m):avg:system.load.5{*} by {host}.rollup(max, 120) < 57",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 57
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100102,
+    "name": "[checkout] jvm.heap_memory function (102) on {{host.name}}",
+    "type": "metric alert",
+    "query": "avg(last_5m):abs(avg:jvm.heap_memory{env:prod} by {service}) < 94",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 94,
+        "warning": 75.2
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100103,
+    "name": "[search] needs review (103)",
+    "type": "query alert",
+    "query": "avg(last_15m):outliers(avg:system.load.1{*} by {host}, 'DBSCAN', 3) > 0",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 41
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100104,
+    "name": "[data] jvm.heap_memory threshold (104)",
+    "type": "metric alert",
+    "query": "min(last_5m):avg:jvm.heap_memory{env:prod,service:checkout} by {service} < 78",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": 5,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 78
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100105,
+    "name": "[platform] redis.mem.used threshold (105)",
+    "type": "metric alert",
+    "query": "min(last_10m):avg:redis.mem.used{env:prod,service:checkout} by {service,env} <= 25",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 25,
+        "warning": 20
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100106,
+    "name": "[payments] trace.http.request.errors count (106)",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:trace.http.request.errors{env:staging} by {service,env}.as_count() > 62",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 62
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100107,
+    "name": "[checkout] trace.http.request.hits rate (107)",
+    "type": "query alert",
+    "query": "avg(last_10m):sum:trace.http.request.hits{env:staging} by {service,env}.as_rate() > 99",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 99
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100108,
+    "name": "[search] error ratio (108) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:trace.http.request.errors{region:eu-west-1,env:prod}.as_count() / sum:trace.http.request.hits{region:eu-west-1,env:prod}.as_count() * 100 > 1",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": 4,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 1,
+        "warning": 0.8
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100109,
+    "name": "[data] system.mem.usable rollup (109)",
+    "type": "metric alert",
+    "query": "avg(last_10m):avg:system.mem.usable{region:eu-west-1,env:prod}.rollup(max, 300) <= 83",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 83
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100110,
+    "name": "[platform] redis.mem.used function (110)",
+    "type": "metric alert",
+    "query": "avg(last_15m):clamp_min(avg:redis.mem.used{*}, 0) <= 30",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 30
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100111,
+    "name": "[payments] needs review (111)",
+    "type": "metric alert",
+    "query": "avg(last_5m):p99:trace.http.request.duration{env:prod} > 2",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 67,
+        "warning": 53.6
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100112,
+    "name": "[checkout] system.disk.in_use threshold (112)",
+    "type": "metric alert",
+    "query": "max(last_15m):avg:system.disk.in_use{env:prod} by {host} > 14",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": 3,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 14
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100113,
+    "name": "[search] jvm.heap_memory threshold (113)",
+    "type": "metric alert",
+    "query": "max(last_15m):avg:jvm.heap_memory{env:prod} by {host} > 51",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 51
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100114,
+    "name": "[data] nginx.net.request count (114) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:nginx.net.request{env:prod,service:checkout} by {service}.as_count() > 88",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 88,
+        "warning": 70.4
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100115,
+    "name": "[platform] shop.payment.failures rate (115)",
+    "type": "query alert",
+    "query": "avg(last_1h):sum:shop.payment.failures{env:prod,service:checkout} by {service}.as_rate() > 35",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 35
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100116,
+    "name": "[payments] error ratio (116)",
+    "type": "query alert",
+    "query": "sum(last_1h):sum:trace.http.request.errors{env:staging} by {service}.as_count() / sum:trace.http.request.hits{env:staging} by {service}.as_count() * 100 > 9",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": 2,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 14
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100117,
+    "name": "[checkout] jvm.heap_memory rollup (117)",
+    "type": "metric alert",
+    "query": "avg(last_1h):avg:jvm.heap_memory{env:staging} by {service,env}.rollup(max, 180) > 19",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 19,
+        "warning": 15.200000000000001
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100118,
+    "name": "[search] postgresql.connections function (118)",
+    "type": "metric alert",
+    "query": "avg(last_1h):week_before(avg:postgresql.connections{region:eu-west-1,env:prod} by {service,env}) > 56",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 56
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100119,
+    "name": "[data] needs review (119)",
+    "type": "log alert",
+    "query": "logs(\"service:checkout status:error\").index(\"*\").rollup(\"count\").last(\"5m\") > 50",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 93
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100120,
+    "name": "[platform] system.mem.usable threshold (120) on {{host.name}}",
+    "type": "metric alert",
+    "query": "avg(last_4h):avg:system.mem.usable{*} >= 40",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": 1,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 40,
+        "warning": 32
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100121,
+    "name": "[payments] system.disk.in_use threshold (121)",
+    "type": "metric alert",
+    "query": "avg(last_4h):avg:system.disk.in_use{*} >= 77",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 77
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100122,
+    "name": "[checkout] shop.checkout.orders count (122)",
+    "type": "query alert",
+    "query": "sum(last_4h):sum:shop.checkout.orders{env:prod}.as_count() > 24",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 24
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100123,
+    "name": "[search] trace.http.request.errors rate (123)",
+    "type": "query alert",
+    "query": "avg(last_4h):sum:trace.http.request.errors{env:prod} by {host}.as_rate() > 61",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 61,
+        "warning": 48.800000000000004
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100124,
+    "name": "[data] error ratio (124)",
+    "type": "query alert",
+    "query": "sum(last_4h):sum:trace.http.request.errors{env:prod,service:checkout} by {host}.as_count() / sum:trace.http.request.hits{env:prod,service:checkout} by {host}.as_count() * 100 > 8",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": 5,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 8
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100125,
+    "name": "[platform] postgresql.connections rollup (125)",
+    "type": "metric alert",
+    "query": "avg(last_5m):avg:postgresql.connections{env:prod,service:checkout} by {host}.rollup(max, 60) >= 45",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 45
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100126,
+    "name": "[payments] system.cpu.user function (126) on {{host.name}}",
+    "type": "metric alert",
+    "query": "avg(last_5m):timeshift(avg:system.cpu.user{env:staging} by {service}, -3600) < 82",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 82,
+        "warning": 65.60000000000001
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100127,
+    "name": "[checkout] needs review (127)",
+    "type": "trace-analytics alert",
+    "query": "trace-analytics(\"service:payments @http.status_code:5*\").rollup(\"count\").last(\"10m\") > 20",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 29
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100128,
+    "name": "[search] system.load.5 threshold (128)",
+    "type": "metric alert",
+    "query": "last(last_5m):avg:system.load.5{region:eu-west-1,env:prod} by {service} < 66",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": 4,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 66
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100129,
+    "name": "[data] system.mem.usable threshold (129)",
+    "type": "metric alert",
+    "query": "last(last_5m):avg:system.mem.usable{region:eu-west-1,env:prod} by {service,env} < 13",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 13,
+        "warning": 10.4
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100130,
+    "name": "[platform] trace.http.request.hits count (130)",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:trace.http.request.hits{*} by {service,env}.as_count() > 50",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 50
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100131,
+    "name": "[payments] shop.payment.failures rate (131)",
+    "type": "query alert",
+    "query": "avg(last_10m):sum:shop.payment.failures{*} by {service,env}.as_rate() > 87",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 87
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100132,
+    "name": "[checkout] error ratio (132) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:trace.http.request.errors{env:prod}.as_count() / sum:trace.http.request.hits{env:prod}.as_count() * 100 > 7",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": 3,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 7,
+        "warning": 5.6000000000000005
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100133,
+    "name": "[search] shop.queue.depth rollup (133)",
+    "type": "metric alert",
+    "query": "avg(last_10m):avg:shop.queue.depth{env:prod}.rollup(max, 240) <= 71",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 71
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100134,
+    "name": "[data] system.load.1 function (134)",
+    "type": "metric alert",
+    "query": "avg(last_10m):diff(avg:system.load.1{env:prod,service:checkout}) <= 18",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 18
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100135,
+    "name": "[platform] needs review (135)",
+    "type": "service check",
+    "query": "\"http.can_connect\".over(\"env:prod\").by(\"host\").last(3).count_by_status()",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 55,
+        "warning": 44
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100136,
+    "name": "[payments] system.load.1 threshold (136)",
+    "type": "metric alert",
+    "query": "sum(last_15m):avg:system.load.1{env:staging} by {host} <= 92",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": 2,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 92
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100137,
+    "name": "[checkout] system.load.5 threshold (137)",
+    "type": "metric alert",
+    "query": "sum(last_15m):avg:system.load.5{env:staging} by {host} <= 39",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 39
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100138,
+    "name": "[search] shop.payment.failures count (138) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:shop.payment.failures{region:eu-west-1,env:prod} by {service}.as_count() > 76",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 76,
+        "warning": 60.800000000000004
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100139,
+    "name": "[data] trace.http.request.errors rate (139)",
+    "type": "query alert",
+    "query": "avg(last_15m):sum:trace.http.request.errors{region:eu-west-1,env:prod} by {service}.as_rate() > 23",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 23
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100140,
+    "name": "[platform] error ratio (140)",
+    "type": "query alert",
+    "query": "sum(last_1h):sum:trace.http.request.errors{*} by {service}.as_count() / sum:trace.http.request.hits{*} by {service}.as_count() * 100 > 6",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": 1,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 6
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100141,
+    "name": "[payments] system.load.1 rollup (141)",
+    "type": "metric alert",
+    "query": "avg(last_1h):avg:system.load.1{*} by {service,env}.rollup(max, 120) > 97",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 97,
+        "warning": 77.60000000000001
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100142,
+    "name": "[checkout] system.load.5 function (142)",
+    "type": "metric alert",
+    "query": "avg(last_1h):per_minute(avg:system.load.5{env:prod} by {service,env}) > 44",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 44
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100143,
+    "name": "[search] needs review (143)",
+    "type": "composite",
+    "query": "1001 && 1002",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 81
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100144,
+    "name": "[data] system.cpu.user threshold (144) on {{host.name}}",
+    "type": "metric alert",
+    "query": "min(last_1h):avg:system.cpu.user{env:prod,service:checkout} > 28",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": 5,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 28,
+        "warning": 22.400000000000002
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100145,
+    "name": "[platform] system.load.1 threshold (145)",
+    "type": "metric alert",
+    "query": "min(last_4h):avg:system.load.1{env:prod,service:checkout} > 65",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 70
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100146,
+    "name": "[payments] trace.http.request.errors count (146)",
+    "type": "query alert",
+    "query": "sum(last_4h):sum:trace.http.request.errors{env:staging}.as_count() > 12",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 12
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100147,
+    "name": "[checkout] nginx.net.request rate (147)",
+    "type": "query alert",
+    "query": "avg(last_4h):sum:nginx.net.request{env:staging} by {host}.as_rate() > 49",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 49,
+        "warning": 39.2
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100148,
+    "name": "[search] error ratio (148)",
+    "type": "query alert",
+    "query": "sum(last_4h):sum:trace.http.request.errors{region:eu-west-1,env:prod} by {host}.as_count() / sum:trace.http.request.hits{region:eu-west-1,env:prod} by {host}.as_count() * 100 > 5",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": 4,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 5
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100149,
+    "name": "[data] system.load.5 rollup (149)",
+    "type": "metric alert",
+    "query": "avg(last_4h):avg:system.load.5{region:eu-west-1,env:prod} by {host}.rollup(max, 300) >= 33",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 33
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100150,
+    "name": "[platform] system.mem.usable function (150) on {{host.name}}",
+    "type": "metric alert",
+    "query": "avg(last_5m):abs(avg:system.mem.usable{*} by {service}) >= 70",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 70,
+        "warning": 56
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100151,
+    "name": "[payments] needs review (151)",
+    "type": "metric alert",
+    "query": "avg(last_5m):avg:shop.queue.depth{!env:dev} > 100",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 17
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100152,
+    "name": "[checkout] shop.queue.depth threshold (152)",
+    "type": "metric alert",
+    "query": "max(last_5m):avg:shop.queue.depth{env:prod} by {service} >= 54",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": 3,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 54
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100153,
+    "name": "[search] system.cpu.user threshold (153)",
+    "type": "metric alert",
+    "query": "max(last_5m):avg:system.cpu.user{env:prod} by {service,env} >= 91",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 91,
+        "warning": 72.8
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100154,
+    "name": "[data] nginx.net.request count (154)",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:nginx.net.request{env:prod,service:checkout} by {service,env}.as_count() > 38",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 38
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100155,
+    "name": "[platform] trace.http.request.errors rate (155)",
+    "type": "query alert",
+    "query": "avg(last_10m):sum:trace.http.request.errors{env:prod,service:checkout} by {service,env}.as_rate() > 75",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 75
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100156,
+    "name": "[payments] error ratio (156) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:trace.http.request.errors{env:staging}.as_count() / sum:trace.http.request.hits{env:staging}.as_count() * 100 > 4",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": 2,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 4,
+        "warning": 3.2
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100157,
+    "name": "[checkout] system.disk.in_use rollup (157)",
+    "type": "metric alert",
+    "query": "avg(last_10m):avg:system.disk.in_use{env:staging}.rollup(max, 180) < 59",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 59
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100158,
+    "name": "[search] system.disk.in_use function (158)",
+    "type": "metric alert",
+    "query": "avg(last_10m):clamp_min(avg:system.disk.in_use{region:eu-west-1,env:prod}, 0) < 96",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 96
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100159,
+    "name": "[data] needs review (159)",
+    "type": "metric alert",
+    "query": "avg(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 43,
+        "warning": 34.4
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100160,
+    "name": "[platform] postgresql.connections threshold (160)",
+    "type": "metric alert",
+    "query": "avg(last_15m):avg:postgresql.connections{*} by {host} < 80",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": 1,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 80
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100161,
+    "name": "[payments] shop.queue.depth threshold (161)",
+    "type": "metric alert",
+    "query": "avg(last_15m):avg:shop.queue.depth{*} by {host} <= 27",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 27
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100162,
+    "name": "[checkout] shop.checkout.orders count (162) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:shop.checkout.orders{env:prod} by {service}.as_count() > 64",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 64,
+        "warning": 51.2
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100163,
+    "name": "[search] nginx.net.request rate (163)",
+    "type": "query alert",
+    "query": "avg(last_15m):sum:nginx.net.request{env:prod} by {service}.as_rate() > 11",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 11
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100164,
+    "name": "[data] error ratio (164)",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:trace.http.request.errors{env:prod,service:checkout} by {service}.as_count() / sum:trace.http.request.hits{env:prod,service:checkout} by {service}.as_count() * 100 > 3",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": 5,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 3
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100165,
+    "name": "[platform] redis.mem.used rollup (165)",
+    "type": "metric alert",
+    "query": "avg(last_1h):avg:redis.mem.used{env:prod,service:checkout} by {service,env}.rollup(max, 60) <= 85",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 85,
+        "warning": 68
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100166,
+    "name": "[payments] jvm.heap_memory function (166)",
+    "type": "metric alert",
+    "query": "avg(last_1h):week_before(avg:jvm.heap_memory{env:staging} by {service,env}) <= 32",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 32
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100167,
+    "name": "[checkout] needs review (167)",
+    "type": "query alert",
+    "query": "avg(last_4h):anomalies(avg:system.cpu.user{env:prod}, 'basic', 2) >= 1",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 69
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100168,
+    "name": "[search] redis.mem.used threshold (168) on {{host.name}}",
+    "type": "metric alert",
+    "query": "last(last_1h):avg:redis.mem.used{region:eu-west-1,env:prod} > 16",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": 4,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 16,
+        "warning": 12.8
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100169,
+    "name": "[data] postgresql.connections threshold (169)",
+    "type": "metric alert",
+    "query": "last(last_1h):avg:postgresql.connections{region:eu-west-1,env:prod} > 53",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 53
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100170,
+    "name": "[platform] trace.http.request.hits count (170)",
+    "type": "query alert",
+    "query": "sum(last_4h):sum:trace.http.request.hits{*}.as_count() > 90",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 90
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100171,
+    "name": "[payments] shop.checkout.orders rate (171)",
+    "type": "query alert",
+    "query": "avg(last_4h):sum:shop.checkout.orders{*} by {host}.as_rate() > 37",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 37,
+        "warning": 29.6
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100172,
+    "name": "[checkout] error ratio (172)",
+    "type": "query alert",
+    "query": "sum(last_4h):sum:trace.http.request.errors{env:prod} by {host}.as_count() / sum:trace.http.request.hits{env:prod} by {host}.as_count() * 100 > 2",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": 3,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 2
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100173,
+    "name": "[search] postgresql.connections rollup (173)",
+    "type": "metric alert",
+    "query": "avg(last_4h):avg:postgresql.connections{env:prod} by {host}.rollup(max, 240) > 21",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 21
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100174,
+    "name": "[data] redis.mem.used function (174) on {{host.name}}",
+    "type": "metric alert",
+    "query": "avg(last_4h):timeshift(avg:redis.mem.used{env:prod,service:checkout} by {service}, -3600) > 58",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 63,
+        "warning": 46.400000000000006
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100175,
+    "name": "[platform] needs review (175)",
+    "type": "query alert",
+    "query": "max(last_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 95
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100176,
+    "name": "[payments] jvm.heap_memory threshold (176)",
+    "type": "metric alert",
+    "query": "sum(last_5m):avg:jvm.heap_memory{env:staging} by {service} >= 42",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": 2,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 42
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100177,
+    "name": "[checkout] redis.mem.used threshold (177)",
+    "type": "metric alert",
+    "query": "sum(last_5m):avg:redis.mem.used{env:staging} by {service,env} >= 79",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 79,
+        "warning": 63.2
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100178,
+    "name": "[search] shop.payment.failures count (178)",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:shop.payment.failures{region:eu-west-1,env:prod} by {service,env}.as_count() > 26",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 26
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100179,
+    "name": "[data] nginx.net.request rate (179)",
+    "type": "query alert",
+    "query": "avg(last_5m):sum:nginx.net.request{region:eu-west-1,env:prod} by {service,env}.as_rate() > 63",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 63
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100180,
+    "name": "[platform] error ratio (180) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:trace.http.request.errors{*}.as_count() / sum:trace.http.request.hits{*}.as_count() * 100 > 1",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": 1,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 1,
+        "warning": 0.8
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100181,
+    "name": "[payments] system.cpu.user rollup (181)",
+    "type": "metric alert",
+    "query": "avg(last_10m):avg:system.cpu.user{*}.rollup(max, 120) >= 47",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 47
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100182,
+    "name": "[checkout] shop.queue.depth function (182)",
+    "type": "metric alert",
+    "query": "avg(last_10m):diff(avg:shop.queue.depth{env:prod}) < 84",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 84
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100183,
+    "name": "[search] needs review (183)",
+    "type": "query alert",
+    "query": "avg(last_15m):outliers(avg:system.load.1{*} by {host}, 'DBSCAN', 3) > 0",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 31,
+        "warning": 24.8
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100184,
+    "name": "[data] system.disk.in_use threshold (184)",
+    "type": "metric alert",
+    "query": "min(last_10m):avg:system.disk.in_use{env:prod,service:checkout} by {host} < 68",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": 5,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 68
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100185,
+    "name": "[platform] jvm.heap_memory threshold (185)",
+    "type": "metric alert",
+    "query": "min(last_15m):avg:jvm.heap_memory{env:prod,service:checkout} by {host} < 15",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 15
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100186,
+    "name": "[payments] trace.http.request.errors count (186) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:trace.http.request.errors{env:staging} by {service}.as_count() > 52",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 52,
+        "warning": 41.6
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100187,
+    "name": "[checkout] shop.checkout.orders rate (187)",
+    "type": "query alert",
+    "query": "avg(last_15m):sum:shop.checkout.orders{env:staging} by {service}.as_rate() > 89",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 89
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100188,
+    "name": "[search] error ratio (188)",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:trace.http.request.errors{region:eu-west-1,env:prod} by {service}.as_count() / sum:trace.http.request.hits{region:eu-west-1,env:prod} by {service}.as_count() * 100 > 9",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": 4,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 9
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100189,
+    "name": "[data] system.load.1 rollup (189)",
+    "type": "metric alert",
+    "query": "avg(last_15m):avg:system.load.1{region:eu-west-1,env:prod} by {service,env}.rollup(max, 300) <= 73",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 73,
+        "warning": 58.400000000000006
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100190,
+    "name": "[platform] system.cpu.user function (190)",
+    "type": "metric alert",
+    "query": "avg(last_1h):per_minute(avg:system.cpu.user{*} by {service,env}) <= 20",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 20
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100191,
+    "name": "[payments] needs review (191)",
+    "type": "metric alert",
+    "query": "avg(last_5m):p99:trace.http.request.duration{env:prod} > 2",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 57
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100192,
+    "name": "[checkout] system.mem.usable threshold (192) on {{host.name}}",
+    "type": "metric alert",
+    "query": "max(last_1h):avg:system.mem.usable{env:prod} <= 94",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": 3,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 94,
+        "warning": 75.2
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100193,
+    "name": "[search] system.disk.in_use threshold (193)",
+    "type": "metric alert",
+    "query": "max(last_1h):avg:system.disk.in_use{env:prod} <= 41",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 41
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100194,
+    "name": "[data] nginx.net.request count (194)",
+    "type": "query alert",
+    "query": "sum(last_1h):sum:nginx.net.request{env:prod,service:checkout}.as_count() > 78",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 78
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100195,
+    "name": "[platform] trace.http.request.hits rate (195)",
+    "type": "query alert",
+    "query": "avg(last_4h):sum:trace.http.request.hits{env:prod,service:checkout} by {host}.as_rate() > 25",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 25,
+        "warning": 20
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100196,
+    "name": "[payments] error ratio (196)",
+    "type": "query alert",
+    "query": "sum(last_4h):sum:trace.http.request.errors{env:staging} by {host}.as_count() / sum:trace.http.request.hits{env:staging} by {host}.as_count() * 100 > 8",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": 2,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 8
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100197,
+    "name": "[checkout] system.mem.usable rollup (197)",
+    "type": "metric alert",
+    "query": "avg(last_4h):avg:system.mem.usable{env:staging} by {host}.rollup(max, 180) > 99",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 99
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100198,
+    "name": "[search] system.load.1 function (198) on {{host.name}}",
+    "type": "metric alert",
+    "query": "avg(last_4h):abs(avg:system.load.1{region:eu-west-1,env:prod} by {service}) > 46",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 46,
+        "warning": 36.800000000000004
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100199,
+    "name": "[data] needs review (199)",
+    "type": "log alert",
+    "query": "logs(\"service:checkout status:error\").index(\"*\").rollup(\"count\").last(\"5m\") > 50",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 83
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100200,
+    "name": "[platform] system.load.5 threshold (200)",
+    "type": "metric alert",
+    "query": "avg(last_5m):avg:system.load.5{*} by {service} > 30",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": 1,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 30
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100201,
+    "name": "[payments] system.mem.usable threshold (201)",
+    "type": "metric alert",
+    "query": "avg(last_5m):avg:system.mem.usable{*} by {service,env} > 67",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 67,
+        "warning": 53.6
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100202,
+    "name": "[checkout] shop.checkout.orders count (202)",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:shop.checkout.orders{env:prod} by {service,env}.as_count() > 14",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 14
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100203,
+    "name": "[search] shop.checkout.orders rate (203)",
+    "type": "query alert",
+    "query": "avg(last_5m):sum:shop.checkout.orders{env:prod} by {service,env}.as_rate() > 51",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 56
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100204,
+    "name": "[data] error ratio (204) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:trace.http.request.errors{env:prod,service:checkout}.as_count() / sum:trace.http.request.hits{env:prod,service:checkout}.as_count() * 100 > 7",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": 5,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 7,
+        "warning": 5.6000000000000005
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100205,
+    "name": "[platform] jvm.heap_memory rollup (205)",
+    "type": "metric alert",
+    "query": "avg(last_10m):avg:jvm.heap_memory{env:prod,service:checkout}.rollup(max, 60) >= 35",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 35
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100206,
+    "name": "[payments] system.load.5 function (206)",
+    "type": "metric alert",
+    "query": "avg(last_10m):clamp_min(avg:system.load.5{env:staging}, 0) >= 72",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 72
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100207,
+    "name": "[checkout] needs review (207)",
+    "type": "trace-analytics alert",
+    "query": "trace-analytics(\"service:payments @http.status_code:5*\").rollup(\"count\").last(\"10m\") > 20",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 19,
+        "warning": 15.200000000000001
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100208,
+    "name": "[search] system.load.1 threshold (208)",
+    "type": "metric alert",
+    "query": "last(last_10m):avg:system.load.1{region:eu-west-1,env:prod} by {host} >= 56",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": 4,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 56
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100209,
+    "name": "[data] system.load.5 threshold (209)",
+    "type": "metric alert",
+    "query": "last(last_10m):avg:system.load.5{region:eu-west-1,env:prod} by {host} >= 93",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 93
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100210,
+    "name": "[platform] trace.http.request.hits count (210) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:trace.http.request.hits{*} by {service}.as_count() > 40",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 40,
+        "warning": 32
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100211,
+    "name": "[payments] trace.http.request.hits rate (211)",
+    "type": "query alert",
+    "query": "avg(last_15m):sum:trace.http.request.hits{*} by {service}.as_rate() > 77",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 77
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100212,
+    "name": "[checkout] error ratio (212)",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:trace.http.request.errors{env:prod} by {service}.as_count() / sum:trace.http.request.hits{env:prod} by {service}.as_count() * 100 > 6",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": 3,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 6
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100213,
+    "name": "[search] redis.mem.used rollup (213)",
+    "type": "metric alert",
+    "query": "avg(last_15m):avg:redis.mem.used{env:prod} by {service,env}.rollup(max, 240) < 61",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 61,
+        "warning": 48.800000000000004
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100214,
+    "name": "[data] system.mem.usable function (214)",
+    "type": "metric alert",
+    "query": "avg(last_15m):week_before(avg:system.mem.usable{env:prod,service:checkout} by {service,env}) < 98",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 98
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100215,
+    "name": "[platform] needs review (215)",
+    "type": "service check",
+    "query": "\"http.can_connect\".over(\"env:prod\").by(\"host\").last(3).count_by_status()",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 45
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100216,
+    "name": "[payments] system.cpu.user threshold (216) on {{host.name}}",
+    "type": "metric alert",
+    "query": "sum(last_1h):avg:system.cpu.user{env:staging} < 82",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": 2,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 82,
+        "warning": 65.60000000000001
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100217,
+    "name": "[checkout] system.load.1 threshold (217)",
+    "type": "metric alert",
+    "query": "sum(last_1h):avg:system.load.1{env:staging} <= 29",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 29
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100218,
+    "name": "[search] shop.payment.failures count (218)",
+    "type": "query alert",
+    "query": "sum(last_1h):sum:shop.payment.failures{region:eu-west-1,env:prod}.as_count() > 66",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 66
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100219,
+    "name": "[data] shop.payment.failures rate (219)",
+    "type": "query alert",
+    "query": "avg(last_1h):sum:shop.payment.failures{region:eu-west-1,env:prod} by {host}.as_rate() > 13",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 13,
+        "warning": 10.4
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100220,
+    "name": "[platform] error ratio (220)",
+    "type": "query alert",
+    "query": "sum(last_4h):sum:trace.http.request.errors{*} by {host}.as_count() / sum:trace.http.request.hits{*} by {host}.as_count() * 100 > 5",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": 1,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 5
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100221,
+    "name": "[payments] shop.queue.depth rollup (221)",
+    "type": "metric alert",
+    "query": "avg(last_4h):avg:shop.queue.depth{*} by {host}.rollup(max, 120) <= 87",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 87
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100222,
+    "name": "[checkout] system.disk.in_use function (222) on {{host.name}}",
+    "type": "metric alert",
+    "query": "avg(last_4h):timeshift(avg:system.disk.in_use{env:prod} by {service}, -3600) <= 34",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 34,
+        "warning": 27.200000000000003
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100223,
+    "name": "[search] needs review (223)",
+    "type": "composite",
+    "query": "1001 && 1002",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 71
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100224,
+    "name": "[data] shop.queue.depth threshold (224)",
+    "type": "metric alert",
+    "query": "min(last_4h):avg:shop.queue.depth{env:prod,service:checkout} by {service} > 18",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": 5,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 18
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100225,
+    "name": "[platform] system.cpu.user threshold (225)",
+    "type": "metric alert",
+    "query": "min(last_5m):avg:system.cpu.user{env:prod,service:checkout} by {service,env} > 55",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 55,
+        "warning": 44
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100226,
+    "name": "[payments] trace.http.request.errors count (226)",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:trace.http.request.errors{env:staging} by {service,env}.as_count() > 92",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 92
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100227,
+    "name": "[checkout] trace.http.request.hits rate (227)",
+    "type": "query alert",
+    "query": "avg(last_5m):sum:trace.http.request.hits{env:staging} by {service,env}.as_rate() > 39",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 39
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100228,
+    "name": "[search] error ratio (228) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_5m):sum:trace.http.request.errors{region:eu-west-1,env:prod}.as_count() / sum:trace.http.request.hits{region:eu-west-1,env:prod}.as_count() * 100 > 4",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": 4,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 4,
+        "warning": 3.2
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100229,
+    "name": "[data] system.cpu.user rollup (229)",
+    "type": "metric alert",
+    "query": "avg(last_5m):avg:system.cpu.user{region:eu-west-1,env:prod}.rollup(max, 300) > 23",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 23
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100230,
+    "name": "[platform] jvm.heap_memory function (230)",
+    "type": "metric alert",
+    "query": "avg(last_10m):diff(avg:jvm.heap_memory{*}) > 60",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 60
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100231,
+    "name": "[payments] needs review (231)",
+    "type": "metric alert",
+    "query": "avg(last_5m):avg:shop.queue.depth{!env:dev} > 100",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": true,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 97,
+        "warning": 77.60000000000001
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100232,
+    "name": "[checkout] postgresql.connections threshold (232)",
+    "type": "metric alert",
+    "query": "max(last_10m):avg:postgresql.connections{env:prod} by {host} >= 44",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": 3,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 49
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100233,
+    "name": "[search] shop.queue.depth threshold (233)",
+    "type": "metric alert",
+    "query": "max(last_10m):avg:shop.queue.depth{env:prod} by {host} >= 81",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 81
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100234,
+    "name": "[data] nginx.net.request count (234) on {{host.name}}",
+    "type": "query alert",
+    "query": "sum(last_10m):sum:nginx.net.request{env:prod,service:checkout} by {service}.as_count() > 28",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 28,
+        "warning": 22.400000000000002
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100235,
+    "name": "[platform] shop.payment.failures rate (235)",
+    "type": "query alert",
+    "query": "avg(last_15m):sum:shop.payment.failures{env:prod,service:checkout} by {service}.as_rate() > 65",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:platform",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 65
+      }
+    },
+    "overall_state": "No Data"
+  },
+  {
+    "id": 100236,
+    "name": "[payments] error ratio (236)",
+    "type": "query alert",
+    "query": "sum(last_15m):sum:trace.http.request.errors{env:staging} by {service}.as_count() / sum:trace.http.request.hits{env:staging} by {service}.as_count() * 100 > 3",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:payments",
+      "corpus:synthetic"
+    ],
+    "priority": 2,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 3
+      }
+    },
+    "overall_state": "OK"
+  },
+  {
+    "id": 100237,
+    "name": "[checkout] system.load.5 rollup (237)",
+    "type": "metric alert",
+    "query": "avg(last_15m):avg:system.load.5{env:staging} by {service,env}.rollup(max, 180) >= 49",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:checkout",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 49,
+        "warning": 39.2
+      }
+    },
+    "overall_state": "Alert"
+  },
+  {
+    "id": 100238,
+    "name": "[search] postgresql.connections function (238)",
+    "type": "metric alert",
+    "query": "avg(last_15m):per_minute(avg:postgresql.connections{region:eu-west-1,env:prod} by {service,env}) < 86",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:search",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": true,
+      "thresholds": {
+        "critical": 86
+      }
+    },
+    "overall_state": "Warn"
+  },
+  {
+    "id": 100239,
+    "name": "[data] needs review (239)",
+    "type": "metric alert",
+    "query": "avg(last_5m):sum:shop.checkout.orders{*}.as_count() - sum:shop.checkout.orders{*}.as_count() > 1",
+    "message": "Synthetic monitor for the opsmk test corpus.",
+    "tags": [
+      "team:data",
+      "corpus:synthetic"
+    ],
+    "priority": null,
+    "options": {
+      "include_tags": true,
+      "notify_no_data": false,
+      "renotify_interval": 0,
+      "require_full_window": false,
+      "thresholds": {
+        "critical": 33
+      }
+    },
+    "overall_state": "No Data"
+  }
+]
