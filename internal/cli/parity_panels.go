@@ -1,0 +1,280 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/spf13/cobra"
+
+	"github.com/opsmastery/migration-kit/internal/ir"
+	"github.com/opsmastery/migration-kit/internal/mapping"
+	"github.com/opsmastery/migration-kit/internal/parity"
+	"github.com/opsmastery/migration-kit/internal/parity/backend"
+	"github.com/opsmastery/migration-kit/internal/target/prometheus"
+)
+
+type panelsFlags struct {
+	translateFlags
+	open     string
+	from, to string
+	window   time.Duration
+	only     []string
+	jsonOut  string
+}
+
+func parityPanelsCmd() *cobra.Command {
+	var f panelsFlags
+	cmd := &cobra.Command{
+		Use:   "panels",
+		Short: "Compare dashboard panel series on both backends",
+		Long: `Panels queries every translated dashboard panel on both sides for the same
+window and compares the series point by point (docs/design/parity.md): Datadog
+through its metrics query API (DATADOG_API_KEY, DATADOG_APP_KEY, DD_SITE), the
+open backend through --open.
+
+A panel passes when the median relative difference of its compared points is
+under 5%. Below 90% coverage it is unproven; when more than 10% of the Datadog
+series have no partner it fails. Template variables take their dashboard
+default on both sides (or match everything).`,
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
+			defer stop()
+			return panelsRun(ctx, f, cmd.OutOrStdout(), os.Getenv, time.Now)
+		},
+	}
+	fl := cmd.Flags()
+	fl.StringVarP(&f.input, "input", "i", "snapshot.json", "snapshot file written by opsmk extract")
+	fl.StringVar(&f.open, "open", "", "open backend query URL (Prometheus API)")
+	fl.StringVar(&f.from, "from", "", "window start, RFC 3339 (default: --window before --to)")
+	fl.StringVar(&f.to, "to", "", "window end, RFC 3339 (default: now)")
+	fl.DurationVar(&f.window, "window", time.Hour, "window length when --from is not given")
+	fl.StringSliceVar(&f.only, "dashboard", nil, "only these dashboards (Datadog ids)")
+	fl.StringVar(&f.mappings, "mappings", "", "directory of mapping packs to use instead of the built-in ones")
+	fl.BoolVar(&f.noMappings, "no-mappings", false, "use no mapping packs")
+	fl.StringVar(&f.strategy, "strategy", "UnderscoreEscapingWithSuffixes", "the backend's OTLP translation strategy")
+	fl.DurationVar(&f.step, "step", time.Minute, "comparison step")
+	fl.StringVar(&f.jsonOut, "json", "", "also write the result as JSON to this file")
+	_ = cmd.MarkFlagRequired("open")
+	return cmd
+}
+
+// PanelReport is one panel target's comparison.
+type PanelReport struct {
+	Dashboard string             `json:"dashboard"`
+	Panel     string             `json:"panel"`
+	Ref       string             `json:"ref"`
+	Datadog   string             `json:"datadogQuery"`
+	PromQL    string             `json:"promql"`
+	Result    parity.PanelResult `json:"result"`
+	Error     string             `json:"error,omitempty"`
+}
+
+// PanelsReport is the JSON form of a panels run.
+type PanelsReport struct {
+	SchemaVersion string        `json:"schemaVersion"`
+	Status        parity.Status `json:"status"`
+	Window        parity.Window `json:"window"`
+	Panels        []PanelReport `json:"panels"`
+}
+
+var varRef = regexp.MustCompile(`\$([A-Za-z_][A-Za-z0-9_]*)`)
+
+// substitute replaces template variables: in Datadog queries tag:$v becomes
+// tag:<default> or is dropped; in PromQL "$v" becomes the default or ".*".
+func substituteDatadog(q string, defaults map[string]string) string {
+	re := regexp.MustCompile(`([{,]\s*)([A-Za-z0-9_.\-/]+):\$([A-Za-z_][A-Za-z0-9_]*)(\s*)`)
+	q = re.ReplaceAllStringFunc(q, func(m string) string {
+		s := re.FindStringSubmatch(m)
+		if d := defaults[s[3]]; d != "" && d != "*" {
+			return s[1] + s[2] + ":" + d + s[4]
+		}
+		return s[1] + "__drop__" + s[4]
+	})
+	q = regexp.MustCompile(`,\s*__drop__|__drop__\s*,?`).ReplaceAllString(q, "")
+	return strings.ReplaceAll(q, "{}", "{*}")
+}
+
+var promStringEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
+
+func substitutePromQL(q string, defaults map[string]string) string {
+	return varRef.ReplaceAllStringFunc(q, func(m string) string {
+		if d := defaults[m[1:]]; d != "" && d != "*" {
+			// A regex inside a quoted PromQL string: escape the regex,
+			// then the string literal (\. must be written \\.).
+			return promStringEscaper.Replace(regexp.QuoteMeta(d))
+		}
+		return ".*"
+	})
+}
+
+// datadogTarget is the Datadog query for a translated target: the query's
+// text, or for a formula its query names replaced by their text.
+func datadogTarget(p ir.Panel, t prometheus.PanelTarget) (string, bool) {
+	if len(p.Formulas) == 0 {
+		for _, q := range p.Queries {
+			if q.Name == t.Ref {
+				return q.Query.Text, true
+			}
+		}
+		return "", false
+	}
+	text := map[string]string{}
+	for _, q := range p.Queries {
+		text[q.Name] = q.Query.Text
+	}
+	out := regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`).ReplaceAllStringFunc(t.Legend, func(name string) string {
+		if q, ok := text[name]; ok {
+			return "(" + q + ")"
+		}
+		return name
+	})
+	return out, true
+}
+
+func panelsRun(ctx context.Context, f panelsFlags, out io.Writer, getenv func(string) string, now func() time.Time) error {
+	w, err := parseWindow(f.from, f.to, f.window, now)
+	if err != nil {
+		return err
+	}
+	snap, err := readSnapshot(f.input)
+	if err != nil {
+		return err
+	}
+	set, _, err := loadMappings(f.translateFlags)
+	if err != nil {
+		return err
+	}
+	namer, err := namerFor(set, snap.Vendor, f.strategy)
+	if err != nil {
+		return err
+	}
+	dd, err := datadogQuerier(getenv)
+	if err != nil {
+		return err
+	}
+	prom := &backend.Prometheus{URL: f.open}
+	only := map[string]bool{}
+	for _, id := range f.only {
+		only[id] = true
+	}
+	rule := parity.DefaultPanelRule
+	rule.Step = f.step
+	rep := PanelsReport{SchemaVersion: ParitySchema, Window: w, Panels: []PanelReport{}}
+	var statuses []parity.Check
+	for _, a := range snap.Assets {
+		// Dashboards marked retire by opsmk prune are not migrated, so
+		// there is nothing on the open side to compare.
+		if a.Kind != ir.KindDashboard || a.Grade == ir.GradeRetire || (len(only) > 0 && !only[a.Origin.ID]) {
+			continue
+		}
+		tr, err := prometheus.TranslateDashboard(a, prometheus.Options{Names: namer, Step: f.step})
+		if err != nil {
+			return err
+		}
+		defaults := map[string]string{}
+		for _, v := range a.Variables {
+			defaults[v.Name] = v.Default
+		}
+		var walk func([]prometheus.TranslatedPanel)
+		walk = func(tps []prometheus.TranslatedPanel) {
+			for _, tp := range tps {
+				walk(tp.Children)
+				for _, t := range tp.Result.Targets {
+					pr := PanelReport{Dashboard: a.Title, Panel: tp.Panel.Title, Ref: t.Ref, PromQL: substitutePromQL(t.Expr, defaults)}
+					ddq, ok := datadogTarget(tp.Panel, t)
+					if !ok {
+						pr.Error, pr.Result.Status = "no Datadog query for the target", parity.StatusUnproven
+					} else {
+						pr.Datadog = substituteDatadog(ddq, defaults)
+						old, err1 := dd.QueryRange(ctx, pr.Datadog, w.Start, w.End, f.step)
+						nw, err2 := prom.QueryRange(ctx, pr.PromQL, w.Start, w.End, f.step)
+						switch {
+						case err1 != nil:
+							pr.Error, pr.Result.Status = err1.Error(), parity.StatusUnproven
+						case err2 != nil:
+							pr.Error, pr.Result.Status = err2.Error(), parity.StatusUnproven
+						default:
+							pr.Result = parity.ComparePanel(promLabelNames(old), nw, rule)
+						}
+					}
+					statuses = append(statuses, parity.Check{Status: pr.Result.Status})
+					rep.Panels = append(rep.Panels, pr)
+				}
+			}
+		}
+		walk(tr.Panels)
+	}
+	if len(rep.Panels) == 0 {
+		return errors.New("no translated panel targets to compare")
+	}
+	rep.Status = parity.Overall(statuses)
+	counts := map[parity.Status]int{}
+	for _, p := range rep.Panels {
+		counts[p.Result.Status]++
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Panel parity %s to %s: %d pass, %d fail, %d unproven of %d panel queries\n",
+		w.Start.Format(time.RFC3339), w.End.Format(time.RFC3339), counts[parity.StatusPass], counts[parity.StatusFail], counts[parity.StatusUnproven], len(rep.Panels))
+	for _, p := range rep.Panels {
+		if p.Result.Status == parity.StatusPass {
+			continue
+		}
+		why := p.Result.Reason
+		if p.Error != "" {
+			why = p.Error
+		}
+		fmt.Fprintf(&b, "  %-9s %s / %s [%s]: median %.1f%%, coverage %.0f%%: %s\n", p.Result.Status, p.Dashboard, p.Panel, p.Ref,
+			p.Result.MedianRelDiff*100, p.Result.Coverage*100, why)
+	}
+	if _, err := io.WriteString(out, b.String()); err != nil {
+		return err
+	}
+	if f.jsonOut != "" {
+		data, err := json.MarshalIndent(rep, "", "  ")
+		if err != nil {
+			return err
+		}
+		if err := writeFile(f.jsonOut, append(data, '\n')); err != nil {
+			return err
+		}
+	}
+	if rep.Status == parity.StatusFail {
+		return errors.New("panel parity failed")
+	}
+	return nil
+}
+
+// namerFor builds the metric namer translate uses, so panel queries match
+// the translated dashboards.
+func namerFor(set *mapping.Set, vendor, strategy string) (prometheus.NameMapper, error) {
+	if set == nil {
+		var err error
+		if set, err = mapping.NewSet(); err != nil {
+			return nil, err
+		}
+	}
+	return set.Namer(vendor, mapping.Strategy(strategy), prometheus.SanitisingMapper{})
+}
+
+// promLabelNames renames Datadog series labels as the translator names
+// them (k8s-pod becomes k8s_pod), so both sides pair by the same keys.
+func promLabelNames(ss []backend.Series) []backend.Series {
+	out := make([]backend.Series, len(ss))
+	for i, s := range ss {
+		l := make(map[string]string, len(s.Labels))
+		for k, v := range s.Labels {
+			l[prometheus.LabelName(k)] = v
+		}
+		out[i] = backend.Series{Labels: l, Points: s.Points}
+	}
+	return out
+}

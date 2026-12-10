@@ -25,10 +25,19 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `make dashboards-lint` (`percli lint` with the pinned plugin schemas) and `scripts/grafana-import.sh` (imports into a Grafana and reads back).
 - `opsmk assess`: estate size, grades, automatic share, retire candidates and an effort estimate, as text or JSON (`internal/assess`).
 - Usage CSV accepts the `kind,id,last_used[,source]` layout of an audit-trail export.
-- `make lab-up`, `lab-down`, `lab-verify` targets.
+- Parity (M3): `opsmk parity ingest` (step 0: canary, exporter counters, top-N series, rejection scan), `opsmk parity alerts` (Datadog monitor events against rule evaluation on the open backend; `--tests` writes `promtool test rules` cases for unproven alerts, `internal/parity/promtest`), `opsmk parity panels` (series comparison with documented tolerances). Query clients in `internal/parity/backend`.
+- Lab parity setup: a `prometheus-vendor` backend, parity overlays and env files, and `lab/scripts/parity-gate.sh`.
+- `opsmk prune`: marks idle assets retire in a new snapshot; `opsmk translate` reports retired assets for sign-off instead of translating them.
+- `make lab-up`, `lab-down`, `lab-verify`, `promtool-test` targets.
 
 ### Fixed
 
+- `opsmk parity alerts` compares a multi-alert group by group (a firing for one host never matches another's), applies `for:` to each alert instance, seeds each group's state from the 7 days before the window, and reports a monitor with no events as unproven instead of failed.
+- `opsmk parity alerts` splits long range queries so the default 14-day window at a 1-minute step stays within Prometheus's 11,000-point limit.
+- `opsmk parity ingest`: an earlier canary run (`--run`) is measured against the vendor side's sample count; send and enqueue failures are queried separately, so neither hides the other; the top-N check counts the other side within the same `--match` selector.
+- `opsmk parity panels` renames Datadog label names as the translator does, pairs a lone series with different labels only when one side is unlabelled, skips dashboards retired by prune, and escapes template-variable defaults for the quoted PromQL string.
+- `opsmk translate` removes the files a previous run in the same folder wrote and this run does not (a dashboard retired by prune, the rule file once no monitor is left), using a manifest (`.opsmk-generated.json`); files it did not write are kept.
+- `lab/scripts/parity-gate.sh` requires the clean run to pass all four ingest checks, not merely to avoid failing.
 - Links back to the original assets follow the extracted Datadog site (for example `app.datadoghq.eu`, `us3.datadoghq.com`) instead of always pointing at the US site.
 - The Markdown fidelity summary enforces a document-wide size budget (titles and notes are clipped, the note-code table is capped), so it fits a pull-request description whatever the estate.
 - `lab/ddseed`: generated monitors' thresholds now agree with their queries (the corpus's deliberate mismatches and generic thresholds were rejected by the monitor API); composites carry no thresholds and anomaly monitors get `threshold_windows`.

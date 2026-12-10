@@ -1,0 +1,13 @@
+# Stand-in for the vendor side in parity work (overlay-parity*.yaml): receives
+# the vendor metrics branch over OTLP. It scrapes nothing.
+global:
+  scrape_interval: 15s
+
+otlp:
+  promote_resource_attributes:
+    - service.namespace
+    - deployment.environment.name
+
+storage:
+  tsdb:
+    out_of_order_time_window: 10m

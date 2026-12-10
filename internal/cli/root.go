@@ -38,7 +38,7 @@ dashboards and OpenSLO, not to any one paid platform.`,
 		extractCmd(),
 		translateCmd(),
 		assessCmd(),
-		stub("prune", "Mark assets for retirement from usage evidence", "M3"),
+		pruneCmd(),
 		parityCmd(),
 		stub("collector-config", "Generate an OpenTelemetry Collector dual-write config", "M4"),
 		stub("check", "Offline CI check of a migration repo (manifest, grades, parity evidence)", "M4"),
@@ -54,9 +54,9 @@ func parityCmd() *cobra.Command {
 		Short: "Prove migrated assets behave like the originals",
 	}
 	p.AddCommand(
-		stub("ingest", "Step 0: prove both backends hold the same data", "M3"),
-		stub("alerts", "Compare old and new alert firings over a window", "M3"),
-		stub("panels", "Compare dashboard panel series on both backends", "M3"),
+		parityIngestCmd(),
+		parityAlertsCmd(),
+		parityPanelsCmd(),
 		stub("slo", "Compare error-budget consumption", "M5"),
 	)
 	return p

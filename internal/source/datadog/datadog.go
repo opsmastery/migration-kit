@@ -358,3 +358,15 @@ type SLO struct {
 		Timeframe string  `json:"timeframe"`
 	} `json:"thresholds,omitempty"`
 }
+
+// BaseURL is the API base URL for a Datadog site (default datadoghq.com).
+func BaseURL(site string) (string, error) {
+	site = strings.TrimSpace(site)
+	if site == "" {
+		site = DefaultSite
+	}
+	if strings.ContainsAny(site, "/:@?# ") {
+		return "", fmt.Errorf("datadog: invalid site %q (want a host name such as datadoghq.eu)", site)
+	}
+	return "https://api." + site, nil
+}

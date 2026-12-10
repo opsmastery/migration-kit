@@ -3,10 +3,13 @@ package cli
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"path"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -26,6 +29,10 @@ const (
 	reportHTML   = "report/fidelity.html"
 	reportMD     = "report/fidelity.md"
 	unmappedJSON = "report/unmapped-metrics.json"
+	// manifestFile lists the files the last run wrote, so the next run can
+	// remove the ones it no longer produces (a dashboard retired by prune,
+	// the rule file once no monitor is left).
+	manifestFile = ".opsmk-generated.json"
 )
 
 type translateFlags struct {
@@ -145,10 +152,16 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 			data []byte
 		}{d.GrafanaFile, d.Grafana})
 	}
+	written := make([]string, 0, len(files))
 	for _, file := range files {
 		if err := writeFile(filepath.Join(f.out, filepath.FromSlash(file.path)), file.data); err != nil {
 			return err
 		}
+		written = append(written, file.path)
+	}
+	removed, err := removeStale(f.out, written, len(out.RuleFile) == 0)
+	if err != nil {
+		return err
 	}
 
 	c := out.Report.Coverage
@@ -167,6 +180,9 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 	fmt.Fprintf(&b, "Metric names: %d with no mapping, %d mapped but needing a query transform (mappings: %s).\n", unknown, transform, source)
 	for _, s := range out.Skipped {
 		fmt.Fprintf(&b, "Skipped %d %s asset(s): %s.\n", s.Count, s.Kind, s.Reason)
+	}
+	if len(removed) > 0 {
+		fmt.Fprintf(&b, "Removed %d file(s) the previous run wrote and this one does not: %s.\n", len(removed), strings.Join(removed, ", "))
 	}
 	fmt.Fprintf(&b, "Wrote %s. Open %s to review.\n", f.out, filepath.Join(f.out, filepath.FromSlash(reportHTML)))
 	_, err = io.WriteString(stdout, b.String())
@@ -228,4 +244,68 @@ func writeFile(path string, data []byte) error {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil
+}
+
+// generatedDirs are the output folders translate writes into; a manifest
+// entry outside them is never removed.
+var generatedDirs = []string{"prometheus/", "grafana/", "perses/", "report/"}
+
+// removeStale deletes the files the previous run's manifest lists that this
+// run did not write, then records this run's files. Only files translate
+// wrote itself are removed: a folder without a manifest (written by an
+// older opsmk) keeps its files, except the fixed rule-file path when this
+// run has no monitors.
+func removeStale(out string, written []string, noRules bool) ([]string, error) {
+	now := map[string]bool{}
+	for _, p := range written {
+		now[p] = true
+	}
+	var prev []string
+	if data, err := os.ReadFile(filepath.Join(out, manifestFile)); err == nil {
+		if err := json.Unmarshal(data, &prev); err != nil {
+			return nil, fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
+		}
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	if noRules {
+		prev = append(prev, rulesFile)
+	}
+	var removed []string
+	seen := map[string]bool{}
+	for _, p := range prev {
+		if now[p] || seen[p] || !ownedPath(p) {
+			continue
+		}
+		seen[p] = true
+		err := os.Remove(filepath.Join(out, filepath.FromSlash(p)))
+		switch {
+		case err == nil:
+			removed = append(removed, p)
+		case !errors.Is(err, os.ErrNotExist):
+			return nil, fmt.Errorf("remove stale %s: %w", p, err)
+		}
+	}
+	sort.Strings(removed)
+	list := append([]string(nil), written...)
+	sort.Strings(list)
+	data, err := json.MarshalIndent(list, "", "  ")
+	if err != nil {
+		return nil, err
+	}
+	return removed, writeFile(filepath.Join(out, manifestFile), append(data, '\n'))
+}
+
+// ownedPath reports whether p is a clean relative path inside one of the
+// folders translate writes.
+func ownedPath(p string) bool {
+	if p == "" || path.IsAbs(p) || path.Clean(p) != p || strings.HasPrefix(p, "../") || strings.Contains(p, "\\") {
+		return false
+	}
+	for _, d := range generatedDirs {
+		if strings.HasPrefix(p, d) {
+			return true
+		}
+	}
+	return false
 }

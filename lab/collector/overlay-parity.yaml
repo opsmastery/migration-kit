@@ -1,0 +1,14 @@
+# Overlay for parity work without a vendor account: the vendor metrics branch
+# goes to a second Prometheus (prometheus-vendor in compose.backends.yaml), so
+# both sides can be queried. Metrics stay cumulative on this branch, because
+# Prometheus needs cumulative; a real delta vendor keeps cumulativetodelta.
+exporters:
+  otlphttp/metrics-vendor:
+    metrics_endpoint: http://prometheus-vendor:9090/api/v1/otlp/v1/metrics
+
+service:
+  pipelines:
+    metrics/vendor:
+      receivers: [forward/metrics-vendor]
+      processors: [batch]
+      exporters: [otlphttp/metrics-vendor]

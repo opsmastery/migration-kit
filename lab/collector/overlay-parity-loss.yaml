@@ -1,0 +1,24 @@
+# overlay-parity plus injected loss: the open branch drops the canary series
+# 40 to 49 (a fifth of the default 50), so "opsmk parity ingest" must fail.
+# Used by lab/scripts/parity-gate.sh.
+exporters:
+  otlphttp/metrics-vendor:
+    metrics_endpoint: http://prometheus-vendor:9090/api/v1/otlp/v1/metrics
+
+processors:
+  filter/injected-loss:
+    error_mode: ignore
+    metrics:
+      datapoint:
+        - 'metric.name == "opsmk_canary" and IsMatch(attributes["series"], "^4[0-9]$")'
+
+service:
+  pipelines:
+    metrics/open:
+      receivers: [forward/metrics-open]
+      processors: [filter/injected-loss, batch]
+      exporters: [otlphttp/metrics-open]
+    metrics/vendor:
+      receivers: [forward/metrics-vendor]
+      processors: [batch]
+      exporters: [otlphttp/metrics-vendor]

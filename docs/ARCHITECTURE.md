@@ -30,6 +30,8 @@ Verify has two stages. Asset parity is meaningless until both backends are shown
 | `internal/target` | One writer per output format: `prometheus` (rules and panel queries), `perses`, `grafana` |
 | `internal/prune` | Usage evidence and retire candidates |
 | `internal/parity` | Ingest, alert, panel and SLO comparison |
+| `internal/parity/backend` | Query clients: Prometheus API, Datadog metrics query and monitor events (read-only) |
+| `internal/parity/promtest` | `promtool test rules` generator for alerts that never fired, evaluated in process |
 | `internal/assess` | Estate assessment: counts, grades, retire candidates, effort model |
 | `internal/report` | Fidelity report as JSON, offline HTML and pull-request Markdown; parity report later |
 | `internal/translate` | Snapshot to rules and reports: runs mapping, writer and report together, with no I/O |
