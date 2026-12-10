@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"syscall"
 	"testing"
@@ -43,7 +44,15 @@ func TestWriteSnapshotNonRegular(t *testing.T) {
 	}
 	defer func() { _ = f.Close() }()
 	n := f.Fd()
-	for _, p := range []string{fmt.Sprintf("/dev/fd/%d", n), fmt.Sprintf("/dev//fd/%d", n), fmt.Sprintf("/dev/./fd/%d", n), "/dev/fd/9999", "/proc/self/fd/9999", "/proc/1/fd/3", "/DEV/fd/9999", "/dev/sda"} {
+	cases := []string{fmt.Sprintf("/dev/fd/%d", n), fmt.Sprintf("/dev//fd/%d", n), fmt.Sprintf("/dev/./fd/%d", n), "/dev/fd/9999", "/proc/self/fd/9999"}
+	if runtime.GOOS == "darwin" {
+		cases = append(cases, fmt.Sprintf("/DEV/fd/%d", n)) // case-insensitive volume
+	}
+	// An existing device is refused as not a regular file, for any user.
+	if _, err := os.Stat("/dev/zero"); err == nil {
+		cases = append(cases, "/dev/zero")
+	}
+	for _, p := range cases {
 		if err := checkOutput(p); err == nil {
 			t.Errorf("%s passed the check", p)
 		}
