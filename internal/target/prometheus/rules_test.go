@@ -9,10 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/prometheus/common/model"
-	"github.com/prometheus/prometheus/model/rulefmt"
-	"github.com/prometheus/prometheus/promql/parser"
-
 	"github.com/opsmastery/migration-kit/internal/ir"
 	"github.com/opsmastery/migration-kit/internal/lang"
 )
@@ -89,7 +85,7 @@ func TestGoldenIsValidPrometheus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	groups, errs := rulefmt.Parse(data, false, model.LegacyValidation)
+	groups, errs := ParseRuleFile(data)
 	if len(errs) > 0 {
 		t.Fatalf("rulefmt: %v", errs)
 	}
@@ -97,7 +93,7 @@ func TestGoldenIsValidPrometheus(t *testing.T) {
 	for _, g := range groups.Groups {
 		for _, r := range g.Rules {
 			n++
-			if _, err := parser.ParseExpr(r.Expr); err != nil {
+			if _, err := promParser.ParseExpr(r.Expr); err != nil {
 				t.Errorf("rule %s: %v", r.Alert, err)
 			}
 		}
@@ -166,7 +162,7 @@ func TestWriteRulesWarningRule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	groups, errs := rulefmt.Parse(res.RuleFile, false, model.LegacyValidation)
+	groups, errs := ParseRuleFile(res.RuleFile)
 	if len(errs) > 0 {
 		t.Fatal(errs)
 	}
@@ -215,7 +211,7 @@ func TestWriteRulesEmpty(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, errs := rulefmt.Parse(res.RuleFile, false, model.LegacyValidation); len(errs) > 0 {
+	if _, errs := ParseRuleFile(res.RuleFile); len(errs) > 0 {
 		t.Errorf("empty rule file invalid: %v\n%s", errs, res.RuleFile)
 	}
 }

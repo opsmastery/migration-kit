@@ -10,8 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/prometheus/common/model"
-	"github.com/prometheus/prometheus/model/rulefmt"
 	"gopkg.in/yaml.v3"
 
 	"github.com/opsmastery/migration-kit/internal/ir"
@@ -92,7 +90,7 @@ func runPromQLCase(t *testing.T, c promqlCase) {
 		t.Errorf("writer notes = %v, want %v", gotNotes, wantNotes)
 	}
 
-	groups, errs := rulefmt.Parse(res.RuleFile, false, model.LegacyValidation)
+	groups, errs := prometheus.ParseRuleFile(res.RuleFile)
 	if len(errs) > 0 {
 		t.Fatalf("rule file invalid: %v", errs)
 	}

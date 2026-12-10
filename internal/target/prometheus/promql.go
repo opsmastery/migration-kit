@@ -18,6 +18,11 @@ import (
 	"github.com/opsmastery/migration-kit/internal/ir"
 )
 
+// promParser parses PromQL with the default function set. Prometheus 3.x
+// (v0.316) replaced the package-level parser.ParseExpr with a Parser built
+// from options; it holds no state between calls.
+var promParser = parser.NewParser(parser.Options{})
+
 // Note codes written by the PromQL writer.
 const (
 	NoteMetricNameUnmapped     = "METRIC_NAME_UNMAPPED"
@@ -556,7 +561,7 @@ func binaryExpr(op parser.ItemType, lhs, rhs parser.Expr, bothVectors bool) *par
 // structure. A mismatch is a writer bug.
 func finish(expr parser.Expr) (string, error) {
 	out := expr.String()
-	back, err := parser.ParseExpr(out)
+	back, err := promParser.ParseExpr(out)
 	if err != nil {
 		return "", fmt.Errorf("prometheus: writer produced invalid PromQL %q: %w", out, err)
 	}
