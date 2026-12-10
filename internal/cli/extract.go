@@ -7,6 +7,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -27,15 +29,23 @@ Credentials are read from the environment, never from flags:
            for example datadoghq.eu or us5.datadoghq.com`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return extractRun(cmd.Context(), sourceName, output, cmd.OutOrStdout())
+			out := cmd.OutOrStdout()
+			if _, ok := streamTarget(output); ok {
+				out = cmd.ErrOrStderr() // keep standard output for the snapshot
+			}
+			return extractRun(cmd.Context(), sourceName, output, out)
 		},
 	}
 	cmd.Flags().StringVar(&sourceName, "source", "datadog", "source system to extract from (datadog)")
-	cmd.Flags().StringVarP(&output, "output", "o", "snapshot.json", "file to write the snapshot to (- for standard output)")
+	cmd.Flags().StringVarP(&output, "output", "o", "snapshot.json", "file to write the snapshot to, owner-only (- for standard output, where a redirect's permissions are up to you)")
 	return cmd
 }
 
 func extractRun(ctx context.Context, sourceName, output string, out io.Writer) error {
+	// Before any API call, so a bad path fails at once.
+	if err := checkOutput(output); err != nil {
+		return err
+	}
 	switch sourceName {
 	case "datadog":
 		return extractDatadog(ctx, output, out)
@@ -80,22 +90,14 @@ func extractDatadog(ctx context.Context, output string, out io.Writer) error {
 // to a temporary file in the same folder renamed into place, so a failed
 // write never leaves a partial snapshot under the output name.
 func writeSnapshot(output string, snapshot any) error {
-	// Standard output and error are written through the process's own
-	// descriptors, never opened by name, so redirection works whatever
-	// they point to.
-	switch output {
-	case "-", "/dev/stdout":
-		return encodeSnapshot(os.Stdout, snapshot)
-	case "/dev/stderr":
-		return encodeSnapshot(os.Stderr, snapshot)
+	if f, ok := streamTarget(output); ok {
+		return encodeSnapshot(f, snapshot)
 	}
-	// Anything else that exists must be a regular file: a symlink, FIFO
-	// or device, perhaps planted in a shared folder, is refused rather
-	// than followed. The write goes to a temporary file renamed over the
-	// name, and a rename replaces the entry itself, never writing through
-	// a link swapped in after this check.
-	if fi, err := os.Lstat(output); err == nil && !fi.Mode().IsRegular() {
-		return fmt.Errorf("write snapshot: %s is not a regular file (%s); pass a file path, or - for standard output", output, fi.Mode().Type())
+	if output == os.DevNull {
+		return encodeSnapshot(io.Discard, snapshot)
+	}
+	if err := checkOutput(output); err != nil {
+		return err
 	}
 	f, err := os.CreateTemp(filepath.Dir(output), "."+filepath.Base(output)+".tmp-*")
 	if err != nil {
@@ -114,6 +116,42 @@ func writeSnapshot(output string, snapshot any) error {
 	}
 	if err := os.Rename(tmp, output); err != nil {
 		return fmt.Errorf("write snapshot: %w", err)
+	}
+	return nil
+}
+
+// streamTarget returns the open descriptor an output names: "-",
+// /dev/stdout, /dev/stderr, /dev/fd/N or /proc/self/fd/N (what a shell's
+// >(...) passes). These are written through the descriptor, never opened by
+// name, so redirection works whatever they point to.
+func streamTarget(output string) (*os.File, bool) {
+	switch output {
+	case "-", "/dev/stdout":
+		return os.Stdout, true
+	case "/dev/stderr":
+		return os.Stderr, true
+	}
+	for _, prefix := range []string{"/dev/fd/", "/proc/self/fd/"} {
+		if rest, ok := strings.CutPrefix(output, prefix); ok {
+			if n, err := strconv.Atoi(rest); err == nil && n >= 0 {
+				return os.NewFile(uintptr(n), output), true
+			}
+		}
+	}
+	return nil, false
+}
+
+// checkOutput refuses an output that exists and is not a regular file: a
+// symlink, FIFO or device, perhaps planted in a shared folder, is refused
+// rather than followed. The write goes to a temporary file renamed over
+// the name, and a rename replaces the entry itself, never writing through a
+// link swapped in after this check.
+func checkOutput(output string) error {
+	if _, ok := streamTarget(output); ok || output == os.DevNull {
+		return nil
+	}
+	if fi, err := os.Lstat(output); err == nil && !fi.Mode().IsRegular() {
+		return fmt.Errorf("output %s is not a regular file (%s); pass a file path, or - for standard output", output, fi.Mode().Type())
 	}
 	return nil
 }
