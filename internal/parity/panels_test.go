@@ -106,7 +106,7 @@ func TestSmoothTrailingBurst(t *testing.T) {
 	}
 	rule := DefaultPanelRule
 	rule.Step = time.Minute
-	smoothed := SmoothTrailing([]backend.Series{ref}, time.Minute, 4, t0)
+	smoothed := SmoothTrailing([]backend.Series{ref}, time.Minute, 4, t0, t0.Add(59*time.Minute))
 	if len(smoothed[0].Points) != 60 || !smoothed[0].Points[0].T.Equal(t0) {
 		t.Fatalf("smoothed: %d points from %s", len(smoothed[0].Points), smoothed[0].Points[0].T)
 	}
@@ -128,8 +128,13 @@ func TestSmoothTrailingBurst(t *testing.T) {
 func TestSmoothTrailingGaps(t *testing.T) {
 	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	ref := backend.Series{Points: []backend.Point{{T: t0.Add(30 * time.Minute), V: 90}}}
-	got := SmoothTrailing([]backend.Series{ref}, time.Minute, 4, t0)
-	if len(got[0].Points) != 1 || got[0].Points[0].V != 22.5 {
-		t.Errorf("sparse burst: %+v, want 22.5", got[0].Points)
+	got := SmoothTrailing([]backend.Series{ref}, time.Minute, 4, t0, t0.Add(time.Hour))
+	if len(got[0].Points) != 4 || !got[0].Points[0].T.Equal(t0.Add(30*time.Minute)) {
+		t.Fatalf("sparse burst: %+v, want 22.5 at 00:30 to 00:33", got[0].Points)
+	}
+	for _, p := range got[0].Points {
+		if p.V != 22.5 {
+			t.Errorf("sparse burst: %+v, want 22.5 at 00:30 to 00:33", got[0].Points)
+		}
 	}
 }

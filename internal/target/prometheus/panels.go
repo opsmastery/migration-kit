@@ -131,7 +131,7 @@ func TranslatePanel(p ir.Panel, opts Options) PanelResult {
 			}
 		}
 		grades = append(grades, g)
-		rng, rollup := smoothable(promql, notes)
+		rng, rollup := smoothable(promql, notes, opts.withDefaults().Step)
 		res.Targets = append(res.Targets, PanelTarget{Ref: j.ref, Legend: j.legend, Expr: promql, Labels: lbls, Range: rng, RangeRollup: rollup})
 	}
 	worst, err := grade.Worst(grades...)
@@ -280,11 +280,12 @@ func TranslateDashboard(a ir.Asset, opts Options) (DashboardResult, error) {
 const NotePanelGrades = "PANEL_GRADES"
 
 // smoothable reports the widened range of a target that is a single
-// counter read, rate(x[R]) or rate(x[R]) * step (the count per step),
+// counter read, rate(x[R]) or rate(x[R]) * step seconds (the count per
+// step; any other constant is not smoothed),
 // under any aggregations, and the Datadog rollup that matches its
 // per-step value: sum for a count, avg for a rate. Anything else returns
 // zero: the mean of a ratio or of a gauge mix is not what PromQL computes.
-func smoothable(promql string, notes []ir.Note) (time.Duration, string) {
+func smoothable(promql string, notes []ir.Note, step time.Duration) (time.Duration, string) {
 	widened := false
 	for _, n := range notes {
 		widened = widened || n.Code == NoteCounterRangeWidened
@@ -312,7 +313,7 @@ func smoothable(promql string, notes []ir.Note) (time.Duration, string) {
 			if scaled || x.Op != parser.MUL {
 				return 0, ""
 			}
-			if _, ok := x.RHS.(*parser.NumberLiteral); !ok {
+			if n, ok := x.RHS.(*parser.NumberLiteral); !ok || n.Val != step.Seconds() {
 				return 0, ""
 			}
 			scaled, e = true, x.LHS

@@ -199,7 +199,7 @@ func panelsRun(ctx context.Context, f panelsFlags, out io.Writer, getenv func(st
 						pr.Error, pr.Result.Status = "no Datadog query for the target", parity.StatusUnproven
 					} else {
 						pr.Datadog = substituteDatadog(ddq, defaults)
-						if t.Range > f.step && t.Range%f.step != 0 {
+						if t.Range > f.step && t.Range%f.step != 0 && len(tp.Panel.Formulas) == 0 && !strings.Contains(pr.Datadog, ".rollup(") {
 							pr.Error = fmt.Sprintf("the translated read averages over %s, not a whole number of %s steps; rerun with a --step that divides it", t.Range, f.step)
 							pr.Result.Status = parity.StatusUnproven
 							statuses = append(statuses, parity.Check{Status: pr.Result.Status})
@@ -211,14 +211,17 @@ func panelsRun(ctx context.Context, f panelsFlags, out io.Writer, getenv func(st
 						// steps, fetching the steps before the window that
 						// the first points need.
 						k := 1
-						if t.Range > f.step {
+						// Only a plain query with no rollup of its own: a
+						// formula has no single place to pin, and a rollup
+						// sets an interval other than the step.
+						if t.Range > f.step && len(tp.Panel.Formulas) == 0 && !strings.Contains(pr.Datadog, ".rollup(") {
 							k = int(t.Range / f.step)
 							pr.Datadog = fmt.Sprintf("%s.rollup(%s, %d)", pr.Datadog, t.RangeRollup, int(f.step.Seconds()))
 							pr.SmoothedOver = t.Range.String()
 						}
 						old, err1 := dd.QueryRange(ctx, pr.Datadog, w.Start.Add(-time.Duration(k-1)*f.step), w.End, f.step)
 						if err1 == nil && k > 1 {
-							old = parity.SmoothTrailing(old, f.step, k, w.Start)
+							old = parity.SmoothTrailing(old, f.step, k, w.Start, w.End)
 						}
 						nw, err2 := prom.QueryRange(ctx, pr.PromQL, w.Start, w.End, f.step)
 						switch {
