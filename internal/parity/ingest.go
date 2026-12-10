@@ -121,8 +121,12 @@ func CheckCounters(ctx context.Context, q backend.Querier, exporters []string, w
 	var since time.Time
 	if up, err := instant(ctx, q, `min(otelcol_process_uptime)`, w.End); err == nil {
 		v, ok := last(up)["{}"]
-		if ok {
-			since = w.End.Add(-time.Duration(v * float64(time.Second)))
+		// The start from the uptime sample's own time: the value at w.End
+		// can be a scrape interval old.
+		if st, err := instant(ctx, q, `max(timestamp(otelcol_process_uptime) - otelcol_process_uptime)`, w.End); err == nil {
+			if t, ok := last(st)["{}"]; ok && t > 0 {
+				since = time.Unix(0, int64(t*float64(time.Second)))
+			}
 		}
 		if ok && v < w.End.Sub(w.Start).Seconds()+RestartMargin.Seconds() {
 			c.Status = StatusUnproven
