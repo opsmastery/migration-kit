@@ -114,7 +114,7 @@ func TestWriteRulesGrades(t *testing.T) {
 		notes []string // writer notes only, after the reader's
 	}{
 		"101": {ir.GradeApproximate, []string{unmapped, gauge, sub}},
-		"102": {ir.GradeApproximate, []string{counter, unmapped, NoteNoDataNotTranslated, sub}},
+		"102": {ir.GradeApproximate, []string{counter, NoteCounterRangeWidened, unmapped, NoteNoDataNotTranslated, sub}},
 		"103": {ir.GradeApproximate, []string{unmapped, gauge, NoteThresholdMismatch, sub}},
 		"104": {ir.GradeManual, []string{NoteUnsupportedFunction}},
 		"105": {ir.GradeManual, nil}, // reader already manual; nothing added

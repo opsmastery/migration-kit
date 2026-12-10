@@ -65,7 +65,7 @@
         "spec": {
           "display": {
             "name": "frontend error ratio",
-            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED"
+            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED, COUNTER_RANGE_WIDENED"
           },
           "plugin": {
             "kind": "TimeSeriesChart",
@@ -78,7 +78,7 @@
                 "plugin": {
                   "kind": "PrometheusTimeSeriesQuery",
                   "spec": {
-                    "query": "100 * sum(increase(trace_http_request_errors{env=~\"$env\",service=\"frontend\"}[1m])) / sum(increase(trace_http_request_hits{env=~\"$env\",service=\"frontend\"}[1m]))",
+                    "query": "100 * sum(rate(trace_http_request_errors{env=~\"$env\",service=\"frontend\"}[4m]) * 60) / sum(rate(trace_http_request_hits{env=~\"$env\",service=\"frontend\"}[4m]) * 60)",
                     "seriesNameFormat": "100 * a / b"
                   }
                 }
@@ -92,7 +92,7 @@
         "spec": {
           "display": {
             "name": "trace.http.request.hits rate",
-            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED"
+            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED, COUNTER_RANGE_WIDENED"
           },
           "plugin": {
             "kind": "StatChart",
@@ -107,7 +107,7 @@
                 "plugin": {
                   "kind": "PrometheusTimeSeriesQuery",
                   "spec": {
-                    "query": "sum(rate(trace_http_request_hits{env=~\"$env\",service=\"frontend\"}[1m]))"
+                    "query": "sum(rate(trace_http_request_hits{env=~\"$env\",service=\"frontend\"}[4m]))"
                   }
                 }
               }

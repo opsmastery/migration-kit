@@ -38,14 +38,14 @@ groups:
           opsmk_notes: METRIC_NAME_UNMAPPED,METRIC_TYPE_ASSUMED_GAUGE,QUERY_PARSED_UNVERIFIED,TIME_AGG_SUBQUERY
           summary: High CPU on prod hosts
       - alert: 5xx_spike_102
-        expr: sum_over_time((sum(increase(http_requests{status="500"}[1m])))[10m:1m]) > 100
+        expr: sum_over_time((sum(rate(http_requests{status="500"}[4m]) * 60))[10m:1m]) > 100
         labels:
           opsmk_grade: approximate
           opsmk_source: datadog
           opsmk_source_id: "102"
           severity: critical
         annotations:
-          opsmk_notes: COUNTER_ASSUMED,METRIC_NAME_UNMAPPED,NO_DATA_ALERT_NOT_TRANSLATED,QUERY_PARSED_UNVERIFIED,TIME_AGG_SUBQUERY
+          opsmk_notes: COUNTER_ASSUMED,COUNTER_RANGE_WIDENED,METRIC_NAME_UNMAPPED,NO_DATA_ALERT_NOT_TRANSLATED,QUERY_PARSED_UNVERIFIED,TIME_AGG_SUBQUERY
           summary: 5xx spike
       - alert: Error_ratio_103
         expr: max_over_time(((sum(errors) - sum(retries)) / sum(requests) * 100)[15m:1m]) >= 5
