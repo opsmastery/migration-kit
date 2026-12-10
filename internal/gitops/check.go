@@ -112,6 +112,19 @@ func Check(root string, p Policy) (Result, error) {
 	return c.res, nil
 }
 
+// listed checks that a file the report lists for an asset exists. The
+// report may come from an untrusted pull request, so a path that leaves
+// the repository is an error and is never opened.
+func (c *checker) listed(p, kind, id string) {
+	if !filepath.IsLocal(filepath.FromSlash(p)) {
+		c.add(SevError, p, "the report lists a path outside the repository for %s %s", kind, id)
+		return
+	}
+	if _, ok := c.read(p); !ok {
+		c.add(SevError, p, "missing: the report lists it for %s %s", kind, id)
+	}
+}
+
 func (c *checker) read(rel string) ([]byte, bool) {
 	data, err := os.ReadFile(filepath.Join(c.root, filepath.FromSlash(rel)))
 	if err != nil {
@@ -224,9 +237,7 @@ func (c *checker) dashboards(rep report.Fidelity) {
 			if p == "" {
 				continue
 			}
-			if _, ok := c.read(p); !ok {
-				c.add(SevError, p, "missing: the report lists it for dashboard %s", r.ID)
-			}
+			c.listed(p, "dashboard", r.ID)
 		}
 	}
 	for _, dir := range []string{PersesDir, GrafanaDir} {
@@ -270,9 +281,7 @@ func (c *checker) slos(rep report.Fidelity) {
 			if p = strings.TrimSpace(p); p == "" {
 				continue
 			}
-			if _, ok := c.read(p); !ok {
-				c.add(SevError, p, "missing: the report lists it for SLO %s", r.ID)
-			}
+			c.listed(p, "SLO", r.ID)
 		}
 	}
 	files, _ := filepath.Glob(filepath.Join(c.root, OpenSLODir, "*.y*ml"))

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -66,10 +67,25 @@ func extractDatadog(ctx context.Context, output string, out io.Writer) error {
 		return fmt.Errorf("extract from Datadog: %w", err)
 	}
 
-	f, err := os.Create(output)
+	if err := writeSnapshot(output, snapshot); err != nil {
+		return err
+	}
+
+	_, _ = fmt.Fprintf(out, "Extracted %d assets from Datadog to %s\n", len(snapshot.Assets), output)
+	return nil
+}
+
+// writeSnapshot writes the snapshot owner-only (0600: it holds the full
+// configuration of the account's monitors, including notification text),
+// to a temporary file in the same folder renamed into place, so a failed
+// write never leaves a partial snapshot under the output name.
+func writeSnapshot(output string, snapshot any) error {
+	f, err := os.CreateTemp(filepath.Dir(output), "."+filepath.Base(output)+".tmp-*")
 	if err != nil {
 		return fmt.Errorf("create output file: %w", err)
 	}
+	tmp := f.Name()
+	defer func() { _ = os.Remove(tmp) }() // a no-op once renamed
 	enc := json.NewEncoder(f)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(snapshot); err != nil {
@@ -79,7 +95,8 @@ func extractDatadog(ctx context.Context, output string, out io.Writer) error {
 	if err := f.Close(); err != nil {
 		return fmt.Errorf("write snapshot: %w", err)
 	}
-
-	_, _ = fmt.Fprintf(out, "Extracted %d assets from Datadog to %s\n", len(snapshot.Assets), output)
+	if err := os.Rename(tmp, output); err != nil {
+		return fmt.Errorf("write snapshot: %w", err)
+	}
 	return nil
 }

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -293,5 +294,30 @@ func TestSLOFiles(t *testing.T) {
 		if !strings.Contains(got, want) {
 			t.Errorf("no finding %q in:\n%s", want, got)
 		}
+	}
+}
+
+// The report can come from an untrusted pull request: a listed path that
+// leaves the repository is an error and is never opened.
+func TestListedPathOutsideRepo(t *testing.T) {
+	dir := repo(t)
+	p := filepath.Join(dir, filepath.FromSlash(ReportFile))
+	data, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	re := regexp.MustCompile(`"translation": "perses/[^"]*"`)
+	if !re.Match(data) {
+		t.Fatal("no Perses translation in the report")
+	}
+	if err := os.WriteFile(p, re.ReplaceAll(data, []byte(`"translation": "../../outside.json"`)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Check(dir, Policy{MaxManual: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(errorsOf(r), "\n"); !strings.Contains(got, "outside the repository") {
+		t.Errorf("no outside-path finding in:\n%s", got)
 	}
 }

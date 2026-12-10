@@ -98,7 +98,19 @@ func (p *Prometheus) client() *http.Client {
 	if p.HTTP != nil {
 		return p.HTTP
 	}
-	return &http.Client{Timeout: 60 * time.Second}
+	// A redirect to another host would get p.Header (which may carry
+	// credentials); same-host redirects, as from a proxy, are fine.
+	return &http.Client{Timeout: 60 * time.Second, CheckRedirect: sameHost}
+}
+
+func sameHost(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	if req.URL.Host != via[0].URL.Host {
+		return fmt.Errorf("refused a redirect to another host (%s)", req.URL.Host)
+	}
+	return nil
 }
 
 type promResp struct {
@@ -230,7 +242,8 @@ func (d *Datadog) client() *http.Client {
 	if d.HTTP != nil {
 		return d.HTTP
 	}
-	return &http.Client{Timeout: 60 * time.Second}
+	// No redirects: Go would forward DD-API-KEY to the target.
+	return &http.Client{Timeout: 60 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 }
 
 func (d *Datadog) header() http.Header {

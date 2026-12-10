@@ -34,9 +34,9 @@ func (f Fidelity) WriteHTML(w io.Writer) error {
 func (f Fidelity) WriteMarkdown(w io.Writer) error {
 	var b strings.Builder
 	c := f.Coverage
-	fmt.Fprintf(&b, "## Fidelity report: %s", f.Vendor)
+	fmt.Fprintf(&b, "## Fidelity report: %s", mdCell(f.Vendor))
 	if f.Target != "" {
-		fmt.Fprintf(&b, " to %s", f.Target)
+		fmt.Fprintf(&b, " to %s", mdCell(f.Target))
 	}
 	b.WriteString("\n\n")
 	fmt.Fprintf(&b, "%d assets. Translated automatically (exact or approximate): **%s** of the assets not retired.\n\n",
@@ -147,10 +147,14 @@ func clip(s string, n int) string {
 
 // mdCell makes text safe inside a Markdown table cell: pipes are escaped,
 // newlines become spaces, and HTML-significant characters are encoded so asset
-// titles cannot inject markup into a PR description.
+// titles cannot inject markup into a PR description. Brackets are escaped so
+// a title cannot form a link, and "@" is followed by a zero-width space so
+// "@user" or "@org/team" in a title notifies no one when the summary is
+// posted.
 var mdReplacer = strings.NewReplacer(
 	"|", `\|`, "\r\n", " ", "\n", " ", "\r", " ",
 	"&", "&amp;", "<", "&lt;", ">", "&gt;", "`", "'",
+	"[", `\[`, "]", `\]`, "@", "@\u200b",
 )
 
 func mdCell(s string) string { return mdReplacer.Replace(s) }
