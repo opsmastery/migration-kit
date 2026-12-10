@@ -41,6 +41,11 @@ Status 2026-12-09: **all tasks built; awaiting review.** `make ci` passes. The m
 
 **Live check (2026-12-09), a lab Datadog account:** the integration tests pass, and `extract` then `translate` worked end to end on 7 monitors: 6 approximate, 1 manual (86% automatic). The account has no dashboards or SLOs, so those reader paths are still untested live. The run found one bug, now fixed with a conformance case: monitor names with template variables (`{{host.name}}`) made the rule file invalid.
 
+**Live check (2026-12-10), the lab account seeded with `ddseed apply --count 150`:** Datadog accepted 133 of the 150 assets. `extract` read 140 (the 133 plus 7 older monitors). `translate` graded 123 approximate and 17 manual (88% automatic). The 113 rules pass `promtool check rules`, the 26 Perses dashboards pass `percli lint`, the 15 SLO files pass `oslo validate`, and `opsmk check` is OK. Datadog rejected 17 assets:
+- 4 monitors need products the lab account lacks (logs, RUM).
+- 3 estate dashboards have widgets missing fields Datadog now requires (slo, funnel, topology map, geomap).
+- 10 monitors have queries Datadog rejects, 8 of them from `internal/synth`: `last(...)` as a time aggregator, `.as_count()` without `sum`, a forecast without a `next_` window, a service check whose threshold exceeds its check count; 2 estate monitors use audit and trace-analytics queries this account refuses. The synthetic corpus therefore holds shapes no real account can contain; the RC checklist has the fix as an item.
+
 ### Carried forward from M1
 
 These do not block the M1 gate, but each one limits real-world results:
@@ -118,7 +123,8 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [x] Synthetic corpus (240 monitors) and function-mapping coverage
 - [x] Live check against a lab Datadog account (monitors only; it has no dashboards or SLOs)
 - [x] Prototype estate imported (`testdata/datadog/estate`) and lab seeder built (`lab/ddseed`)
-- [ ] Seed the lab account (for example 150 assets) and rerun the live check, including dashboards and SLOs
+- [x] Seed the lab account (150 assets; 133 accepted) and rerun the live check, including dashboards and SLOs (see "Live check (2026-12-10)")
+- [ ] Make `internal/synth` generate only queries Datadog accepts (found by the seeding), then re-pin the corpus counts
 - [ ] Merge `feature/mapping-pack` and `feature/m1-complete`
 - [x] Writer applies mapping transforms (see "Carried forward from M1")
 - [ ] `promtool check rules` in CI
@@ -140,7 +146,7 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [ ] TVT input for prune (blocked until TVT exports vendor-asset usage)
 - [x] Ingest parity step 0: canaries, counters, top-N series diff, rejection scan (lab gate passes)
 - [x] `opsmk parity alerts`: vendor firing history and Prometheus range queries into the existing comparison, with a text and JSON parity report (HTML not built)
-- [ ] Check the Datadog v2 events filter `@monitor.id:<id>` against the live account
+- [ ] Check the Datadog v2 events filter `@monitor.id:<id>` against the live account (blocked: the read key needs the `events_read` scope; the API returned 403)
 - [x] `opsmk parity panels`
 - [x] `promtool test rules` cases for alerts that never fired
 
