@@ -59,7 +59,7 @@ These do not block the M1 gate, but each one limits real-world results:
 | More mapping packs: APM `trace.*` to span metrics, common integrations | B | App metrics are the bulk of unmapped names |
 | `promtool check rules` on generated rules in CI | C | Done: the `promtool` CI job runs `make promtool-check` and `make promtool-test` with promtool 3.16.0 (matching the module in `go.mod`), downloaded and checksum-verified by `scripts/install-promtool.sh` |
 | Record the pack format's `sources:` list (the original brief said `source:`) | C | Keep `mappings/README.md` and the brief consistent |
-| Counter range independent of `--step`, with a scrape-interval option | A | Found by fixture evaluation: `rate()`/`increase()` use a range of one step (1m), which holds a single sample at a 60s scrape or export interval (the OTel SDK default), so counter rules return nothing. Today the workaround is `--step 4m`, which also coarsens the subquery step |
+| Counter range independent of `--step`, with a scrape-interval option | A | Done ([design](design/counter-range.md)): `--sample-interval` (default 1m); counter and difference reads cover at least 4 samples (`COUNTER_RANGE_WIDENED`). Found by fixture evaluation: `rate()`/`increase()` use a range of one step (1m), which holds a single sample at a 60s scrape or export interval (the OTel SDK default), so counter rules return nothing. Today the workaround is `--step 4m`, which also coarsens the subquery step |
 | Earn `exact` for proven shapes | A | Fixtures exist; deciding which shapes (if any) are exact, given subquery resampling, is a separate design |
 
 ## M2: Dashboards and assess (week 6 to 7)

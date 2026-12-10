@@ -2,6 +2,6 @@ name: "as_rate becomes rate on the selector"
 source:
   query: "avg(last_5m):sum:bytes.sent{*}.as_rate() > 1000000"
 expected:
-  expr: "avg_over_time((sum(rate(bytes_sent[1m])))[5m:1m]) > 1000000"
+  expr: "avg_over_time((sum(rate(bytes_sent[4m])))[5m:1m]) > 1000000"
   grade: approximate
-  notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, TIME_AGG_SUBQUERY]
+  notes: [COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, TIME_AGG_SUBQUERY]
