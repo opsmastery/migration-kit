@@ -3,13 +3,19 @@ mappings: builtin
 source:
   query: "avg(last_5m):sum:system.net.bytes_rcvd{*} by {host,device} > 1000000"
 expected:
-  expr: "avg_over_time((sum by (host_name, device) (rate(system_network_io_bytes_total{direction=\"receive\"}[1m])))[5m:1m]) > 1000000"
+  expr: "avg_over_time((sum by (host_name, device) (rate(system_network_io_bytes_total{direction=\"receive\"}[4m])))[5m:1m]) > 1000000"
   grade: approximate
-  notes: [METRIC_MAPPED, RESOURCE_ATTRIBUTE_LABEL, TAG_NAME_UNMAPPED, TIME_AGG_SUBQUERY]
+  notes: [COUNTER_RANGE_WIDENED, METRIC_MAPPED, RESOURCE_ATTRIBUTE_LABEL, TAG_NAME_UNMAPPED, TIME_AGG_SUBQUERY]
   labels: "host=host_name"
 # Datadog: system.net.bytes_rcvd is bytes per second, 2,000,000 on eth0
 # throughout; the agent needs two collections for a rate, so the first
-# point is after minute 0. Transmit bytes must not count.
+# point is after minute 0 and the monitor fires from minute 1.
+# Translation (COUNTER_RANGE_WIDENED, default 1m sample interval, so a 4m
+# range): the series starts at 0 at minute 0, and rate() divides by the
+# whole 4m while it holds less, without extrapolating a counter below 0.
+# It reads 0.5M at minute 1, 1M at 2, 1.5M at 3, 2M from 4. The 5m average
+# first exceeds 1M at minute 4 (1.25M), so it fires from minute 4.
+# Transmit bytes must not count.
 fixture:
   interval: 15s
   series:
@@ -17,4 +23,4 @@ fixture:
     - 'system_network_io_bytes_total{host_name="a",device="eth0",direction="transmit"} 0+3000000x120'
 expected_result:
   critical:
-    '{device="eth0",host_name="a"}': "1-29"
+    '{device="eth0",host_name="a"}': "4-29"

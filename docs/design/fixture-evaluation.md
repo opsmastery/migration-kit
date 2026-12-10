@@ -36,7 +36,8 @@ expected_result:
 1. `fixture` and `expected_result` come together, or not at all.
 2. Each rule the case expects (critical, and warning when set) has an entry in `expected_result`.
 3. `grade: exact` is refused unless the case has a fixture that passes. The writer still never emits `exact`: earning it for a shape is a later, separate change, and it will cite the cases that back it.
-4. Fixtures are synthetic. They are written by hand, never copied from a real estate or from a run of the writer.
+4. When a note on the case declares a difference from Datadog (for example `COUNTER_RANGE_WIDENED`), the expected result is the translation's behaviour, worked out by hand from that note. The comment gives both results: Datadog's, and the translation's.
+5. Fixtures are synthetic. They are written by hand, never copied from a real estate or from a run of the writer.
 
 ## Engine
 

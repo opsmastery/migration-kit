@@ -4,6 +4,7 @@ import (
 	"reflect"
 	"sort"
 	"testing"
+	"time"
 
 	"github.com/opsmastery/migration-kit/internal/ir"
 )
@@ -95,7 +96,7 @@ func TestFunctionMappings(t *testing.T) {
 	for _, k := range keys {
 		c := functionCases[k]
 		t.Run(k, func(t *testing.T) {
-			got, notes, g, err := Translate(mustParse(t, c.query), Options{})
+			got, notes, g, err := Translate(mustParse(t, c.query), Options{SampleInterval: 15 * time.Second})
 			if err != nil {
 				t.Fatalf("Translate(%q): %v", c.query, err)
 			}

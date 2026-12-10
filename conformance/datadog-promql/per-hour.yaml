@@ -2,6 +2,6 @@ name: "per_hour multiplies a rate by 3600"
 source:
   query: "avg(last_1h):per_hour(sum:signups{*}) < 5"
 expected:
-  expr: "avg_over_time((sum(rate(signups[1m])) * 3600)[1h:1m]) < 5"
+  expr: "avg_over_time((sum(rate(signups[4m])) * 3600)[1h:1m]) < 5"
   grade: approximate
-  notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, TIME_AGG_SUBQUERY]
+  notes: [COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, TIME_AGG_SUBQUERY]

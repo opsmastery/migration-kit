@@ -2,6 +2,7 @@ package prometheus
 
 import (
 	"testing"
+	"time"
 
 	"github.com/opsmastery/migration-kit/internal/ir"
 	"github.com/opsmastery/migration-kit/internal/lang"
@@ -35,7 +36,7 @@ func TestTranslatePanel(t *testing.T) {
 	// Formula panel: one target per formula, queries hidden.
 	r = TranslatePanel(ir.Panel{Type: ir.PanelTimeseries, Grade: ir.GradeApproximate, Queries: []ir.PanelQuery{
 		pq(t, "a", "sum:errors{*}.as_count()"), pq(t, "b", "sum:hits{*}.as_count()"),
-	}, Formulas: []string{"100 * a / b"}}, Options{})
+	}, Formulas: []string{"100 * a / b"}}, Options{SampleInterval: 15 * time.Second})
 	if r.Grade != ir.GradeApproximate || len(r.Targets) != 1 || r.Targets[0].Ref != "f1" {
 		t.Fatalf("%+v", r)
 	}

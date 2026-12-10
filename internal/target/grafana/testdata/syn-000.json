@@ -92,7 +92,7 @@
       "id": 2,
       "type": "timeseries",
       "title": "frontend error ratio",
-      "description": "Migrated by opsmk (approximate). Notes: COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE",
+      "description": "Migrated by opsmk (approximate). Notes: COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -106,7 +106,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "100 * sum(increase(trace_http_request_errors{env=~\"$env\",service=\"frontend\"}[1m])) / sum(increase(trace_http_request_hits{env=~\"$env\",service=\"frontend\"}[1m]))",
+          "expr": "100 * sum(rate(trace_http_request_errors{env=~\"$env\",service=\"frontend\"}[4m]) * 60) / sum(rate(trace_http_request_hits{env=~\"$env\",service=\"frontend\"}[4m]) * 60)",
           "legendFormat": "100 * a / b",
           "datasource": {
             "type": "prometheus",
@@ -124,7 +124,7 @@
       "id": 3,
       "type": "stat",
       "title": "trace.http.request.hits rate",
-      "description": "Migrated by opsmk (approximate). Notes: COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE",
+      "description": "Migrated by opsmk (approximate). Notes: COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE",
       "gridPos": {
         "h": 8,
         "w": 12,
@@ -138,7 +138,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "sum(rate(trace_http_request_hits{env=~\"$env\",service=\"frontend\"}[1m]))",
+          "expr": "sum(rate(trace_http_request_hits{env=~\"$env\",service=\"frontend\"}[4m]))",
           "legendFormat": "__auto",
           "datasource": {
             "type": "prometheus",

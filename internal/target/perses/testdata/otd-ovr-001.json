@@ -97,7 +97,7 @@
         "spec": {
           "display": {
             "name": "Checkout error rate",
-            "description": "Migrated by opsmk (approximate). Notes: DISPLAY_OPTIONS_DROPPED, METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED"
+            "description": "Migrated by opsmk (approximate). Notes: DISPLAY_OPTIONS_DROPPED, METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED, COUNTER_RANGE_WIDENED"
           },
           "plugin": {
             "kind": "StatChart",
@@ -115,7 +115,7 @@
                 "plugin": {
                   "kind": "PrometheusTimeSeriesQuery",
                   "spec": {
-                    "query": "sum(increase(trace_grpc_server_errors{env=~\"$env\",service=\"checkout\"}[1m])) / sum(increase(trace_grpc_server_hits{env=~\"$env\",service=\"checkout\"}[1m])) * 100",
+                    "query": "sum(rate(trace_grpc_server_errors{env=~\"$env\",service=\"checkout\"}[4m]) * 60) / sum(rate(trace_grpc_server_hits{env=~\"$env\",service=\"checkout\"}[4m]) * 60) * 100",
                     "seriesNameFormat": "a / b * 100"
                   }
                 }
@@ -129,7 +129,7 @@
         "spec": {
           "display": {
             "name": "Busiest services",
-            "description": "Migrated by opsmk (approximate). Notes: TOPLIST_TOP_N, METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED"
+            "description": "Migrated by opsmk (approximate). Notes: TOPLIST_TOP_N, METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED, COUNTER_RANGE_WIDENED"
           },
           "plugin": {
             "kind": "BarChart",
@@ -145,7 +145,7 @@
                 "plugin": {
                   "kind": "PrometheusTimeSeriesQuery",
                   "spec": {
-                    "query": "sum by (service) (rate(trace_http_request_hits{env=~\"$env\"}[1m]))"
+                    "query": "sum by (service) (rate(trace_http_request_hits{env=~\"$env\"}[4m]))"
                   }
                 }
               }
@@ -195,7 +195,7 @@
         "spec": {
           "display": {
             "name": "Cart request rate",
-            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED"
+            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, TEMPLATE_VARIABLE, COUNTER_ASSUMED, COUNTER_RANGE_WIDENED"
           },
           "plugin": {
             "kind": "TimeSeriesChart",
@@ -208,7 +208,7 @@
                 "plugin": {
                   "kind": "PrometheusTimeSeriesQuery",
                   "spec": {
-                    "query": "sum(rate(trace_grpc_server_hits{env=~\"$env\",service=\"cart\"}[1m]))",
+                    "query": "sum(rate(trace_grpc_server_hits{env=~\"$env\",service=\"cart\"}[4m]))",
                     "seriesNameFormat": "a"
                   }
                 }
@@ -222,7 +222,7 @@
         "spec": {
           "display": {
             "name": "Cart error ratio",
-            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, COUNTER_ASSUMED"
+            "description": "Migrated by opsmk (approximate). Notes: METRIC_NAME_UNMAPPED, COUNTER_ASSUMED, COUNTER_RANGE_WIDENED"
           },
           "plugin": {
             "kind": "TimeSeriesChart",
@@ -235,7 +235,7 @@
                 "plugin": {
                   "kind": "PrometheusTimeSeriesQuery",
                   "spec": {
-                    "query": "100 * sum(increase(trace_grpc_server_errors{service=\"cart\"}[1m])) / sum(increase(trace_grpc_server_hits{service=\"cart\"}[1m]))",
+                    "query": "100 * sum(rate(trace_grpc_server_errors{service=\"cart\"}[4m]) * 60) / sum(rate(trace_grpc_server_hits{service=\"cart\"}[4m]) * 60)",
                     "seriesNameFormat": "100 * a / b"
                   }
                 }
