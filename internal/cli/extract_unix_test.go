@@ -43,7 +43,7 @@ func TestWriteSnapshotNonRegular(t *testing.T) {
 	}
 	defer func() { _ = f.Close() }()
 	n := f.Fd()
-	for _, p := range []string{fmt.Sprintf("/dev/fd/%d", n), fmt.Sprintf("/dev//fd/%d", n), fmt.Sprintf("/dev/./fd/%d", n), "/dev/fd/9999", "/proc/self/fd/9999", "/proc/1/fd/3", "/dev/sda"} {
+	for _, p := range []string{fmt.Sprintf("/dev/fd/%d", n), fmt.Sprintf("/dev//fd/%d", n), fmt.Sprintf("/dev/./fd/%d", n), "/dev/fd/9999", "/proc/self/fd/9999", "/proc/1/fd/3", "/DEV/fd/9999", "/dev/sda"} {
 		if err := checkOutput(p); err == nil {
 			t.Errorf("%s passed the check", p)
 		}

@@ -87,3 +87,18 @@ func TestExtractChecksOutputFirst(t *testing.T) {
 		t.Errorf("err = %v", err)
 	}
 }
+
+// A missing output in a writable folder passes the check and leaves no
+// probe file behind.
+func TestCheckOutputProbe(t *testing.T) {
+	dir := t.TempDir()
+	if err := checkOutput(filepath.Join(dir, "snapshot.json")); err != nil {
+		t.Fatal(err)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Errorf("%d files left", len(entries))
+	}
+	if err := checkOutput(filepath.Join(dir, "missing", "snapshot.json")); err == nil {
+		t.Error("a missing folder passed the check")
+	}
+}

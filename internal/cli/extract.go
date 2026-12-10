@@ -8,7 +8,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -145,30 +144,29 @@ func checkOutput(output string) error {
 	if _, ok := streamTarget(output); ok || output == os.DevNull {
 		return nil
 	}
-	// By where it lands, not its spelling: on macOS /dev/fd/N reports the
-	// mode of the file behind it, so nothing inside /dev or /proc is taken,
-	// however the path is written.
-	if abs, err := filepath.Abs(output); err == nil {
-		dir := filepath.Dir(abs)
-		if real, err := filepath.EvalSymlinks(dir); err == nil {
-			dir = real
-		}
-		for _, sys := range []string{"/dev", "/proc"} {
-			if dir == sys || strings.HasPrefix(dir, sys+"/") {
-				return fmt.Errorf("output %s is inside %s; use -o - and pipe or redirect standard output", output, sys)
-			}
-		}
-	}
 	fi, err := os.Lstat(output)
 	switch {
 	case errors.Is(err, os.ErrNotExist):
-		return nil
+		// Nothing there yet: the probe below decides.
 	case err != nil:
 		return fmt.Errorf("output %s: %w", output, err)
 	case !fi.Mode().IsRegular():
 		return fmt.Errorf("output %s is not a regular file (%s); pass a file path, or -o - and pipe or redirect standard output", output, fi.Mode().Type())
 	}
-	return nil
+	return probeDir(output)
+}
+
+// probeDir creates and removes a temporary file where writeSnapshot will
+// stage its write. It tests the real need rather than the path's spelling:
+// a descriptor folder (/dev/fd, /proc/self/fd, in any spelling or case)
+// or a read-only folder fails here, before any API call.
+func probeDir(output string) error {
+	f, err := os.CreateTemp(filepath.Dir(output), "."+filepath.Base(output)+".probe-*")
+	if err != nil {
+		return fmt.Errorf("output %s: cannot write a file in its folder (%w); pass a file path in a writable folder, or -o - and pipe or redirect standard output", output, err)
+	}
+	_ = f.Close()
+	return os.Remove(f.Name())
 }
 
 func encodeSnapshot(w io.Writer, snapshot any) error {
