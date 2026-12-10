@@ -267,16 +267,24 @@ func dashboardFormat(flag, out string) (format string, kept bool, err error) {
 	if flag != "" {
 		return flag, false, nil
 	}
-	data, err := os.ReadFile(filepath.Join(out, manifestFile))
-	if errors.Is(err, os.ErrNotExist) {
-		return translate.DashboardsPerses, false, nil
-	}
-	if err != nil {
-		return "", false, err
-	}
 	var prev []string
-	if err := json.Unmarshal(data, &prev); err != nil {
-		return "", false, fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
+	data, err := os.ReadFile(filepath.Join(out, manifestFile))
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		// No manifest (an older opsmk, or not committed): go by the
+		// dashboard files the folder holds.
+		for _, dir := range []string{"perses", "grafana"} {
+			files, _ := filepath.Glob(filepath.Join(out, dir, "*.json"))
+			if len(files) > 0 {
+				prev = append(prev, dir+"/")
+			}
+		}
+	case err != nil:
+		return "", false, err
+	default:
+		if err := json.Unmarshal(data, &prev); err != nil {
+			return "", false, fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
+		}
 	}
 	var hasPerses, hasGrafana bool
 	for _, p := range prev {

@@ -235,6 +235,16 @@ func TestTranslateDashboardsFlag(t *testing.T) {
 		t.Errorf("default after grafana: %d perses, %d grafana", count(grafanaOnly, "perses"), count(grafanaOnly, "grafana"))
 	}
 
+	// Without a manifest, the files in the folder decide.
+	noManifest := t.TempDir()
+	run(noManifest, "--dashboards", "grafana")
+	if err := os.Remove(filepath.Join(noManifest, manifestFile)); err != nil {
+		t.Fatal(err)
+	}
+	if msg := run(noManifest); !strings.Contains(msg, "Dashboards: grafana") || count(noManifest, "perses") != 0 {
+		t.Errorf("no manifest: %d perses files, output %q", count(noManifest, "perses"), msg)
+	}
+
 	root := NewRoot()
 	root.SetOut(&bytes.Buffer{})
 	root.SetErr(&bytes.Buffer{})
