@@ -40,6 +40,7 @@ metadata:
 attributes:
   - from: host
     to: host.name
+    resource: true
 metrics:
   - from: system.cpu.idle
     from_type: gauge
@@ -127,6 +128,7 @@ metrics:
     unit: '{operations}'
     where:
       direction: read
+    read: rate
     sources: [datadog-system, otel-disk]
     note: Datadog reports requests per second; OTel reports a cumulative operation counter, so queries need rate().
   - from: system.io.rkb_s
@@ -138,6 +140,7 @@ metrics:
     scale: 1024
     where:
       direction: read
+    read: rate
     sources: [datadog-system, otel-disk]
     note: Datadog reports kibibytes per second; OTel reports a cumulative byte counter, so queries need rate() and thresholds × 1024.
   - from: system.io.w_s
@@ -148,6 +151,7 @@ metrics:
     unit: '{operations}'
     where:
       direction: write
+    read: rate
     sources: [datadog-system, otel-disk]
     note: Datadog reports requests per second; OTel reports a cumulative operation counter, so queries need rate().
   - from: system.io.wkb_s
@@ -159,6 +163,7 @@ metrics:
     scale: 1024
     where:
       direction: write
+    read: rate
     sources: [datadog-system, otel-disk]
     note: Datadog reports kibibytes per second; OTel reports a cumulative byte counter, so queries need rate() and thresholds × 1024.
   - from: system.load.1
@@ -215,6 +220,7 @@ metrics:
     unit: By
     where:
       direction: receive
+    read: rate
     sources: [datadog-network, otel-network]
     note: Datadog reports bytes per second; OTel reports a cumulative byte counter, so queries need rate().
   - from: system.net.bytes_sent
@@ -225,6 +231,7 @@ metrics:
     unit: By
     where:
       direction: transmit
+    read: rate
     sources: [datadog-network, otel-network]
     note: Datadog reports bytes per second; OTel reports a cumulative byte counter, so queries need rate().
   - from: system.net.packets_in.count
@@ -235,6 +242,7 @@ metrics:
     unit: '{packets}'
     where:
       direction: receive
+    read: rate
     sources: [datadog-network, otel-network]
     note: Datadog reports packets per second; OTel reports a cumulative counter, so queries need rate().
   - from: system.net.packets_in.drop
@@ -245,6 +253,7 @@ metrics:
     unit: '{packets}'
     where:
       direction: receive
+    read: rate
     sources: [datadog-network, otel-network]
     note: Datadog reports drops per second; OTel reports a cumulative counter, so queries need rate().
   - from: system.net.packets_in.error
@@ -255,6 +264,7 @@ metrics:
     unit: '{errors}'
     where:
       direction: receive
+    read: rate
     sources: [datadog-network, otel-network]
     note: Datadog reports errors per second; OTel reports a cumulative counter, so queries need rate().
   - from: system.net.packets_out.count
@@ -265,6 +275,7 @@ metrics:
     unit: '{packets}'
     where:
       direction: transmit
+    read: rate
     sources: [datadog-network, otel-network]
     note: Datadog reports packets per second; OTel reports a cumulative counter, so queries need rate().
   - from: system.net.packets_out.drop
@@ -275,6 +286,7 @@ metrics:
     unit: '{packets}'
     where:
       direction: transmit
+    read: rate
     sources: [datadog-network, otel-network]
     note: Datadog reports drops per second; OTel reports a cumulative counter, so queries need rate().
   - from: system.net.packets_out.error
@@ -285,6 +297,7 @@ metrics:
     unit: '{errors}'
     where:
       direction: transmit
+    read: rate
     sources: [datadog-network, otel-network]
     note: Datadog reports errors per second; OTel reports a cumulative counter, so queries need rate().
   - from: system.swap.free
@@ -294,6 +307,8 @@ metrics:
     unit: By
     where:
       state: free
+    fold:
+      device: sum
     sources: [datadog-system, otel-paging]
     note: Bytes in both. OTel reports each swap device separately (device attribute); sum over device to match Datadog's host total.
   - from: system.swap.used
@@ -303,5 +318,7 @@ metrics:
     unit: By
     where:
       state: used
+    fold:
+      device: sum
     sources: [datadog-system, otel-paging]
     note: Bytes in both. OTel reports each swap device separately (device attribute); sum over device to match Datadog's host total.

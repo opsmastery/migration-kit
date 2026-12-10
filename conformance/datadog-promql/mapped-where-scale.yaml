@@ -1,0 +1,12 @@
+name: "Mapped CPU metric: state matcher, percent kept, host renamed"
+mappings: builtin
+source:
+  query: "avg(last_5m):avg:system.cpu.user{*} by {host} > 80"
+  monitor:
+    thresholds: {critical: 80, warning: 70}
+expected:
+  expr: "avg_over_time((avg by (host_name) (system_cpu_utilization_ratio{state=\"user\"} * 100))[5m:1m]) > 80"
+  warning_expr: "avg_over_time((avg by (host_name) (system_cpu_utilization_ratio{state=\"user\"} * 100))[5m:1m]) > 70"
+  grade: approximate
+  notes: [METRIC_MAPPED, RESOURCE_ATTRIBUTE_LABEL, TIME_AGG_SUBQUERY]
+  labels: "host=host_name"

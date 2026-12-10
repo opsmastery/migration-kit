@@ -47,8 +47,8 @@ These do not block the M1 gate, but each one limits real-world results:
 
 | Item | Tier | Why it matters |
 |---|---|---|
-| Writer applies mapping transforms: scale (thresholds), `where` splits, label renames, type changes | A, design first | No host-pack entry is `Simple()` today (the pack-wide `host` to `host.name` rename alone rules them out), so the packs only produce the to-do list; no names are rewritten yet |
-| Query-aware "simple": ignore a rename when the query doesn't use that tag | A | Would let many entries map before the full transform work |
+| Writer applies mapping transforms: scale (thresholds), `where` splits, label renames, type changes | A, design first | Done ([design](design/mapping-transforms.md)): name, `where` matchers, renames, counter reads (`read: rate` for per-second gauges), `fold` and scale (values kept in the vendor's unit). Every host-pack entry is applied; 57 of the 240 corpus monitors use a mapped metric. Distributions to histograms stay unmapped |
+| Query-aware "simple": ignore a rename when the query doesn't use that tag | A | Superseded: the writer applies renames, so unused ones no longer block an entry |
 | Negated tag filters (`{!env:dev}`) in the parser | A | Common in real monitors; manual today |
 | Keyword arguments (`interval="60m"`) and `next_*` windows in the parser | A | Seen live in a `forecast()` monitor: it fails as a parse error instead of being graded manual for the unsupported function |
 | More mapping packs: APM `trace.*` to span metrics, common integrations | B | App metrics are the bulk of unmapped names |
@@ -73,7 +73,7 @@ Design: [design/dashboards.md](design/dashboards.md). Status 2026-12-09: all gat
 |---|---|---|
 | Ingest parity, Step 0: canaries, counters, top-N series diff, rejection scan | A | detects injected loss in the lab (done: `lab/scripts/parity-gate.sh`; clean run passes, a 20% canary drop fails on canary, exporter counters and top-N) |
 | Alert parity from firing histories (done) wired to Prometheus and vendor APIs | A | known-answer tests (done: `opsmk parity alerts`, Datadog v2 events and Prometheus range queries) |
-| `promtool test rules` generator for unproven alerts | B | generated tests pass (done: `make promtool-test`; 273 of 284 corpus rules get a test, all pass `promtool test rules`; the other 11 are skipped with a reason) |
+| `promtool test rules` generator for unproven alerts | B | generated tests pass (done: `make promtool-test`; 272 of 284 corpus rules (translated with the shipped packs) get a test, all pass `promtool test rules`; the other 12 are skipped with a reason) |
 | Panel parity (data comparison) | A | tolerance rules documented (done: `opsmk parity panels`, rules in design/parity.md) |
 | `opsmk prune` with usage export | B | CSV and TVT inputs (CSV done; TVT blocked: its usage graph covers open-backend signals, not vendor assets) |
 
@@ -117,6 +117,9 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [x] Live check against a lab Datadog account (monitors only; it has no dashboards or SLOs)
 - [x] Prototype estate imported (`testdata/datadog/estate`) and lab seeder built (`lab/ddseed`)
 - [ ] Seed the lab account (for example 150 assets) and rerun the live check, including dashboards and SLOs
+- [ ] Merge `feature/mapping-pack` and `feature/m1-complete`
+- [x] Writer applies mapping transforms (see "Carried forward from M1")
+- [ ] `promtool check rules` in CI
 - [x] Merge `feature/mapping-pack` and `feature/m1-complete` (#11 and #12; #13, M3, also merged)
 - [ ] Writer applies mapping transforms (see "Carried forward from M1")
 - [x] `promtool check rules` in CI (and `promtool test rules` on the generated tests)

@@ -1,0 +1,7 @@
+name: "Grouping by a label the mapping collapses is manual"
+mappings: builtin
+source:
+  query: "avg(last_5m):avg:system.swap.used{*} by {device} > 1000000000"
+expected:
+  grade: manual
+  notes: [UNSUPPORTED_COMBINATION]

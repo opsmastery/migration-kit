@@ -23,6 +23,9 @@ type PanelTarget struct {
 	// Legend is the source formula or query text, for the series legend.
 	Legend string
 	Expr   string
+	// Labels are the tags written under another label than plain
+	// sanitising gives (tag → label), for panel parity.
+	Labels map[string]string `json:",omitempty"`
 }
 
 // PanelResult is a translated panel. Panels with a manual grade have no
@@ -98,7 +101,7 @@ func TranslatePanel(p ir.Panel, opts Options) PanelResult {
 		if j.expr == nil {
 			return manualPanel(res, NotePanelQueryFailed, "Query %s did not parse.", j.ref)
 		}
-		promql, notes, g, err := Translate(j.expr, opts)
+		promql, notes, g, lbls, err := translateExpr(j.expr, opts)
 		if err != nil || g == ir.GradeManual {
 			for _, n := range notes {
 				if !seen[n.Code] {
@@ -119,7 +122,7 @@ func TranslatePanel(p ir.Panel, opts Options) PanelResult {
 			}
 		}
 		grades = append(grades, g)
-		res.Targets = append(res.Targets, PanelTarget{Ref: j.ref, Legend: j.legend, Expr: promql})
+		res.Targets = append(res.Targets, PanelTarget{Ref: j.ref, Legend: j.legend, Expr: promql, Labels: lbls})
 	}
 	worst, err := grade.Worst(grades...)
 	if err != nil {

@@ -25,6 +25,7 @@ var (
 	vendors   = []string{"datadog"}
 	fromTypes = []string{"gauge", "count", "rate", "distribution"}
 	toTypes   = []string{"gauge", "sum", "histogram"}
+	foldOps   = []string{"sum", "avg", "min", "max"}
 
 	// otelName: lowercase letters, digits and '_', in '.'-separated
 	// segments, starting with a letter.
@@ -58,10 +59,13 @@ type Source struct {
 	URL   string `yaml:"url"`
 }
 
-// Rename maps a vendor tag name to an OTel attribute name.
+// Rename maps a vendor tag name to an OTel attribute name. Resource is true
+// when the attribute is a resource attribute (such as host.name), which a
+// Prometheus backend stores as a label only when told to promote it.
 type Rename struct {
-	From string `yaml:"from"`
-	To   string `yaml:"to"`
+	From     string `yaml:"from"`
+	To       string `yaml:"to"`
+	Resource bool   `yaml:"resource,omitempty"`
 }
 
 // Metric maps one vendor metric to an OTel metric.
@@ -75,8 +79,16 @@ type Metric struct {
 	Scale      float64 // OTel value = vendor value × Scale; 1 when not set
 	Where      map[string]string
 	Attributes []Rename // per-metric renames; override pack-wide ones
-	Sources    []string
-	Note       string
+	// Read is how to read a cumulative OTel counter to get the vendor's
+	// value. Only for from_type gauge to a monotonic sum, where it is
+	// required ("rate": the gauge is a per-second rate). Count and rate
+	// sources imply increase and rate.
+	Read string
+	// Fold names OTel attributes the vendor metric does not have, and how
+	// to collapse them (sum, avg, min or max; one operation per entry).
+	Fold    map[string]string
+	Sources []string
+	Note    string
 }
 
 // wire types are the YAML shape. Scale is a pointer so that a missing
@@ -106,6 +118,8 @@ type wireMetric struct {
 	Scale      *float64          `yaml:"scale,omitempty"`
 	Where      map[string]string `yaml:"where,omitempty"`
 	Attributes []Rename          `yaml:"attributes,omitempty"`
+	Read       string            `yaml:"read,omitempty"`
+	Fold       map[string]string `yaml:"fold,omitempty"`
 	Sources    []string          `yaml:"sources,flow"`
 	Note       string            `yaml:"note,omitempty"`
 }
@@ -153,10 +167,15 @@ func fromWire(w wirePack) Pack {
 		if len(where) == 0 {
 			where = nil
 		}
+		fold := m.Fold
+		if len(fold) == 0 {
+			fold = nil
+		}
 		p.Metrics = append(p.Metrics, Metric{
 			From: m.From, FromType: m.FromType, To: m.To, ToType: m.ToType,
 			Monotonic: m.Monotonic, Unit: m.Unit, Scale: scale, Where: where,
-			Attributes: nilIfEmpty(m.Attributes), Sources: nilIfEmpty(m.Sources), Note: m.Note,
+			Attributes: nilIfEmpty(m.Attributes), Read: m.Read, Fold: fold,
+			Sources: nilIfEmpty(m.Sources), Note: m.Note,
 		})
 	}
 	return p
@@ -196,7 +215,7 @@ func Marshal(p Pack) ([]byte, error) {
 		w.Metrics = append(w.Metrics, wireMetric{
 			From: m.From, FromType: m.FromType, To: m.To, ToType: m.ToType,
 			Monotonic: m.Monotonic, Unit: m.Unit, Scale: scale, Where: m.Where,
-			Attributes: m.Attributes, Sources: m.Sources, Note: m.Note,
+			Attributes: m.Attributes, Read: m.Read, Fold: m.Fold, Sources: m.Sources, Note: m.Note,
 		})
 	}
 	var buf bytes.Buffer
@@ -308,6 +327,31 @@ func (p Pack) Validate() []error {
 			}
 		}
 		checkRenames(at+".attributes", m.Attributes)
+		gaugeToCounter := m.FromType == "gauge" && m.ToType == "sum" && m.Monotonic
+		switch {
+		case m.Read != "" && m.Read != "rate":
+			bad("%s.read: %q is not supported (allowed: rate)", at, m.Read)
+		case m.Read != "" && !gaugeToCounter:
+			bad("%s.read: only for from_type gauge to a monotonic sum (count and rate sources imply their read)", at)
+		case m.Read == "" && gaugeToCounter:
+			bad("%s.read: required for a gauge to a monotonic sum: say how the counter gives the gauge's value (rate)", at)
+		}
+		ops := map[string]bool{}
+		for _, k := range sortedKeys(m.Fold) {
+			if !otelName.MatchString(k) {
+				bad("%s.fold: %q is not a valid OTel attribute name", at, k)
+			}
+			if _, ok := m.Where[k]; ok {
+				bad("%s.fold.%s: also in where", at, k)
+			}
+			if !slices.Contains(foldOps, m.Fold[k]) {
+				bad("%s.fold.%s: %q is not one of %s", at, k, m.Fold[k], strings.Join(foldOps, ", "))
+			}
+			ops[m.Fold[k]] = true
+		}
+		if len(ops) > 1 {
+			bad("%s.fold: every attribute must use the same operation", at)
+		}
 		if len(m.Sources) == 0 {
 			bad("%s.sources: at least one source is required", at)
 		}

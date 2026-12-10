@@ -202,8 +202,10 @@ func firstInWindow(evs []backend.MonitorEvent, start time.Time) int {
 // GroupKey turns a Datadog monitor group ("host:a,env:prod", as
 // backend.MonitorEvent.Group holds it) into the instance key a migrated
 // rule's series has for the same group: tag names become label names as
-// the translator writes them. An empty group (a simple alert) is "{}".
-func GroupKey(group string) string {
+// the translator writes them: renames (tag → label, from a rule's
+// opsmk_labels annotation) first, else plain sanitising. An empty group
+// (a simple alert) is "{}".
+func GroupKey(group string, renames map[string]string) string {
 	l := map[string]string{}
 	for _, part := range strings.Split(group, ",") {
 		part = strings.TrimSpace(part)
@@ -211,16 +213,20 @@ func GroupKey(group string) string {
 			continue
 		}
 		k, v, _ := strings.Cut(part, ":")
+		if r, ok := renames[k]; ok {
+			l[r] = v
+			continue
+		}
 		l[prometheus.LabelName(k)] = v
 	}
 	return backend.LabelKey(l)
 }
 
 // GroupEvents splits a monitor's events by alert group (GroupKey).
-func GroupEvents(events []backend.MonitorEvent) map[string][]backend.MonitorEvent {
+func GroupEvents(events []backend.MonitorEvent, renames map[string]string) map[string][]backend.MonitorEvent {
 	out := map[string][]backend.MonitorEvent{}
 	for _, e := range events {
-		k := GroupKey(e.Group)
+		k := GroupKey(e.Group, renames)
 		out[k] = append(out[k], e)
 	}
 	return out
@@ -228,12 +234,12 @@ func GroupEvents(events []backend.MonitorEvent) map[string][]backend.MonitorEven
 
 // LastStatus is each group's latest status among events (all before the
 // window), keyed by GroupKey.
-func LastStatus(events []backend.MonitorEvent) map[string]string {
+func LastStatus(events []backend.MonitorEvent, renames map[string]string) map[string]string {
 	evs := append([]backend.MonitorEvent(nil), events...)
 	sort.SliceStable(evs, func(i, j int) bool { return evs[i].T.Before(evs[j].T) })
 	out := map[string]string{}
 	for _, e := range evs {
-		out[GroupKey(e.Group)] = e.Status
+		out[GroupKey(e.Group, renames)] = e.Status
 	}
 	return out
 }

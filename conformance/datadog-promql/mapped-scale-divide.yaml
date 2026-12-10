@@ -1,0 +1,9 @@
+name: "Kibibytes per second kept by dividing the byte rate by 1024"
+mappings: builtin
+source:
+  query: "avg(last_10m):avg:system.io.rkb_s{*} by {host} > 50000"
+expected:
+  expr: "avg_over_time((avg by (host_name) (rate(system_disk_io_bytes_total{direction=\"read\"}[1m]) / 1024))[10m:1m]) > 50000"
+  grade: approximate
+  notes: [METRIC_MAPPED, RESOURCE_ATTRIBUTE_LABEL, TIME_AGG_SUBQUERY]
+  labels: "host=host_name"

@@ -203,7 +203,7 @@ func panelsRun(ctx context.Context, f panelsFlags, out io.Writer, getenv func(st
 						case err2 != nil:
 							pr.Error, pr.Result.Status = err2.Error(), parity.StatusUnproven
 						default:
-							pr.Result = parity.ComparePanel(promLabelNames(old), nw, rule)
+							pr.Result = parity.ComparePanel(promLabelNames(old, t.Labels), nw, rule)
 						}
 					}
 					statuses = append(statuses, parity.Check{Status: pr.Result.Status})
@@ -265,13 +265,19 @@ func namerFor(set *mapping.Set, vendor, strategy string) (prometheus.NameMapper,
 	return set.Namer(vendor, mapping.Strategy(strategy), prometheus.SanitisingMapper{})
 }
 
-// promLabelNames renames Datadog series labels as the translator names
-// them (k8s-pod becomes k8s_pod), so both sides pair by the same keys.
-func promLabelNames(ss []backend.Series) []backend.Series {
+// promLabelNames renames Datadog series labels as the translator named
+// them: the target's own renames (host becomes host_name under a mapping
+// pack), else plain sanitising (k8s-pod becomes k8s_pod), so both sides
+// pair by the same keys.
+func promLabelNames(ss []backend.Series, renames map[string]string) []backend.Series {
 	out := make([]backend.Series, len(ss))
 	for i, s := range ss {
 		l := make(map[string]string, len(s.Labels))
 		for k, v := range s.Labels {
+			if r, ok := renames[k]; ok {
+				l[r] = v
+				continue
+			}
 			l[prometheus.LabelName(k)] = v
 		}
 		out[i] = backend.Series{Labels: l, Points: s.Points}

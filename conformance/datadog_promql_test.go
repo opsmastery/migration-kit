@@ -14,12 +14,17 @@ import (
 
 	"github.com/opsmastery/migration-kit/internal/ir"
 	"github.com/opsmastery/migration-kit/internal/lang"
+	"github.com/opsmastery/migration-kit/internal/mapping"
 	"github.com/opsmastery/migration-kit/internal/target/prometheus"
+	"github.com/opsmastery/migration-kit/mappings"
 )
 
 type promqlCase struct {
-	Name   string `yaml:"name"`
-	Source struct {
+	Name string `yaml:"name"`
+	// Mappings: "" for none (names are only sanitised), "builtin" for the
+	// shipped mapping packs (mappings/), applied by the writer.
+	Mappings string `yaml:"mappings"`
+	Source   struct {
 		Query   string `yaml:"query"`
 		Monitor struct {
 			Type       string             `yaml:"type"`
@@ -32,6 +37,8 @@ type promqlCase struct {
 		WarningExpr string   `yaml:"warning_expr"`
 		Grade       ir.Grade `yaml:"grade"`
 		Notes       []string `yaml:"notes"`
+		// Labels is the rule's opsmk_labels annotation (renamed tags).
+		Labels string `yaml:"labels"`
 	} `yaml:"expected"`
 	Fixture        any `yaml:"fixture"`         // reserved for fixture evaluation (M3)
 	ExpectedResult any `yaml:"expected_result"` // reserved for fixture evaluation (M3)
@@ -72,7 +79,23 @@ func runPromQLCase(t *testing.T, c promqlCase) {
 	asset := readerAsset(t, c)
 	readerNotes := len(asset.Notes)
 
-	res, err := prometheus.WriteRules([]ir.Asset{asset}, prometheus.Options{})
+	var opts prometheus.Options
+	switch c.Mappings {
+	case "":
+	case "builtin":
+		set, err := mapping.Load(mappings.FS, ".")
+		if err != nil {
+			t.Fatal(err)
+		}
+		namer, err := set.Namer("datadog", mapping.UnderscoreEscapingWithSuffixes, prometheus.SanitisingMapper{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		opts.Names = namer
+	default:
+		t.Fatalf("mappings: %q is not one of \"\" or builtin", c.Mappings)
+	}
+	res, err := prometheus.WriteRules([]ir.Asset{asset}, opts)
 	if err != nil {
 		t.Fatalf("WriteRules: %v", err)
 	}
@@ -107,6 +130,11 @@ func runPromQLCase(t *testing.T, c promqlCase) {
 	}
 	if !reflect.DeepEqual(exprs, want) {
 		t.Errorf("rule exprs:\n got: %q\nwant: %q", exprs, want)
+	}
+	for _, r := range groups.Groups[0].Rules {
+		if got := r.Annotations[prometheus.LabelsAnnotation]; got != c.Expected.Labels {
+			t.Errorf("%s annotation = %q, want %q", prometheus.LabelsAnnotation, got, c.Expected.Labels)
+		}
 	}
 }
 

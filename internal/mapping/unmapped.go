@@ -54,8 +54,8 @@ func (s *Set) Unmapped(snap ir.Snapshot) []Unmapped {
 	for name, ids := range assetsByName {
 		item := Unmapped{Name: name, Kind: KindUnmapped, Assets: len(ids)}
 		if e, ok := s.Lookup(snap.Vendor, name); ok {
-			if e.Simple() {
-				continue
+			if len(e.Blockers()) == 0 {
+				continue // the writer applies this entry
 			}
 			item.Kind = KindNeedsTransform
 			item.Transforms = e.Transforms()

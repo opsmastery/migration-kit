@@ -2,6 +2,8 @@ package promtest
 
 import (
 	"encoding/json"
+	"github.com/opsmastery/migration-kit/internal/mapping"
+	"github.com/opsmastery/migration-kit/mappings"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -32,7 +34,13 @@ func corpusRules(t *testing.T) []byte {
 	if err := json.Unmarshal(data, &snap); err != nil {
 		t.Fatal(err)
 	}
-	out, err := translate.Run(snap, translate.Options{GeneratedAt: time.Unix(0, 0)})
+	// The shipped mapping packs, as opsmk translate uses by default, so the
+	// generator meets mapped rules (where matchers, scale, counter reads).
+	set, err := mapping.Load(mappings.FS, ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := translate.Run(snap, translate.Options{GeneratedAt: time.Unix(0, 0), Mappings: set})
 	if err != nil {
 		t.Fatal(err)
 	}

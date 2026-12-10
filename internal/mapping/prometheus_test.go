@@ -1,10 +1,13 @@
 package mapping
 
 import (
+	"os"
+	"reflect"
 	"testing"
 
 	"github.com/prometheus/otlptranslator"
 
+	"github.com/opsmastery/migration-kit/internal/ir"
 	"github.com/opsmastery/migration-kit/internal/target/prometheus"
 )
 
@@ -153,5 +156,46 @@ func TestNamerErrors(t *testing.T) {
 	}
 	if _, err := s.Namer("datadog", NoTranslation, nil); err == nil {
 		t.Error("nil fallback must be an error")
+	}
+}
+
+// The host pack's entries in the backend's names: where, scale, renames
+// (with host.name marked as a resource attribute), counter reads and fold.
+func TestEntryMapping(t *testing.T) {
+	set, err := Load(os.DirFS("../../mappings"), ".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := set.Namer("datadog", UnderscoreEscapingWithSuffixes, prometheus.SanitisingMapper{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cpu, ok := n.MetricMapping("system.cpu.user")
+	if !ok {
+		t.Fatal("system.cpu.user has no mapping")
+	}
+	want := ir.MetricMapping{
+		Name: "system_cpu_utilization_ratio", Pack: "datadog-host", Scale: 0.01,
+		Where: map[string]string{"state": "user"}, Labels: map[string]string{"host": "host_name"},
+		ResourceLabels: map[string]string{"host_name": "host.name"}, Gauge: true,
+	}
+	if !reflect.DeepEqual(cpu, want) {
+		t.Errorf("cpu:\n got %+v\nwant %+v", cpu, want)
+	}
+	net, _ := n.MetricMapping("system.net.bytes_rcvd")
+	if net.Name != "system_network_io_bytes_total" || net.Read != "rate" || net.Gauge || net.Where["direction"] != "receive" {
+		t.Errorf("net: %+v", net)
+	}
+	swap, _ := n.MetricMapping("system.swap.used")
+	if swap.Fold["device"] != "sum" {
+		t.Errorf("swap: %+v", swap)
+	}
+	// Under a UTF-8 strategy the attribute keeps its dots.
+	u, _ := set.Namer("datadog", NoUTF8EscapingWithSuffixes, prometheus.SanitisingMapper{})
+	if m, _ := u.MetricMapping("system.cpu.user"); m.Labels["host"] != "host.name" {
+		t.Errorf("utf-8 labels: %+v", m.Labels)
+	}
+	if _, ok := n.MetricMapping("no.such.metric"); ok {
+		t.Error("unknown metric mapped")
 	}
 }
