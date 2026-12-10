@@ -1,7 +1,8 @@
-// Package translate runs the pipeline on a snapshot: Datadog monitors and
-// dashboards through the metric-name mapping packs and the PromQL writer,
-// into a Prometheus rule file, Grafana and Perses dashboards, a fidelity
-// report and a list of metric names that need a mapping.
+// Package translate runs the pipeline on a snapshot: Datadog monitors,
+// dashboards and SLOs through the metric-name mapping packs and the PromQL
+// writer, into a Prometheus rule file, Grafana and Perses dashboards,
+// OpenSLO files, a fidelity report and a list of metric names that need a
+// mapping.
 //
 // It does no I/O and reads no clock, so the same snapshot and options always
 // give the same bytes. The CLI (opsmk translate) writes the files.
@@ -18,6 +19,7 @@ import (
 	"github.com/opsmastery/migration-kit/internal/mapping"
 	"github.com/opsmastery/migration-kit/internal/report"
 	"github.com/opsmastery/migration-kit/internal/target/grafana"
+	"github.com/opsmastery/migration-kit/internal/target/openslo"
 	"github.com/opsmastery/migration-kit/internal/target/perses"
 	"github.com/opsmastery/migration-kit/internal/target/prometheus"
 )
@@ -74,12 +76,23 @@ type Output struct {
 	Report report.Fidelity
 	// Dashboards are the translated dashboards, in snapshot order.
 	Dashboards []Dashboard
+	// SLOs are the OpenSLO files of the translated SLOs, in snapshot
+	// order; a manual SLO has none.
+	SLOs []SLOFile
 	// Unmapped lists metric names with no simple mapping.
 	Unmapped []UnmappedMetric
 	// Assets are the graded monitors, then the graded dashboards.
 	Assets []ir.Asset
 	// Skipped counts assets of kinds this milestone does not translate.
 	Skipped []Skipped
+}
+
+// SLOFile is one OpenSLO document.
+type SLOFile struct {
+	AssetID string
+	// File is the path relative to the output folder.
+	File string
+	YAML []byte
 }
 
 // UnmappedMetric is a metric name a reviewer needs to map, in JSON form.
@@ -99,7 +112,6 @@ type Skipped struct {
 }
 
 var skipReasons = map[ir.AssetKind]string{
-	ir.KindSLO:   "SLO translation (OpenSLO) is not built yet",
 	ir.KindRoute: "notification routes (Alertmanager) are not built yet",
 }
 
@@ -126,7 +138,7 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 		return Output{}, fmt.Errorf("translate: %w", err)
 	}
 
-	var monitors, dashboards, retired []ir.Asset
+	var monitors, dashboards, slos, retired []ir.Asset
 	skipped := map[ir.AssetKind]int{}
 	for _, a := range snap.Assets {
 		if a.Grade == ir.GradeRetire {
@@ -138,12 +150,14 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 			monitors = append(monitors, a)
 		case ir.KindDashboard:
 			dashboards = append(dashboards, a)
+		case ir.KindSLO:
+			slos = append(slos, a)
 		default:
 			skipped[a.Kind]++
 		}
 	}
-	if len(monitors) == 0 && len(dashboards) == 0 && len(retired) == 0 {
-		return Output{}, errors.New("translate: the snapshot has no monitors or dashboards")
+	if len(monitors) == 0 && len(dashboards) == 0 && len(slos) == 0 && len(retired) == 0 {
+		return Output{}, errors.New("translate: the snapshot has no monitors, dashboards or SLOs")
 	}
 	popts := prometheus.Options{Names: namer, Step: opts.Step, SampleInterval: opts.SampleInterval}
 
@@ -205,6 +219,42 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 		translations[a.ID] = strings.Join(written, ", ")
 	}
 
+	var sloOut []SLOFile
+	sloFiles := map[string]string{}
+	// In id order, so which of two SLOs on one file name is written does
+	// not depend on the snapshot's order.
+	sort.SliceStable(slos, func(i, j int) bool { return slos[i].ID < slos[j].ID })
+	for _, a := range slos {
+		tr, err := openslo.Translate(a, popts)
+		if err != nil {
+			return Output{}, fmt.Errorf("translate: %w", err)
+		}
+		// Two SLOs on one file name (not expected: names carry a hash when
+		// an id has to be changed): the later one is manual, so nothing is
+		// overwritten.
+		for _, f := range tr.Files {
+			p := "openslo/" + f.Name + ".yaml"
+			if prev, dup := sloFiles[p]; dup {
+				tr.Asset.Grade = ir.GradeManual
+				tr.Asset.Notes = append(tr.Asset.Notes, ir.Note{Code: openslo.NoteFileCollision,
+					Message: fmt.Sprintf("Its file name %s is already used by SLO %s; rebuild this SLO by hand.", p, prev)})
+				tr.Files = nil
+				break
+			}
+		}
+		var written []string
+		for _, f := range tr.Files {
+			p := "openslo/" + f.Name + ".yaml"
+			sloFiles[p] = a.ID
+			sloOut = append(sloOut, SLOFile{AssetID: a.ID, File: p, YAML: f.YAML})
+			written = append(written, p)
+		}
+		assets = append(assets, tr.Asset)
+		if len(written) > 0 {
+			translations[a.ID] = strings.Join(written, ", ")
+		}
+	}
+
 	assets = append(assets, retired...)
 
 	rep, err := report.Build(report.Input{
@@ -220,7 +270,7 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 	}
 
 	usedSnap := snap
-	usedSnap.Assets = append(append([]ir.Asset(nil), monitors...), dashboards...)
+	usedSnap.Assets = append(append(append([]ir.Asset(nil), monitors...), dashboards...), slos...)
 	unmapped := []UnmappedMetric{}
 	for _, u := range set.Unmapped(usedSnap) {
 		unmapped = append(unmapped, UnmappedMetric{
@@ -229,7 +279,7 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 		})
 	}
 
-	out := Output{RuleFile: res.RuleFile, Report: rep, Dashboards: dashOut, Unmapped: unmapped, Assets: assets, Skipped: []Skipped{}}
+	out := Output{RuleFile: res.RuleFile, Report: rep, Dashboards: dashOut, SLOs: sloOut, Unmapped: unmapped, Assets: assets, Skipped: []Skipped{}}
 	for kind, n := range skipped {
 		out.Skipped = append(out.Skipped, Skipped{Kind: kind, Count: n, Reason: skipReasons[kind]})
 	}

@@ -1,0 +1,22 @@
+name: "Total minus errors becomes bad over total, with a warning objective"
+source:
+  slo:
+    name: "Checkout availability"
+    type: metric
+    query:
+      numerator: "sum:http.hits{service:checkout,env:prod}.as_count() - sum:http.errors{service:checkout,env:prod}.as_count()"
+      denominator: "sum:http.hits{service:checkout,env:prod}.as_count()"
+    thresholds:
+      - {target: 99.9, timeframe: 30d, warning: 99.95}
+# The left side of the numerator is the denominator, so the errors are the
+# bad events. The service comes from the queries' one service filter.
+expected:
+  grade: approximate
+  notes: [COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, SLO_RATIO_FROM_INCREASE]
+  files:
+    - name: opsmk-datadog-bad-from-difference-30d
+      service: checkout
+      bad: 'sum(rate(http_errors{env="prod",service="checkout"}[4m]) * 60)'
+      total: 'sum(rate(http_hits{env="prod",service="checkout"}[4m]) * 60)'
+      window: 30d
+      objectives: {target: 0.999, warning: 0.9995}

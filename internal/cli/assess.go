@@ -60,7 +60,8 @@ with the --effort-* flags.`,
 	fl.Float64Var(&f.effort.ReviewApproximatePanel, "effort-review-panel", f.effort.ReviewApproximatePanel, "hours to review an approximate panel")
 	fl.Float64Var(&f.effort.RebuildManualMonitor, "effort-rebuild-monitor", f.effort.RebuildManualMonitor, "hours to rebuild a manual monitor")
 	fl.Float64Var(&f.effort.RebuildManualPanel, "effort-rebuild-panel", f.effort.RebuildManualPanel, "hours to rebuild a manual panel")
-	fl.Float64Var(&f.effort.RebuildSLO, "effort-rebuild-slo", f.effort.RebuildSLO, "hours to rebuild an SLO")
+	fl.Float64Var(&f.effort.ReviewApproximateSLO, "effort-review-slo", f.effort.ReviewApproximateSLO, "hours to review an approximate SLO")
+	fl.Float64Var(&f.effort.RebuildSLO, "effort-rebuild-slo", f.effort.RebuildSLO, "hours to rebuild a manual SLO")
 	fl.Float64Var(&f.effort.SignOffRetire, "effort-retire", f.effort.SignOffRetire, "hours to sign off a retirement")
 	cmd.MarkFlagsMutuallyExclusive("mappings", "no-mappings")
 	return cmd
