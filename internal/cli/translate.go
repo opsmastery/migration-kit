@@ -365,11 +365,20 @@ func dashboardFormat(flag, out string) (format string, kept bool, warn string, e
 	format = flag
 	if format == "" {
 		var hasPerses, hasGrafana bool
+		linked := map[string]bool{}
 		for p := range recorded {
 			// Entries left under a symlinked folder (removeStale) are
 			// not a format the folder holds: opsmk cannot write there.
-			if noSymlink(out, p) != nil {
-				continue
+			if err := noSymlink(out, p); err != nil {
+				switch {
+				case errors.Is(err, errSymlink):
+					linked[strings.SplitN(p, "/", 2)[0]] = true
+					continue
+				case errors.Is(err, syscall.ENOTDIR):
+					continue
+				default:
+					return "", false, "", err
+				}
 			}
 			hasPerses = hasPerses || strings.HasPrefix(p, "perses/")
 			hasGrafana = hasGrafana || strings.HasPrefix(p, "grafana/")
@@ -382,6 +391,9 @@ func dashboardFormat(flag, out string) (format string, kept bool, warn string, e
 		default:
 			format = translate.DashboardsPerses
 		}
+		if linked["grafana"] && !hasGrafana {
+			warn = fmt.Sprintf("%s is a symlink, so this run no longer writes Grafana dashboards there. Replace it with a folder and pass --dashboards both to keep them.", filepath.Join(out, "grafana"))
+		}
 	}
 	if format == translate.DashboardsPerses {
 		n := 0
@@ -390,7 +402,7 @@ func dashboardFormat(flag, out string) (format string, kept bool, warn string, e
 				n++
 			}
 		}
-		if n > 0 {
+		if n > 0 && warn == "" {
 			warn = fmt.Sprintf("%s holds %d Grafana dashboard file(s) that opsmk did not record writing; this run writes Perses only and leaves them as they are. Pass --dashboards grafana or both to translate into Grafana.", filepath.Join(out, "grafana"), n)
 		}
 	}

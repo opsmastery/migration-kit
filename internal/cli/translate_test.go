@@ -457,8 +457,16 @@ func TestTranslateStaleThroughSymlink(t *testing.T) {
 	if err := translateInto(t, out, "--dashboards", "perses"); err != nil {
 		t.Errorf("next run: %v", err)
 	}
-	if err := translateInto(t, out); err != nil {
+	root = NewRoot()
+	stdout.Reset()
+	root.SetOut(&stdout)
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json"), "-o", out})
+	if err := root.Execute(); err != nil {
 		t.Errorf("next run, no --dashboards: %v", err)
+	}
+	if !strings.Contains(stdout.String(), "no longer writes Grafana") {
+		t.Errorf("no format warning in:\n%s", stdout.String())
 	}
 }
 
