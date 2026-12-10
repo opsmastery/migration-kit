@@ -89,7 +89,9 @@ inject() {
   sleep "$outage"
   local t_end trouble during_up
   t_end=$(date +%s)
-  trouble=$(( $(exporter_trouble "$exporter") - trouble_before ))
+  local trouble_after
+  trouble_after=$(exporter_trouble "$exporter") # set -e stops on a failed scrape
+  trouble=$((trouble_after - trouble_before))
   # Rate while down, from 15s after the stop (a batch may straddle it) to
   # $lag before now. Data the other branch's outage held up for longer than
   # the normal ingest lag shows as a shortfall.

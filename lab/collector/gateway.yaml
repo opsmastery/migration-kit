@@ -65,11 +65,17 @@ exporters:
     sending_queue:
       enabled: true
       storage: file_storage/queue
+      queue_size: 5000
+    retry_on_failure:
+      max_elapsed_time: 15m
   otlphttp/traces-open:
     traces_endpoint: ${env:OPEN_TRACES_ENDPOINT:-http://tempo:4318/v1/traces}
     sending_queue:
       enabled: true
       storage: file_storage/queue
+      queue_size: 5000
+    retry_on_failure:
+      max_elapsed_time: 15m
   # Stand-in for the vendor. Counts only; never prints payloads.
   debug/vendor:
     verbosity: basic
