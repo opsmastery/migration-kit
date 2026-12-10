@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/opsmastery/migration-kit/internal/ir"
@@ -39,9 +40,20 @@ type Options struct {
 	ToolVersion string
 	// PersesProject is the Perses project for dashboards. Default: opsmk.
 	PersesProject string
+	// Dashboards is the dashboard format to write: DashboardsPerses (the
+	// default, ADR 0008), DashboardsGrafana or DashboardsBoth.
+	Dashboards string
 }
 
-// Dashboard is one translated dashboard in both formats.
+// Dashboard formats for Options.Dashboards.
+const (
+	DashboardsPerses  = "perses"
+	DashboardsGrafana = "grafana"
+	DashboardsBoth    = "both"
+)
+
+// Dashboard is one translated dashboard, in the formats Options.Dashboards
+// asks for; a format not written has an empty file name and no data.
 type Dashboard struct {
 	Asset ir.Asset
 	// GrafanaFile and PersesFile are paths relative to the output folder.
@@ -143,6 +155,16 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 	assets := append([]ir.Asset(nil), res.Assets...)
 	translations := res.Exprs
 
+	writePerses, writeGrafana := true, false
+	switch opts.Dashboards {
+	case "", DashboardsPerses:
+	case DashboardsGrafana:
+		writePerses, writeGrafana = false, true
+	case DashboardsBoth:
+		writeGrafana = true
+	default:
+		return Output{}, fmt.Errorf("translate: dashboard format %q is not perses, grafana or both", opts.Dashboards)
+	}
 	var dashOut []Dashboard
 	files := map[string]string{}
 	for _, a := range dashboards {
@@ -150,23 +172,32 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 		if err != nil {
 			return Output{}, fmt.Errorf("translate: %w", err)
 		}
-		g, err := grafana.Render(tr)
-		if err != nil {
-			return Output{}, fmt.Errorf("translate: %w", err)
-		}
+		// The Perses rendering also names the files of both formats.
 		p, err := perses.Render(tr, perses.Options{Project: opts.PersesProject})
 		if err != nil {
 			return Output{}, fmt.Errorf("translate: %w", err)
 		}
-		d := Dashboard{Asset: tr.Asset, Grafana: g.JSON, Perses: p.JSON,
-			GrafanaFile: "grafana/" + p.Name + ".json", PersesFile: "perses/" + p.Name + ".json"}
-		if prev, dup := files[d.PersesFile]; dup {
-			return Output{}, fmt.Errorf("translate: dashboards %s and %s map to the same file %s", prev, a.ID, d.PersesFile)
+		d := Dashboard{Asset: tr.Asset}
+		var written []string
+		if writePerses {
+			d.Perses, d.PersesFile = p.JSON, "perses/"+p.Name+".json"
+			written = append(written, d.PersesFile)
 		}
-		files[d.PersesFile] = a.ID
+		if writeGrafana {
+			g, err := grafana.Render(tr)
+			if err != nil {
+				return Output{}, fmt.Errorf("translate: %w", err)
+			}
+			d.Grafana, d.GrafanaFile = g.JSON, "grafana/"+p.Name+".json"
+			written = append(written, d.GrafanaFile)
+		}
+		if prev, dup := files[p.Name]; dup {
+			return Output{}, fmt.Errorf("translate: dashboards %s and %s map to the same file name %s", prev, a.ID, p.Name)
+		}
+		files[p.Name] = a.ID
 		dashOut = append(dashOut, d)
 		assets = append(assets, tr.Asset)
-		translations[a.ID] = d.PersesFile + ", " + d.GrafanaFile
+		translations[a.ID] = strings.Join(written, ", ")
 	}
 
 	assets = append(assets, retired...)

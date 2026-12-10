@@ -138,7 +138,7 @@ func TestTranslateRemovesRetiredOutputs(t *testing.T) {
 		root := NewRoot()
 		var stdout bytes.Buffer
 		root.SetOut(&stdout)
-		root.SetArgs([]string{"translate", "-i", in, "-o", out})
+		root.SetArgs([]string{"translate", "-i", in, "-o", out, "--dashboards", "both"})
 		if err := root.Execute(); err != nil {
 			t.Fatal(err)
 		}
@@ -184,5 +184,39 @@ func TestTranslateRemovesRetiredOutputs(t *testing.T) {
 	}
 	if !strings.Contains(stdout, "Removed 3 file(s)") {
 		t.Errorf("summary does not report the removals (retired %s):\n%s", retiredDash, stdout)
+	}
+}
+
+// The default writes Perses only; going back from "both" removes the
+// Grafana files the earlier run wrote.
+func TestTranslateDashboardsFlag(t *testing.T) {
+	out := t.TempDir()
+	in := filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json")
+	run := func(args ...string) {
+		root := NewRoot()
+		root.SetOut(&bytes.Buffer{})
+		root.SetArgs(append([]string{"translate", "-i", in, "-o", out}, args...))
+		if err := root.Execute(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	count := func(dir string) int {
+		files, _ := filepath.Glob(filepath.Join(out, dir, "*.json"))
+		return len(files)
+	}
+	run("--dashboards", "both")
+	if count("perses") == 0 || count("grafana") != count("perses") {
+		t.Fatalf("both: %d perses, %d grafana", count("perses"), count("grafana"))
+	}
+	run()
+	if count("perses") == 0 || count("grafana") != 0 {
+		t.Errorf("default after both: %d perses, %d grafana", count("perses"), count("grafana"))
+	}
+	root := NewRoot()
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", in, "-o", out, "--dashboards", "pdf"})
+	if err := root.Execute(); err == nil {
+		t.Error("--dashboards pdf was accepted")
 	}
 }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Import Grafana dashboards written by "opsmk translate" into a Grafana and
-# read each one back. Defaults fit the lab (make lab-up).
+# Import Grafana dashboards written by "opsmk translate --dashboards grafana"
+# (or both) into a Grafana and read each one back. Defaults fit the lab (make lab-up).
 #
 #   scripts/grafana-import.sh <out-dir>
 #   GRAFANA=http://127.0.0.1:13000 GRAFANA_AUTH=admin:admin scripts/grafana-import.sh <out-dir>

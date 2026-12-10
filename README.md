@@ -29,7 +29,7 @@ The full list, with phases, is in [docs/SPEC.md](docs/SPEC.md).
 | Command | Does | Planned |
 |---|---|---|
 | `opsmk extract` | Snapshot a source estate | M1, built |
-| `opsmk translate` | Translate and grade: Prometheus rules, Perses and Grafana dashboards | M1 and M2, built |
+| `opsmk translate` | Translate and grade: Prometheus rules, Perses dashboards (Grafana with `--dashboards grafana` or `both`) | M1 and M2, built |
 | `opsmk assess` | Estate size, translatable share, retire candidates, effort estimate | M2, built |
 | `opsmk prune` | Mark unused assets for retirement | M3, built (CSV usage) |
 | `opsmk parity ingest\|alerts\|panels` | Prove equivalence; `alerts --tests` writes promtool tests for unproven alerts | M3, built |

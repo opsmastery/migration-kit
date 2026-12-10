@@ -40,7 +40,7 @@ func repo(t *testing.T) string {
 			}
 		}
 	}
-	out, err := translate.Run(snap, translate.Options{GeneratedAt: time.Unix(0, 0)})
+	out, err := translate.Run(snap, translate.Options{GeneratedAt: time.Unix(0, 0), Dashboards: translate.DashboardsBoth})
 	if err != nil {
 		t.Fatal(err)
 	}

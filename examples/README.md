@@ -10,8 +10,8 @@
 migration/
   report/fidelity.json          grades and notes for every asset
   prometheus/*.rules.yaml       alerting rules
-  perses/*.json                 dashboards
-  grafana/*.json
+  perses/*.json                 dashboards (default format)
+  grafana/*.json                with --dashboards grafana or both
   parity/ingest.json            opsmk parity ingest --json (step 0)
   parity/alerts.json            opsmk parity alerts --json
   parity/panels.json            opsmk parity panels --json

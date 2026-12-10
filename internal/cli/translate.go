@@ -42,6 +42,7 @@ type translateFlags struct {
 	noMappings bool
 	strategy   string
 	step       time.Duration
+	dashboards string
 }
 
 func translateCmd() *cobra.Command {
@@ -57,7 +58,8 @@ func translateCmd() *cobra.Command {
   <out>/` + reportMD + `                      fidelity summary for a pull request
   <out>/` + unmappedJSON + `           metric names that need a mapping
   <out>/perses/<name>.json                 one Perses dashboard per dashboard
-  <out>/grafana/<name>.json                the same dashboard for Grafana
+  <out>/grafana/<name>.json                the same dashboard for Grafana, with
+                                           --dashboards grafana or both
 
 Every monitor and dashboard is graded exact, approximate or manual, and every
 non-exact grade carries a note. Monitors that cannot be translated safely get
@@ -66,8 +68,9 @@ dashboard panel that cannot be translated becomes a text panel holding the
 original queries and the reason; a dashboard is graded by its worst panel.
 
 Metric names go through the mapping packs built into opsmk, or the packs in
---mappings. A name is only replaced when the mapping changes nothing but the
-name; anything else (units, splits, renamed labels) is listed as needs_transform.
+--mappings. A mapped metric gets the pack's name, attribute values, label
+renames, counter read and unit scaling (values stay in the vendor's unit);
+what the writer cannot apply is listed as needs_transform.
 
 This milestone translates Datadog monitors and dashboards. SLOs and routes in
 the snapshot are counted and skipped.
@@ -87,6 +90,7 @@ time; set SOURCE_DATE_EPOCH to fix it.`,
 	fl.StringVar(&f.strategy, "strategy", string(mapping.UnderscoreEscapingWithSuffixes),
 		"the backend's OTLP translation strategy (otlp.translation_strategy): UnderscoreEscapingWithSuffixes, UnderscoreEscapingWithoutSuffixes, NoUTF8EscapingWithSuffixes or NoTranslation")
 	fl.DurationVar(&f.step, "step", time.Minute, "PromQL subquery step and default range")
+	fl.StringVar(&f.dashboards, "dashboards", translate.DashboardsPerses, "dashboard format to write: perses, grafana or both")
 	cmd.MarkFlagsMutuallyExclusive("mappings", "no-mappings")
 	return cmd
 }
@@ -109,6 +113,7 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		Mappings:    set,
 		Strategy:    mapping.Strategy(f.strategy),
 		Step:        f.step,
+		Dashboards:  f.dashboards,
 		GeneratedAt: generatedAt,
 		ToolVersion: version,
 	})
@@ -144,13 +149,14 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		files = files[1:] // no monitors, no rule file
 	}
 	for _, d := range out.Dashboards {
-		files = append(files, struct {
+		for _, df := range []struct {
 			path string
 			data []byte
-		}{d.PersesFile, d.Perses}, struct {
-			path string
-			data []byte
-		}{d.GrafanaFile, d.Grafana})
+		}{{d.PersesFile, d.Perses}, {d.GrafanaFile, d.Grafana}} {
+			if df.path != "" {
+				files = append(files, df)
+			}
+		}
 	}
 	written := make([]string, 0, len(files))
 	for _, file := range files {
