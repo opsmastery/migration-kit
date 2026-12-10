@@ -203,10 +203,7 @@ func TestTranslateDashboardsFlag(t *testing.T) {
 		}
 		return stdout.String()
 	}
-	count := func(out, dir string) int {
-		files, _ := filepath.Glob(filepath.Join(out, dir, "*.json"))
-		return len(files)
-	}
+	count := func(out, dir string) int { return countJSON(filepath.Join(out, dir)) }
 
 	fresh := t.TempDir()
 	run(fresh)
@@ -235,14 +232,23 @@ func TestTranslateDashboardsFlag(t *testing.T) {
 		t.Errorf("default after grafana: %d perses, %d grafana", count(grafanaOnly, "perses"), count(grafanaOnly, "grafana"))
 	}
 
-	// Without a manifest, the files in the folder decide.
-	noManifest := t.TempDir()
-	run(noManifest, "--dashboards", "grafana")
-	if err := os.Remove(filepath.Join(noManifest, manifestFile)); err != nil {
+	// Without a manifest, Grafana files (perhaps hand-made) are reported and
+	// left alone; the default stays Perses. A path with glob characters
+	// still finds them.
+	noManifest := filepath.Join(t.TempDir(), "dash[prod]")
+	if err := os.MkdirAll(filepath.Join(noManifest, "grafana"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if msg := run(noManifest); !strings.Contains(msg, "Dashboards: grafana") || count(noManifest, "perses") != 0 {
-		t.Errorf("no manifest: %d perses files, output %q", count(noManifest, "perses"), msg)
+	handMade := filepath.Join(noManifest, "grafana", "latency.json")
+	if err := os.WriteFile(handMade, []byte(`{"hand":"made"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	msg := run(noManifest)
+	if !strings.Contains(msg, "Warning:") || !strings.Contains(msg, "1 Grafana dashboard file") || count(noManifest, "grafana") != 1 || count(noManifest, "perses") == 0 {
+		t.Errorf("no manifest: %d grafana, %d perses files, output %q", count(noManifest, "grafana"), count(noManifest, "perses"), msg)
+	}
+	if data, _ := os.ReadFile(handMade); string(data) != `{"hand":"made"}` {
+		t.Errorf("hand-made Grafana file changed: %s", data)
 	}
 
 	root := NewRoot()

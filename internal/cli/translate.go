@@ -109,9 +109,12 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		return err
 	}
 
-	dashboards, kept, err := dashboardFormat(f.dashboards, f.out)
+	dashboards, kept, warn, err := dashboardFormat(f.dashboards, f.out)
 	if err != nil {
 		return err
+	}
+	if warn != "" {
+		_, _ = fmt.Fprintf(stdout, "Warning: %s\n", warn)
 	}
 	if kept {
 		_, _ = fmt.Fprintf(stdout, "Dashboards: %s, the format(s) %s already holds; pass --dashboards to change it.\n", dashboards, f.out)
@@ -259,32 +262,29 @@ func writeFile(path string, data []byte) error {
 	return nil
 }
 
-// dashboardFormat resolves --dashboards. Without it, a folder that an
-// earlier run filled with Grafana dashboards keeps the formats it holds, so
-// upgrading opsmk does not delete them; otherwise Perses (ADR 0008). kept
-// says the format came from the folder.
-func dashboardFormat(flag, out string) (format string, kept bool, err error) {
+// dashboardFormat resolves --dashboards. Without it, a folder whose
+// manifest lists Grafana dashboards (an earlier run wrote them) keeps the
+// formats it holds, so upgrading opsmk does not delete them; otherwise
+// Perses (ADR 0008). kept says the format came from the manifest. warn is
+// set when the folder has Grafana files no manifest accounts for: they may
+// be hand-made, so they are neither switched to nor touched, only reported.
+func dashboardFormat(flag, out string) (format string, kept bool, warn string, err error) {
 	if flag != "" {
-		return flag, false, nil
+		return flag, false, "", nil
+	}
+	data, err := os.ReadFile(filepath.Join(out, manifestFile))
+	if errors.Is(err, os.ErrNotExist) {
+		if n := countJSON(filepath.Join(out, "grafana")); n > 0 {
+			warn = fmt.Sprintf("%s holds %d Grafana dashboard file(s) that no earlier opsmk run recorded; this run writes Perses only and leaves them as they are. Pass --dashboards grafana or both to translate into Grafana.", filepath.Join(out, "grafana"), n)
+		}
+		return translate.DashboardsPerses, false, warn, nil
+	}
+	if err != nil {
+		return "", false, "", err
 	}
 	var prev []string
-	data, err := os.ReadFile(filepath.Join(out, manifestFile))
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-		// No manifest (an older opsmk, or not committed): go by the
-		// dashboard files the folder holds.
-		for _, dir := range []string{"perses", "grafana"} {
-			files, _ := filepath.Glob(filepath.Join(out, dir, "*.json"))
-			if len(files) > 0 {
-				prev = append(prev, dir+"/")
-			}
-		}
-	case err != nil:
-		return "", false, err
-	default:
-		if err := json.Unmarshal(data, &prev); err != nil {
-			return "", false, fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
-		}
+	if err := json.Unmarshal(data, &prev); err != nil {
+		return "", false, "", fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
 	}
 	var hasPerses, hasGrafana bool
 	for _, p := range prev {
@@ -293,11 +293,26 @@ func dashboardFormat(flag, out string) (format string, kept bool, err error) {
 	}
 	switch {
 	case hasGrafana && hasPerses:
-		return translate.DashboardsBoth, true, nil
+		return translate.DashboardsBoth, true, "", nil
 	case hasGrafana:
-		return translate.DashboardsGrafana, true, nil
+		return translate.DashboardsGrafana, true, "", nil
 	}
-	return translate.DashboardsPerses, false, nil
+	return translate.DashboardsPerses, false, "", nil
+}
+
+// countJSON counts the .json files directly in dir (0 if it is missing).
+func countJSON(dir string) int {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+			n++
+		}
+	}
+	return n
 }
 
 // generatedDirs are the output folders translate writes into; a manifest
