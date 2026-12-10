@@ -192,8 +192,20 @@ func TestShapes(t *testing.T) {
 
 func TestName(t *testing.T) {
 	a := ir.Asset{Origin: ir.Origin{Vendor: "datadog", ID: "AbC_123"}}
-	if got := Name(a, "30d"); got != "opsmk-datadog-abc-123-30d" {
-		t.Errorf("Name = %q", got)
+	if got := Name(a, "30d"); !strings.HasPrefix(got, "opsmk-datadog-abc-123-") || !strings.HasSuffix(got, "-30d") || len(got) != len("opsmk-datadog-abc-123-")+8+4 {
+		t.Errorf("Name = %q, want the cleaned id, a hash and the window", got)
+	}
+	plain := ir.Asset{Origin: ir.Origin{Vendor: "datadog", ID: "a1b2c3d4e5f60718293a4b5c6d7e8f90"}}
+	if got := Name(plain, "7d"); got != "opsmk-datadog-a1b2c3d4e5f60718293a4b5c6d7e8f90-7d" {
+		t.Errorf("plain Datadog id: Name = %q", got)
+	}
+	// Ids that differ only in case, punctuation or past the cut stay apart.
+	long := strings.Repeat("x", 60)
+	for _, pair := range [][2]string{{"Foo_Bar", "foo-bar"}, {long + "a", long + "b"}} {
+		x, y := Name(ir.Asset{Origin: ir.Origin{Vendor: "datadog", ID: pair[0]}}, "7d"), Name(ir.Asset{Origin: ir.Origin{Vendor: "datadog", ID: pair[1]}}, "7d")
+		if x == y || len(x) > 63 || len(y) > 63 {
+			t.Errorf("%q and %q: names %q and %q", pair[0], pair[1], x, y)
+		}
 	}
 	if got := dnsName(strings.Repeat("x", 70) + "-"); len(got) > 63 || strings.HasSuffix(got, "-") {
 		t.Errorf("dnsName too long or trailing dash: %q", got)

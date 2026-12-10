@@ -218,19 +218,23 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 
 	var sloOut []SLOFile
 	sloFiles := map[string]string{}
+	// In id order, so which of two SLOs on one file name is written does
+	// not depend on the snapshot's order.
+	sort.SliceStable(slos, func(i, j int) bool { return slos[i].ID < slos[j].ID })
 	for _, a := range slos {
 		tr, err := openslo.Translate(a, popts)
 		if err != nil {
 			return Output{}, fmt.Errorf("translate: %w", err)
 		}
-		// Two SLOs on one file name (ids that differ only in case or
-		// punctuation): the later one is manual, so nothing is overwritten.
+		// Two SLOs on one file name (not expected: names carry a hash when
+		// an id has to be changed): the later one is manual, so nothing is
+		// overwritten.
 		for _, f := range tr.Files {
 			p := "openslo/" + f.Name + ".yaml"
 			if prev, dup := sloFiles[p]; dup {
 				tr.Asset.Grade = ir.GradeManual
 				tr.Asset.Notes = append(tr.Asset.Notes, ir.Note{Code: openslo.NoteFileCollision,
-					Message: fmt.Sprintf("Its file %s is already written for SLO %s; rebuild this SLO by hand.", p, prev)})
+					Message: fmt.Sprintf("Its file name %s is already used by SLO %s; rebuild this SLO by hand.", p, prev)})
 				tr.Files = nil
 				break
 			}

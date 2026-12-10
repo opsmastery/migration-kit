@@ -6,6 +6,8 @@ package openslo
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -248,11 +250,19 @@ func addUnique(a *ir.Asset, notes []ir.Note) {
 }
 
 // Name is the resource and file name of an SLO's document for timeframe:
-// at most 63 characters, always ending in the timeframe (the id part is
-// cut instead), so an SLO's windows never share a name.
+// at most 63 characters, always ending in the timeframe, so an SLO's
+// windows never share a name. When the id has to be changed to fit (case,
+// punctuation, length), a short hash of the full id keeps different ids
+// apart; a plain Datadog id (lower-case hex) is used as it is.
 func Name(a ir.Asset, timeframe string) string {
 	suffix := "-" + dnsName(timeframe)
-	return dnsName(truncate(dnsName("opsmk-"+a.Origin.Vendor+"-"+a.Origin.ID), 63-len(suffix))) + suffix
+	base := "opsmk-" + a.Origin.Vendor + "-" + a.Origin.ID
+	if clean := dnsName(base); clean == base && len(clean)+len(suffix) <= 63 {
+		return clean + suffix
+	}
+	sum := sha256.Sum256([]byte(a.Origin.Vendor + "/" + a.Origin.ID))
+	tag := "-" + hex.EncodeToString(sum[:4])
+	return dnsName(truncate(dnsName(base), 63-len(suffix)-len(tag))) + tag + suffix
 }
 
 // dnsName lowercases s and writes anything other than a-z, 0-9 and '-' as

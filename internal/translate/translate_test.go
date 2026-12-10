@@ -293,9 +293,10 @@ func TestRunSLOs(t *testing.T) {
 	}
 }
 
-// Two SLOs whose ids differ only in case or punctuation would write the
-// same file: the later one is manual with a note, nothing is overwritten,
-// and the run goes on.
+// SLO ids that differ only in case or punctuation get distinct files (a
+// hash in the name). Two assets with the same source id would share one:
+// the later in asset-id order is manual with a note, whatever the
+// snapshot order, and the run goes on.
 func TestRunSLOFileCollision(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "datadog", "slos-snapshot.json"))
 	if err != nil {
@@ -313,11 +314,26 @@ func TestRunSLOFileCollision(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(out.SLOs) != 1 || out.SLOs[0].AssetID != a.ID {
-		t.Fatalf("files = %+v", out.SLOs)
+	if len(out.SLOs) != 2 || out.SLOs[0].File == out.SLOs[1].File {
+		t.Fatalf("files = %v, %v", out.SLOs[0].File, out.SLOs[len(out.SLOs)-1].File)
 	}
-	second := out.Assets[1]
-	if second.Grade != ir.GradeManual || second.Notes[len(second.Notes)-1].Code != "SLO_FILE_COLLISION" {
-		t.Errorf("second SLO: grade %s, notes %+v", second.Grade, second.Notes)
+
+	first, second := snap.Assets[0], snap.Assets[0]
+	second.ID = "datadog-slo-Foo_Bar-copy" // same source id, sorts after
+	snap.Assets = []ir.Asset{second, first}
+	out, err = Run(snap, Options{GeneratedAt: fixed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.SLOs) != 1 || out.SLOs[0].AssetID != first.ID {
+		t.Fatalf("files = %d, written for %s", len(out.SLOs), out.SLOs[0].AssetID)
+	}
+	for _, x := range out.Assets {
+		if x.ID != second.ID {
+			continue
+		}
+		if x.Grade != ir.GradeManual || x.Notes[len(x.Notes)-1].Code != "SLO_FILE_COLLISION" {
+			t.Errorf("copy: grade %s, notes %+v", x.Grade, x.Notes)
+		}
 	}
 }
