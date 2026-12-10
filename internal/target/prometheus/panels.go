@@ -8,6 +8,7 @@ import (
 	"github.com/opsmastery/migration-kit/internal/grade"
 	"github.com/opsmastery/migration-kit/internal/ir"
 	"github.com/opsmastery/migration-kit/internal/lang"
+	"github.com/prometheus/prometheus/promql/parser"
 )
 
 // Note codes for dashboard panels.
@@ -27,10 +28,13 @@ type PanelTarget struct {
 	// Labels are the tags written under another label than plain
 	// sanitising gives (tag → label), for panel parity.
 	Labels map[string]string `json:",omitempty"`
-	// Range is the range a counter or difference read covers when it is
-	// wider than the step (COUNTER_RANGE_WIDENED): the value is averaged
-	// over it. Panel parity averages the Datadog side over it too.
-	Range time.Duration `json:",omitempty"`
+	// Range and RangeRollup are set when the target is one widened counter
+	// read (COUNTER_RANGE_WIDENED), aggregated or scaled by a constant:
+	// the per-step value averaged over Range. Panel parity then averages
+	// the Datadog side, pinned to the step with .rollup(RangeRollup), the
+	// same way. Other shapes (ratios, gauges mixed in) are not averaged.
+	Range       time.Duration `json:",omitempty"`
+	RangeRollup string        `json:",omitempty"`
 }
 
 // PanelResult is a translated panel. Panels with a manual grade have no
@@ -127,14 +131,8 @@ func TranslatePanel(p ir.Panel, opts Options) PanelResult {
 			}
 		}
 		grades = append(grades, g)
-		var rng time.Duration
-		for _, n := range notes {
-			if n.Code == NoteCounterRangeWidened {
-				// A widened read always covers samplesPerRead intervals.
-				rng = samplesPerRead * opts.withDefaults().SampleInterval
-			}
-		}
-		res.Targets = append(res.Targets, PanelTarget{Ref: j.ref, Legend: j.legend, Expr: promql, Labels: lbls, Range: rng})
+		rng, rollup := smoothable(promql, notes)
+		res.Targets = append(res.Targets, PanelTarget{Ref: j.ref, Legend: j.legend, Expr: promql, Labels: lbls, Range: rng, RangeRollup: rollup})
 	}
 	worst, err := grade.Worst(grades...)
 	if err != nil {
@@ -280,3 +278,59 @@ func TranslateDashboard(a ir.Asset, opts Options) (DashboardResult, error) {
 
 // NotePanelGrades is the reader's per-dashboard panel summary note.
 const NotePanelGrades = "PANEL_GRADES"
+
+// smoothable reports the widened range of a target that is a single
+// counter read, rate(x[R]) or rate(x[R]) * step (the count per step),
+// under any aggregations, and the Datadog rollup that matches its
+// per-step value: sum for a count, avg for a rate. Anything else returns
+// zero: the mean of a ratio or of a gauge mix is not what PromQL computes.
+func smoothable(promql string, notes []ir.Note) (time.Duration, string) {
+	widened := false
+	for _, n := range notes {
+		widened = widened || n.Code == NoteCounterRangeWidened
+	}
+	if !widened {
+		return 0, ""
+	}
+	e, err := ParsePromQL(promql)
+	if err != nil {
+		return 0, ""
+	}
+	scaled := false
+	for {
+		switch x := e.(type) {
+		case *parser.AggregateExpr:
+			if x.Op != parser.SUM {
+				return 0, ""
+			}
+			e = x.Expr
+			continue
+		case *parser.ParenExpr:
+			e = x.Expr
+			continue
+		case *parser.BinaryExpr:
+			if scaled || x.Op != parser.MUL {
+				return 0, ""
+			}
+			if _, ok := x.RHS.(*parser.NumberLiteral); !ok {
+				return 0, ""
+			}
+			scaled, e = true, x.LHS
+			continue
+		case *parser.Call:
+			if x.Func.Name != "rate" || len(x.Args) != 1 {
+				return 0, ""
+			}
+			m, ok := x.Args[0].(*parser.MatrixSelector)
+			if !ok {
+				return 0, ""
+			}
+			if scaled {
+				return m.Range, "sum"
+			}
+			return m.Range, "avg"
+		default:
+			return 0, ""
+		}
+	}
+}

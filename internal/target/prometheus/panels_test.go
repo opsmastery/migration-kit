@@ -86,3 +86,24 @@ func TestPanelTargetRange(t *testing.T) {
 		t.Errorf("15s samples: range %s, want none", r.Targets[0].Range)
 	}
 }
+
+func TestSmoothable(t *testing.T) {
+	w := []ir.Note{{Code: NoteCounterRangeWidened}}
+	for expr, want := range map[string]string{
+		`sum(rate(hits[4m]) * 60)`:                            "4m0s sum",
+		`sum by (service) (rate(hits[4m]))`:                   "4m0s avg",
+		`rate(hits[4m]) * 60`:                                 "4m0s sum",
+		`sum(rate(errs[4m]) * 60) / sum(rate(hits[4m]) * 60)`: "0s ",
+		`avg(rate(hits[4m]))`:                                 "0s ",
+		`sum(rate(hits[4m]) * 60) + sum(load)`:                "0s ",
+		`delta(temp[4m]) / 4`:                                 "0s ",
+	} {
+		r, roll := smoothable(expr, w)
+		if got := r.String() + " " + roll; got != want {
+			t.Errorf("%s: %q, want %q", expr, got, want)
+		}
+	}
+	if r, _ := smoothable(`sum(rate(hits[4m]) * 60)`, nil); r != 0 {
+		t.Error("no widened note: smoothed anyway")
+	}
+}

@@ -122,3 +122,14 @@ func TestSmoothTrailingBurst(t *testing.T) {
 		t.Errorf("raw comparison should differ around the burst: %+v", raw)
 	}
 }
+
+// Datadog sends no point for an interval with no events; inside the
+// window it counts as zero, as it does for rate() on the other side.
+func TestSmoothTrailingGaps(t *testing.T) {
+	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	ref := backend.Series{Points: []backend.Point{{T: t0.Add(30 * time.Minute), V: 90}}}
+	got := SmoothTrailing([]backend.Series{ref}, time.Minute, 4, t0)
+	if len(got[0].Points) != 1 || got[0].Points[0].V != 22.5 {
+		t.Errorf("sparse burst: %+v, want 22.5", got[0].Points)
+	}
+}

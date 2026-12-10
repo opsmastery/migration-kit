@@ -110,7 +110,10 @@ func TestPromLabelNames(t *testing.T) {
 func TestParityPanelsSmoothsWidenedReads(t *testing.T) {
 	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
 	var earliest int64
+	pinned := false
 	dd := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query().Get("query")
+		pinned = pinned || strings.HasSuffix(q, ".rollup(sum, 60)") || strings.HasSuffix(q, ".rollup(avg, 60)")
 		from, _ := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
 		if earliest == 0 || from < earliest {
 			earliest = from
@@ -142,5 +145,16 @@ func TestParityPanelsSmoothsWidenedReads(t *testing.T) {
 	}
 	if !strings.Contains(string(data), `"datadogSmoothedOver": "4m0s"`) {
 		t.Errorf("no smoothed target in the report")
+	}
+	if !pinned {
+		t.Error("no Datadog query pinned to the step with .rollup(sum|avg, 60)")
+	}
+
+	// A step that does not divide the range: unproven, with the reason.
+	f.step, f.jsonOut = 90*time.Second, ""
+	out.Reset()
+	_ = panelsRun(t.Context(), f, &out, func(k string) string { return map[string]string{"DATADOG_API_KEY": "k", "DATADOG_APP_KEY": "a"}[k] }, time.Now)
+	if !strings.Contains(out.String(), "not a whole number of 1m30s steps") {
+		t.Errorf("uneven step:\n%s", out.String())
 	}
 }

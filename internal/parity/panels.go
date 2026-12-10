@@ -139,9 +139,9 @@ func quantile(sorted []float64, q float64) float64 {
 	return sorted[i]
 }
 
-// SmoothTrailing replaces each point of each series with the mean of the
-// points in the k steps ending at it (the ones present), and drops points
-// before from. The translated side of a widened counter read (rate over R,
+// SmoothTrailing replaces each point of each series with the mean over
+// the k steps ending at it, a missing step counting as zero (Datadog sends
+// no point for an interval with no events), and drops points before from. The translated side of a widened counter read (rate over R,
 // times the step) is the per-step value averaged over R; averaging the
 // reference side over the same k = R/step steps compares like with like.
 // Query the reference side from from-(k-1)*step so the first points have
@@ -163,14 +163,11 @@ func SmoothTrailing(series []backend.Series, step time.Duration, k int, from tim
 			if t < from.Truncate(step).Unix() {
 				continue
 			}
-			sum, n := 0.0, 0
+			sum := 0.0
 			for i := 0; i < k; i++ {
-				if v, ok := byT[t-int64(i)*int64(step/time.Second)]; ok {
-					sum += v
-					n++
-				}
+				sum += byT[t-int64(i)*int64(step/time.Second)]
 			}
-			ns.Points = append(ns.Points, backend.Point{T: time.Unix(t, 0).UTC(), V: sum / float64(n)})
+			ns.Points = append(ns.Points, backend.Point{T: time.Unix(t, 0).UTC(), V: sum / float64(k)})
 		}
 		out = append(out, ns)
 	}

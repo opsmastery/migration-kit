@@ -199,13 +199,22 @@ func panelsRun(ctx context.Context, f panelsFlags, out io.Writer, getenv func(st
 						pr.Error, pr.Result.Status = "no Datadog query for the target", parity.StatusUnproven
 					} else {
 						pr.Datadog = substituteDatadog(ddq, defaults)
+						if t.Range > f.step && t.Range%f.step != 0 {
+							pr.Error = fmt.Sprintf("the translated read averages over %s, not a whole number of %s steps; rerun with a --step that divides it", t.Range, f.step)
+							pr.Result.Status = parity.StatusUnproven
+							statuses = append(statuses, parity.Check{Status: pr.Result.Status})
+							rep.Panels = append(rep.Panels, pr)
+							continue
+						}
 						// A widened read averages over t.Range; average the
-						// Datadog side over the same steps, fetching the
-						// steps before the window that the first points need.
+						// Datadog side, pinned to the step, over the same
+						// steps, fetching the steps before the window that
+						// the first points need.
 						k := 1
 						if t.Range > f.step {
-							k = int((t.Range + f.step - 1) / f.step)
-							pr.SmoothedOver = (time.Duration(k) * f.step).String()
+							k = int(t.Range / f.step)
+							pr.Datadog = fmt.Sprintf("%s.rollup(%s, %d)", pr.Datadog, t.RangeRollup, int(f.step.Seconds()))
+							pr.SmoothedOver = t.Range.String()
 						}
 						old, err1 := dd.QueryRange(ctx, pr.Datadog, w.Start.Add(-time.Duration(k-1)*f.step), w.End, f.step)
 						if err1 == nil && k > 1 {
