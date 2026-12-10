@@ -92,6 +92,11 @@ func CheckCanary(ctx context.Context, sides map[string]backend.Querier, run stri
 	return c
 }
 
+// RestartMargin is how long before the window the gateway must already have
+// been running for its counters to compare: a few scrapes, so every
+// exporter's series exists before the window starts.
+const RestartMargin = time.Minute
+
 // CheckCounters compares each terminal exporter's sent metric points with
 // the points the gateway accepted, over the window, from wherever the
 // gateway's own metrics are stored. Exporters named forward/... are
@@ -99,18 +104,41 @@ func CheckCanary(ctx context.Context, sides map[string]backend.Querier, run stri
 func CheckCounters(ctx context.Context, q backend.Querier, exporters []string, w Window, r IngestRule) Check {
 	c := Check{Name: "exporter counters"}
 	rng := w.promRange()
-	acc, err := instant(ctx, q, fmt.Sprintf(`sum(increase(otelcol_receiver_accepted_metric_points[%s]))`, rng), w.End)
+	// The counts are the counters' values at the window's end minus their
+	// values at its start, summed: a series created in the window (the
+	// canary's transport, an exporter's first point) counts from 0. Not
+	// increase(): it extrapolates each series from its own first and last
+	// samples, so series born at different scrapes disagree by a percent
+	// or two with nothing lost. Both counters come from the same scrape.
+	//
+	// A restart resets the counters, which this cannot see through: a
+	// gateway up for less than the window plus RestartMargin is reported.
+	if up, err := instant(ctx, q, `min(otelcol_process_uptime)`, w.End); err == nil {
+		if v, ok := last(up)["{}"]; ok && v < w.End.Sub(w.Start).Seconds()+RestartMargin.Seconds() {
+			c.Status = StatusUnproven
+			c.Summary = fmt.Sprintf("the gateway has been up %.0fs, less than the window plus %s: it restarted, so its counters cannot be compared; rerun once it has run longer", v, RestartMargin)
+			return c
+		}
+	}
+	accBy, err := deltaBy(ctx, q, `sum(otelcol_receiver_accepted_metric_points)`, "", w)
 	if err != nil {
 		c.Status, c.Summary = StatusUnproven, err.Error()
 		return c
 	}
-	accepted := 0.0
-	for _, v := range last(acc) {
-		accepted += v
-	}
-	sent, err := instant(ctx, q, fmt.Sprintf(`sum by (exporter) (increase(otelcol_exporter_sent_metric_points[%s]))`, rng), w.End)
+	accepted := accBy[""]
+	sentBy, err := deltaBy(ctx, q, `sum by (exporter) (otelcol_exporter_sent_metric_points)`, "exporter", w)
 	if err != nil {
 		c.Status, c.Summary = StatusUnproven, err.Error()
+		return c
+	}
+	for e, v := range sentBy {
+		if v < 0 {
+			c.Status, c.Summary = StatusUnproven, fmt.Sprintf("%s's sent counter went down in the window (a reset): the counts cannot be compared", e)
+			return c
+		}
+	}
+	if accepted < 0 {
+		c.Status, c.Summary = StatusUnproven, "the accepted counter went down in the window (a reset): the counts cannot be compared"
 		return c
 	}
 	// Each failure counter on its own: in PromQL a + b keeps only the
@@ -130,14 +158,11 @@ func CheckCounters(ctx context.Context, q backend.Querier, exporters []string, w
 		want[e] = true
 	}
 	bySent := map[string]float64{}
-	for _, s := range sent {
-		e := s.Labels["exporter"]
+	for e, v := range sentBy {
 		if (len(want) > 0 && !want[e]) || (len(want) == 0 && strings.HasPrefix(e, "forward")) {
 			continue
 		}
-		if len(s.Points) > 0 {
-			bySent[e] = s.Points[len(s.Points)-1].V
-		}
+		bySent[e] = v
 	}
 	if accepted == 0 || len(bySent) == 0 {
 		c.Status, c.Summary = StatusUnproven, "the gateway's counters show no metric points in the window"
@@ -165,6 +190,37 @@ func CheckCounters(ctx context.Context, q backend.Querier, exporters []string, w
 		}
 	}
 	return c
+}
+
+// deltaBy evaluates query (a sum of counters) at the window's start and
+// end and returns end minus start per value of label ("" for an ungrouped
+// sum). A group absent at the start counts from 0.
+func deltaBy(ctx context.Context, q backend.Querier, query, label string, w Window) (map[string]float64, error) {
+	at := func(t time.Time) (map[string]float64, error) {
+		ss, err := instant(ctx, q, query, t)
+		if err != nil {
+			return nil, err
+		}
+		out := map[string]float64{}
+		for _, s := range ss {
+			if len(s.Points) > 0 && !s.Points[len(s.Points)-1].T.Before(t.Add(-time.Minute)) {
+				out[s.Labels[label]] = s.Points[len(s.Points)-1].V
+			}
+		}
+		return out, nil
+	}
+	end, err := at(w.End)
+	if err != nil {
+		return nil, err
+	}
+	start, err := at(w.Start)
+	if err != nil {
+		return nil, err
+	}
+	for k, v := range end {
+		end[k] = v - start[k]
+	}
+	return end, nil
 }
 
 func lastValue(s backend.Series) float64 {
