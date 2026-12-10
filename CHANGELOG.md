@@ -39,6 +39,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- `opsmk parity alerts` matches a simple (ungrouped) Datadog monitor's events to its migrated rule. The v2 events API reports such a monitor's group as `*`, which became a label named `_`, so every simple monitor showed as a mismatch. Found against a live account.
 - `opsmk collector-config --load-balancer` generates matching transports on both tiers (`--tier-tls tls`, the default: TLS gateway receivers and CA-verifying load-balancer exporters; or `insecure`: plaintext on both). Before, TLS exporters faced a plaintext gateway.
 - `opsmk check` accepts ingest parity only when the summary and all four checks pass, and treats an alert entry without a valid status as no evidence. Finding messages are kept to one line.
 - The GitHub Action still reports (summary, annotations, `ok=false`) when the check fails, prints the raw output with workflow commands disabled, and escapes annotation files and messages.

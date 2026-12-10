@@ -95,6 +95,26 @@ func TestDatadogMonitorEvents(t *testing.T) {
 	}
 }
 
+// The shape the live v2 events API returned (2026-12-10) for a simple
+// monitor that fired and recovered: an RFC 3339 timestamp at the top, the
+// status and monitor id nested, and the group "*".
+func TestDatadogMonitorEventsLiveShape(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"data":[
+			{"attributes":{"timestamp":"2025-12-09T10:05:00Z","message":"x","tags":["env:lab"],"attributes":{"status":"error","monitor_id":42,"title":"[Triggered] probe","monitor":{"groups":["*"]}}}},
+			{"attributes":{"timestamp":"2025-12-09T10:12:00Z","message":"x","tags":["env:lab"],"attributes":{"status":"ok","monitor_id":42,"title":"[Recovered] probe","monitor":{"groups":["*"]}}}}],
+			"meta":{"page":{}}}`))
+	}))
+	defer srv.Close()
+	got, err := (&Datadog{BaseURL: srv.URL}).MonitorEvents(context.Background(), 42, t0, t0.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Status != "error" || got[1].Status != "ok" || got[0].Group != "*" || !got[0].T.Equal(t0.Add(5*time.Minute)) {
+		t.Fatalf("events %+v", got)
+	}
+}
+
 // A 14-day range at a 1-minute step (20,161 points) is split into requests
 // within Prometheus's per-query limit, on one step grid, without gaps or
 // repeated points.
