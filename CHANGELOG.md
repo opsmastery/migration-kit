@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- `lab/scripts/failure-injection.sh`, the M0 gate. It stops each backend in turn and checks two things: the other keeps receiving at its baseline rate, and the stopped one is replayed from its sending queue after a restart. The lab gateway's OTLP exporters now have `file_storage` sending queues and retry for up to 15 minutes.
 - SLOs to OpenSLO (docs/design/slo-openslo.md). `opsmk translate` writes each Datadog metric SLO as OpenSLO v1, one file per time window, in `openslo/`. A numerator of total minus errors becomes `bad` over `total`, and a warning threshold becomes a second objective. Queries go through the PromQL writer, so mapping packs and notes apply. Monitor and time-slice SLOs, and custom timeframes, are graded manual. `opsmk assess` counts approximate SLOs as review work, and `opsmk check` checks the files. CI validates them with `oslo validate` (`make slo-check`, oslo 0.13.0 from `scripts/install-oslo.sh`). Seven conformance cases are in `conformance/datadog-openslo/`, and a 23-SLO corpus is in `testdata/datadog/slos-snapshot.json`.
 - The Datadog reader keeps an SLO threshold's `warning`.
 - `--sample-interval` on `translate`, `assess` and `parity panels` (docs/design/counter-range.md). Counter and difference reads now cover at least four samples, with the default 1m interval giving `rate(x[4m])`. A count read over a wider range becomes `rate(x[R]) * step_seconds` and gets the note `COUNTER_RANGE_WIDENED`. Before, these reads used a range of one step and returned nothing at one sample a minute.
@@ -46,6 +47,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `github.com/prometheus/prometheus` v0.316.0 (the bump in #10 did not land on `main`). PromQL and rule files are parsed through `prometheus.ParsePromQL` and `prometheus.ParseRuleFile`.
 
 ### Fixed
+- `opsmk parity ingest`: the exporter-counter check no longer takes a counter's value from before a gateway restart (carried over by the lookback until the new process first exports) as the window's start value.
 
 - `opsmk parity alerts` matches a simple (ungrouped) Datadog monitor's events to its migrated rule. The v2 events API reports such a monitor's group as `*`, which became a label named `_`, so every simple monitor showed as a mismatch. Found against a live account.
 - `opsmk collector-config --load-balancer` generates matching transports on both tiers (`--tier-tls tls`, the default: TLS gateway receivers and CA-verifying load-balancer exporters; or `insecure`: plaintext on both). Before, TLS exporters faced a plaintext gateway.
