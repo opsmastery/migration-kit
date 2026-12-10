@@ -223,12 +223,21 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 		if err != nil {
 			return Output{}, fmt.Errorf("translate: %w", err)
 		}
-		var written []string
+		// Two SLOs on one file name (ids that differ only in case or
+		// punctuation): the later one is manual, so nothing is overwritten.
 		for _, f := range tr.Files {
 			p := "openslo/" + f.Name + ".yaml"
 			if prev, dup := sloFiles[p]; dup {
-				return Output{}, fmt.Errorf("translate: SLOs %s and %s map to the same file %s", prev, a.ID, p)
+				tr.Asset.Grade = ir.GradeManual
+				tr.Asset.Notes = append(tr.Asset.Notes, ir.Note{Code: openslo.NoteFileCollision,
+					Message: fmt.Sprintf("Its file %s is already written for SLO %s; rebuild this SLO by hand.", p, prev)})
+				tr.Files = nil
+				break
 			}
+		}
+		var written []string
+		for _, f := range tr.Files {
+			p := "openslo/" + f.Name + ".yaml"
 			sloFiles[p] = a.ID
 			sloOut = append(sloOut, SLOFile{AssetID: a.ID, File: p, YAML: f.YAML})
 			written = append(written, p)

@@ -31,7 +31,7 @@ Status: accepted, 2026-12-09. Scope: the RC item "SLOs to OpenSLO" (the spec lis
 
 `budgetingMethod` is `Occurrences`: a Datadog metric SLO counts good events over total events.
 
-File and resource name: `opsmk-datadog-<slo id>-<timeframe>`, lower case, with any character other than a-z, 0-9 and `-` written as `-`. The Datadog id makes it unique. The file is `openslo/<name>.yaml`.
+File and resource name: `opsmk-datadog-<slo id>-<timeframe>`, lower case, with any character other than a-z, 0-9 and `-` written as `-`, at most 63 characters (the id part is cut, never the timeframe). The file is `openslo/<name>.yaml`. If two SLOs still map to one file (ids that differ only in case or punctuation), the later one is manual (SLO_FILE_COLLISION) and nothing is overwritten. A timeframe listed twice keeps its first target (SLO_TIMEFRAME_REPEATED). `metadata.displayName` is the title and window within OpenSLO's 63 characters.
 
 ## Queries
 

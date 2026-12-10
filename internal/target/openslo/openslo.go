@@ -21,13 +21,17 @@ import (
 
 // Note codes the SLO writer adds.
 const (
-	NoteRatioFromIncrease     = "SLO_RATIO_FROM_INCREASE"
-	NoteQueryUntranslated     = "SLO_QUERY_UNTRANSLATED"
-	NoteNotMetricSLO          = "SLO_NOT_METRIC"
-	NoteNoThresholds          = "SLO_NO_THRESHOLDS"
-	NoteTimeframeUnsupported  = "SLO_TIMEFRAME_UNSUPPORTED"
-	NoteServiceUnknown        = "SLO_SERVICE_UNKNOWN"
-	NoteUnexpectedQueryCount  = "SLO_UNEXPECTED_QUERY_COUNT"
+	NoteRatioFromIncrease    = "SLO_RATIO_FROM_INCREASE"
+	NoteQueryUntranslated    = "SLO_QUERY_UNTRANSLATED"
+	NoteNotMetricSLO         = "SLO_NOT_METRIC"
+	NoteNoThresholds         = "SLO_NO_THRESHOLDS"
+	NoteTimeframeUnsupported = "SLO_TIMEFRAME_UNSUPPORTED"
+	NoteServiceUnknown       = "SLO_SERVICE_UNKNOWN"
+	NoteUnexpectedQueryCount = "SLO_UNEXPECTED_QUERY_COUNT"
+	NoteTimeframeRepeated    = "SLO_TIMEFRAME_REPEATED"
+	// NoteFileCollision is added by callers that write several SLOs into
+	// one folder, when two map to the same file.
+	NoteFileCollision         = "SLO_FILE_COLLISION"
 	unknownService            = "unknown"
 	budgetingMethodOccurrence = "Occurrences"
 )
@@ -160,12 +164,18 @@ func Translate(a ir.Asset, opts prometheus.Options) (Result, error) {
 	}
 
 	var files []File
-	var skipped []string
+	var skipped, repeated []string
+	written := map[string]bool{}
 	for _, th := range raw.Thresholds {
 		if !timeframes[th.Timeframe] {
 			skipped = append(skipped, th.Timeframe)
 			continue
 		}
+		if written[th.Timeframe] {
+			repeated = append(repeated, th.Timeframe)
+			continue
+		}
+		written[th.Timeframe] = true
 		doc := sloDoc(a, th.Timeframe, service, field, goodOrBad, total, th.Target, th.Warning)
 		data, err := marshal(doc)
 		if err != nil {
@@ -182,6 +192,9 @@ func Translate(a ir.Asset, opts prometheus.Options) (Result, error) {
 			return manual(NoteTimeframeUnsupported, "%s; rebuild the SLO by hand.", msg)
 		}
 		note(NoteTimeframeUnsupported, "%s; that target was not written.", msg)
+	}
+	if len(repeated) > 0 {
+		note(NoteTimeframeRepeated, "Timeframe %s has more than one target; the first was written.", strings.Join(repeated, ", "))
 	}
 	note(NoteRatioFromIncrease, "The queries count events per step with increase(), so the OpenSLO ratio is not a counter (counter: false). good or bad over total is right at any query step, but the counts themselves scale with it.")
 	if out.Grade, err = grade.Worst(grades...); err != nil {

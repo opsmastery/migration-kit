@@ -165,6 +165,7 @@ func TestShapes(t *testing.T) {
 	}{
 		{"custom timeframe only", "sum:req.ok{service:api}.as_count()", `{"type":"metric",` + tags + `,"thresholds":[{"target":99,"timeframe":"custom"}]}`, ir.GradeManual, 0, NoteTimeframeUnsupported},
 		{"custom and 7d", "sum:req.ok{service:api}.as_count()", `{"type":"metric",` + tags + `,"thresholds":[{"target":99,"timeframe":"custom"},{"target":99,"timeframe":"7d"}]}`, ir.GradeApproximate, 1, NoteTimeframeUnsupported},
+		{"repeated timeframe", "sum:req.ok{service:api}.as_count()", `{"type":"metric",` + tags + `,"thresholds":[{"target":99,"timeframe":"7d"},{"target":99.9,"timeframe":"7d"}]}`, ir.GradeApproximate, 1, NoteTimeframeRepeated},
 		{"no thresholds", "sum:req.ok{service:api}.as_count()", `{"type":"metric",` + tags + `}`, ir.GradeManual, 0, NoteNoThresholds},
 		{"difference from another total stays good", "sum:other.total{service:api}.as_count() - sum:req.err{service:api}.as_count()", `{"type":"metric",` + tags + `,"thresholds":[{"target":99.5,"timeframe":"30d"}]}`, ir.GradeApproximate, 1, NoteRatioFromIncrease},
 		{"untranslatable numerator", "top(sum:req.ok{service:api} by {host}.as_count(), 5, 'mean', 'desc')", `{"type":"metric",` + tags + `,"thresholds":[{"target":99,"timeframe":"7d"}]}`, ir.GradeManual, 0, NoteQueryUntranslated},

@@ -294,7 +294,8 @@ func TestRunSLOs(t *testing.T) {
 }
 
 // Two SLOs whose ids differ only in case or punctuation would write the
-// same file; that is an error, not a silent overwrite.
+// same file: the later one is manual with a note, nothing is overwritten,
+// and the run goes on.
 func TestRunSLOFileCollision(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "datadog", "slos-snapshot.json"))
 	if err != nil {
@@ -308,7 +309,15 @@ func TestRunSLOFileCollision(t *testing.T) {
 	a.ID, a.Origin.ID = "datadog-slo-Foo_Bar", "Foo_Bar"
 	b.ID, b.Origin.ID = "datadog-slo-foo-bar", "foo-bar"
 	snap.Assets = []ir.Asset{a, b}
-	if _, err := Run(snap, Options{GeneratedAt: fixed}); err == nil || !strings.Contains(err.Error(), "same file") {
-		t.Errorf("err = %v", err)
+	out, err := Run(snap, Options{GeneratedAt: fixed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.SLOs) != 1 || out.SLOs[0].AssetID != a.ID {
+		t.Fatalf("files = %+v", out.SLOs)
+	}
+	second := out.Assets[1]
+	if second.Grade != ir.GradeManual || second.Notes[len(second.Notes)-1].Code != "SLO_FILE_COLLISION" {
+		t.Errorf("second SLO: grade %s, notes %+v", second.Grade, second.Notes)
 	}
 }
