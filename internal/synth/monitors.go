@@ -4,7 +4,10 @@
 // Host metric names are public Datadog Agent names; the rest are made up.
 package synth
 
-import "fmt"
+import (
+	"fmt"
+	"strings"
+)
 
 // Monitor is a monitor in the shape GET /api/v1/monitor returns, including
 // fields the reader ignores, to prove unknown fields are tolerated.
@@ -78,7 +81,7 @@ func Monitors(n int) []Monitor {
 		switch shape := i % 8; shape {
 		case 0, 1: // gauge threshold
 			m := gauges[i%len(gauges)]
-			agg := timeAggs[(i/2)%len(timeAggs)]
+			agg := timeAggs[(i/8)%len(timeAggs)] // i%8 is 0 or 1 here, so i/2 would step by 4
 			typ, desc = "metric alert", m.name+" threshold"
 			query = fmt.Sprintf("%s(%s):avg:%s{%s}%s %s %g", agg, window, m.name, scope, by, op, threshold)
 		case 2: // counter as_count summed over the window
@@ -110,16 +113,22 @@ func Monitors(n int) []Monitor {
 		}
 
 		thresholds := map[string]any{"critical": threshold}
-		if typ == "service check" {
-			// A service check counts check runs: its thresholds cannot
-			// exceed the last(N) it reads.
+		// Shapes with a fixed threshold range get no generated warning: a
+		// service check counts check runs (at most the last(N) it reads),
+		// and an anomaly monitor's threshold is a fraction from 0 to 1.
+		fixed := typ == "service check" || strings.Contains(query, "anomalies(")
+		switch {
+		case typ == "service check":
 			threshold = 2
 			thresholds["critical"] = threshold
+		case strings.Contains(query, "anomalies("):
+			threshold = 1
+			thresholds["critical"] = threshold
 		}
-		if i%3 == 0 {
+		if i%3 == 0 && !fixed {
 			thresholds["warning"] = threshold * 0.8
 		}
-		if i%29 == 0 && typ != "service check" {
+		if i%29 == 0 && !fixed {
 			thresholds["critical"] = threshold + 5 // disagrees with the query: THRESHOLD_MISMATCH
 		}
 		opts := map[string]any{
