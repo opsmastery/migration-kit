@@ -64,6 +64,7 @@ In Datadog, `.as_count()`, `.as_rate()`, `.rollup()`, `per_*` and `diff` are wri
 | Datadog tree | PromQL | Grade and note |
 | --- | --- | --- |
 | metric name | `NameMapper`; the default replaces characters outside `[A-Za-z0-9_:]` with `_` | approximate, `METRIC_NAME_UNMAPPED` when `mapped=false`. Tag names are assumed to equal label names until the mapping pack exists; the message says so |
+| mapped metric | `MetricMapper` (a mapping pack entry): name, `where` matchers, renames, counter read, fold and scale, as in [mapping-transforms.md](mapping-transforms.md) | approximate, `METRIC_MAPPED` listing the transforms; `TAG_NAME_UNMAPPED` for a tag with no rename; `RESOURCE_ATTRIBUTE_LABEL` for a label from a resource attribute; `COUNTER_FUNCTION_ON_GAUGE` when `.as_rate()`/`.as_count()` on a gauge is dropped; `DERIV_ON_GAUGE` when `per_second()` and friends on a gauge become `deriv()`. Renamed tags are recorded in the rule annotation `opsmk_labels` |
 | tag filters `{k:v}` | `{k="v"}`, matchers sorted by key | names outside `[A-Za-z0-9_]` are sanitised: approximate, `LABEL_NAME_SANITISED` |
 | `sum/avg/min/max` with `by {k}` | `sum by (k) (...)` | — |
 | percentile aggregators `p50`…`p99` | — | manual, `UNSUPPORTED_FUNCTION` |

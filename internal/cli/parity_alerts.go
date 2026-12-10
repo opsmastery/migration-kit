@@ -19,6 +19,7 @@ import (
 	"github.com/opsmastery/migration-kit/internal/parity/backend"
 	"github.com/opsmastery/migration-kit/internal/parity/promtest"
 	"github.com/opsmastery/migration-kit/internal/source/datadog"
+	"github.com/opsmastery/migration-kit/internal/target/prometheus"
 )
 
 type alertsFlags struct {
@@ -267,8 +268,11 @@ func compareAlert(ctx context.Context, dd *backend.Datadog, prom backend.Querier
 	if err != nil {
 		return parity.Result{Status: parity.StatusUnproven}, err.Error()
 	}
-	prior := parity.LastStatus(before)
-	byGroup := parity.GroupEvents(events)
+	// Tags the rule writes under renamed labels (a mapping pack's host to
+	// host_name), so Datadog groups key the same way as the rule's series.
+	renames := prometheus.ParseLabels(r.Annotations[prometheus.LabelsAnnotation])
+	prior := parity.LastStatus(before, renames)
+	byGroup := parity.GroupEvents(events, renames)
 	grouped := false
 	for k := range byGroup {
 		grouped = grouped || k != "{}"

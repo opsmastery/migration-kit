@@ -1,0 +1,8 @@
+name: "per_second() on a mapped gauge becomes deriv()"
+mappings: builtin
+source:
+  query: "avg(last_15m):per_second(avg:system.mem.usable{*}) < -1000000"
+expected:
+  expr: "avg_over_time((avg(deriv(system_linux_memory_available_bytes[1m])))[15m:1m]) < -1000000"
+  grade: approximate
+  notes: [DERIV_ON_GAUGE, METRIC_MAPPED, TIME_AGG_SUBQUERY]

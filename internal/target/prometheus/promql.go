@@ -46,6 +46,11 @@ const (
 	NoteUnverified             = "TRANSLATION_UNVERIFIED"
 	NoteTemplateVarsLiteral    = "TEMPLATE_VARIABLES_LITERAL"
 	NoteTemplateVariable       = "TEMPLATE_VARIABLE"
+	NoteMetricMapped           = "METRIC_MAPPED"
+	NoteTagNameUnmapped        = "TAG_NAME_UNMAPPED"
+	NoteResourceAttributeLabel = "RESOURCE_ATTRIBUTE_LABEL"
+	NoteCounterOnGauge         = "COUNTER_FUNCTION_ON_GAUGE"
+	NoteDerivOnGauge           = "DERIV_ON_GAUGE"
 )
 
 // templateVarRE matches a whole tag value that is a dashboard template
@@ -56,6 +61,14 @@ var templateVarRE = regexp.MustCompile(`^\$[A-Za-z_][A-Za-z0-9_]*$`)
 // mapped is false when no mapping was found and the name was only sanitised.
 type NameMapper interface {
 	MapMetric(datadogName string) (promName string, mapped bool)
+}
+
+// MetricMapper is an optional extension of NameMapper: a mapper that knows
+// how a metric reads on the target (a mapping pack entry) returns it here,
+// and the writer applies its transforms. See
+// docs/design/mapping-transforms.md.
+type MetricMapper interface {
+	MetricMapping(datadogName string) (ir.MetricMapping, bool)
 }
 
 // SanitisingMapper is the default NameMapper: it replaces characters that are
@@ -93,22 +106,54 @@ func (o Options) withDefaults() Options {
 // fails the round-trip check). The best grade is approximate: exact needs
 // conformance evidence over fixture data, which does not exist yet.
 func Translate(expr *ir.Expr, opts Options) (promql string, notes []ir.Note, g ir.Grade, err error) {
+	promql, notes, g, _, err = translateExpr(expr, opts)
+	return promql, notes, g, err
+}
+
+// translateExpr is Translate that also returns the tags written under
+// another label than plain sanitising gives (tag → label).
+func translateExpr(expr *ir.Expr, opts Options) (string, []ir.Note, ir.Grade, map[string]string, error) {
 	if expr == nil {
-		return "", nil, "", errors.New("prometheus: nil expression")
+		return "", nil, "", nil, errors.New("prometheus: nil expression")
 	}
 	t := newTranslator(opts)
 	n, err := t.translate(*expr, rangeMode{})
 	if err != nil {
 		if errors.Is(err, errUnsupported) {
-			return "", t.blockers, ir.GradeManual, nil
+			return "", t.blockers, ir.GradeManual, nil, nil
 		}
-		return "", nil, "", err
+		return "", nil, "", nil, err
 	}
-	promql, err = finish(n.expr)
+	promql, err := finish(n.expr)
 	if err != nil {
-		return "", nil, "", err
+		return "", nil, "", nil, err
 	}
-	return promql, t.notes, t.grade(), nil
+	return promql, t.notes, t.grade(), t.labels, nil
+}
+
+// LabelsAnnotation is the rule annotation holding the tags a rule writes
+// under another label than plain sanitising gives, as tag=label pairs
+// separated by commas, for alert parity.
+const LabelsAnnotation = "opsmk_labels"
+
+// FormatLabels renders a tag → label map for LabelsAnnotation.
+func FormatLabels(m map[string]string) string {
+	parts := make([]string, 0, len(m))
+	for _, k := range sortedKeys(m) {
+		parts = append(parts, k+"="+m[k])
+	}
+	return strings.Join(parts, ",")
+}
+
+// ParseLabels reads LabelsAnnotation back.
+func ParseLabels(s string) map[string]string {
+	out := map[string]string{}
+	for _, p := range strings.Split(s, ",") {
+		if k, v, ok := strings.Cut(strings.TrimSpace(p), "="); ok && k != "" && v != "" {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 // errUnsupported stops translation when a construct has no safe mapping. The
@@ -118,6 +163,9 @@ var errUnsupported = errors.New("unsupported")
 type translator struct {
 	opts  Options
 	notes []ir.Note
+	// labels records tags written under another label than plain
+	// sanitising gives (tag → label), for parity tooling.
+	labels map[string]string
 	// blockers are the notes that made the translation manual. A manual
 	// result reports only these, not the assumptions collected before.
 	blockers []ir.Note
@@ -244,13 +292,18 @@ func (t *translator) spaceAggregate(e ir.Expr, m rangeMode) (node, error) {
 	if len(e.Args) == 0 || e.Args[0].Kind != ir.ExprMetric {
 		return node{}, fmt.Errorf("prometheus: aggregate %q without a metric", e.Name)
 	}
+	mm, _ := t.mapping(e.Args[0].Name)
+	var groups []string
+	for _, g := range e.Args[1:] {
+		ln := t.tagLabel(mm, e.Args[0].Name, g.Value)
+		if _, folded := mmFold(mm)[ln]; folded {
+			return node{}, t.unsupported(NoteUnsupportedCombination, "The query groups %q by %s, which the mapping (pack %s) collapses; the vendor metric has no such tag.", e.Args[0].Name, g.Value, mm.Pack)
+		}
+		groups = append(groups, ln)
+	}
 	leaf, err := t.leaf(e.Args[0], m)
 	if err != nil {
 		return node{}, err
-	}
-	var groups []string
-	for _, g := range e.Args[1:] {
-		groups = append(groups, t.labelName(g.Value))
 	}
 	sorted := append([]string(nil), groups...)
 	sort.Strings(sorted)
@@ -431,26 +484,74 @@ func (t *translator) binary(e ir.Expr, m rangeMode) (node, error) {
 	return node{expr: binaryExpr(op, lhs.expr, rhs.expr, bothVectors), scalar: lhs.scalar && rhs.scalar, groups: groups}, nil
 }
 
-// leaf builds the selector for a metric and applies any pending range mode.
+// mapping returns the metric's mapping when the name mapper knows one.
+func (t *translator) mapping(name string) (*ir.MetricMapping, bool) {
+	mm, ok := t.opts.Names.(MetricMapper)
+	if !ok {
+		return nil, false
+	}
+	m, ok := mm.MetricMapping(name)
+	if !ok {
+		return nil, false
+	}
+	if m.Scale <= 0 {
+		m.Scale = 1
+	}
+	return &m, true
+}
+
+func mmFold(mm *ir.MetricMapping) map[string]string {
+	if mm == nil {
+		return nil
+	}
+	return mm.Fold
+}
+
+// leaf builds the selector for a metric and applies any pending range mode
+// and, for a mapped metric, the mapping's transforms.
 func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
-	name, mapped := t.opts.Names.MapMetric(metric.Name)
-	if !mapped {
-		t.note(NoteMetricNameUnmapped, "Datadog metric %q was written as %q without a mapping; metric and tag names are assumed to match the target.", metric.Name, name)
+	mm, mapped := t.mapping(metric.Name)
+	var name string
+	if mapped {
+		name = mm.Name
+	} else {
+		var nameMapped bool
+		name, nameMapped = t.opts.Names.MapMetric(metric.Name)
+		if !nameMapped {
+			t.note(NoteMetricNameUnmapped, "Datadog metric %q was written as %q without a mapping; metric and tag names are assumed to match the target.", metric.Name, name)
+		}
 	}
 	matchers := []*labels.Matcher{labels.MustNewMatcher(labels.MatchEqual, model.MetricNameLabel, name)}
+	seen := map[string]string{}
+	var done []string // transforms applied, in words, for the note
+	if mapped {
+		for _, k := range sortedKeys(mm.Where) {
+			matchers = append(matchers, labels.MustNewMatcher(labels.MatchEqual, k, mm.Where[k]))
+			seen[k] = mm.Where[k]
+			done = append(done, fmt.Sprintf("selects %s=%q", k, mm.Where[k]))
+		}
+	}
 	keys := make([]string, 0, len(metric.Labels))
 	for k := range metric.Labels {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	seen := map[string]bool{}
 	for _, k := range keys {
-		ln := t.labelName(k)
-		if seen[ln] {
+		ln := t.tagLabel(mm, metric.Name, k)
+		v := metric.Labels[k]
+		if prev, dup := seen[ln]; dup {
+			if mapped && mm.Where[ln] == prev && prev == v {
+				continue // the query repeats the mapping's own selection
+			}
+			if mapped && mm.Where[ln] != "" {
+				return nil, t.unsupported(NoteUnsupportedCombination, "The query filters %q on %s:%s, but the mapping (pack %s) selects %s=%q: no series can match both.", metric.Name, k, v, mm.Pack, ln, mm.Where[ln])
+			}
 			return nil, t.unsupported(NoteUnsupportedCombination, "Tags on %q collide after sanitising to label %q.", metric.Name, ln)
 		}
-		seen[ln] = true
-		v := metric.Labels[k]
+		if _, folded := mmFold(mm)[ln]; folded {
+			return nil, t.unsupported(NoteUnsupportedCombination, "The query filters %q on %s, which the mapping (pack %s) collapses; the vendor metric has no such tag.", metric.Name, k, mm.Pack)
+		}
+		seen[ln] = v
 		if templateVarRE.MatchString(v) {
 			// A dashboard template variable: the dashboard tool substitutes
 			// it, possibly with several values or the all value ".*".
@@ -462,32 +563,130 @@ func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
 	}
 	vs := &parser.VectorSelector{Name: name, LabelMatchers: matchers, OriginalOffset: m.offset}
 
+	if mapped {
+		switch {
+		case mm.Read != "" && m.counter == "":
+			// The vendor value is a per-interval count or per-second rate of
+			// what the target keeps as a cumulative counter.
+			m.counter = map[string]string{"rate": "rate", "increase": "count"}[mm.Read]
+			m.counterFrom = "the mapping"
+			done = append(done, "reads the cumulative counter with "+mm.Read+"()")
+		case mm.Read != "" && m.counter == "delta":
+			return nil, t.unsupported(NoteUnsupportedCombination, "diff on %q cannot be translated: the target metric is a cumulative counter.", metric.Name)
+		case mm.Gauge && m.counter != "" && (m.counterFrom == "as_rate" || m.counterFrom == "as_count"):
+			// Datadog ignores as_rate() and as_count() on a gauge.
+			t.note(NoteCounterOnGauge, "%s() on %q was dropped: the metric is a gauge, on which Datadog ignores it.", m.counterFrom, metric.Name)
+			m.counter, m.counterFrom = "", ""
+		}
+	}
+
 	r := t.opts.Step
 	if m.rollupRange > 0 {
 		r = m.rollupRange
 	}
 	rng := &parser.MatrixSelector{VectorSelector: vs, Range: r}
+	var out parser.Expr
 	switch {
 	case m.counter == "" && m.rollup == "":
-		t.note(NoteMetricTypeAssumedGauge, "Metric %q is read as a gauge; check its type in the target.", metric.Name)
-		return vs, nil
+		if !mapped || !mm.Gauge {
+			t.note(NoteMetricTypeAssumedGauge, "Metric %q is read as a gauge; check its type in the target.", metric.Name)
+		}
+		out = vs
 	case m.counter == "":
 		t.note(NoteRollupAlignment, "rollup(%s) on %q became %s over %s; Datadog aligns rollup buckets to clock time, PromQL does not.", m.rollup, metric.Name, rollupFuncs[m.rollup], durationString(r))
-		return call(rollupFuncs[m.rollup], rng), nil
+		out = call(rollupFuncs[m.rollup], rng)
+	case mapped && mm.Gauge && m.counter == "rate" && m.rollup == "":
+		// per_second() and friends on a known gauge: Datadog takes the
+		// change between points over time, PromQL's rate() would assume a
+		// counter. deriv() is the per-second slope.
+		t.note(NoteDerivOnGauge, "%s on the gauge %q became deriv() over %s, the per-second slope by linear regression; Datadog uses the difference between consecutive points.", m.counterFrom, metric.Name, durationString(r))
+		out = call("deriv", rng)
 	case m.counter == "rate" && (m.rollup == "" || m.rollup == "avg"),
 		m.counter == "count" && (m.rollup == "" || m.rollup == "sum"):
 		fn := map[string]string{"rate": "rate", "count": "increase"}[m.counter]
-		t.note(NoteCounterAssumed, "%s on %q became %s over %s, which assumes the metric is a monotonic counter in the target.", m.counterFrom, metric.Name, fn, durationString(r))
+		if m.counterFrom != "the mapping" {
+			t.note(NoteCounterAssumed, "%s on %q became %s over %s, which assumes the metric is a monotonic counter in the target.", m.counterFrom, metric.Name, fn, durationString(r))
+		}
 		if m.rollup != "" {
 			t.note(NoteRollupAlignment, "rollup(%s) on %q set the %s range to %s; Datadog aligns rollup buckets to clock time, PromQL does not.", m.rollup, metric.Name, fn, durationString(r))
 		}
-		return call(fn, rng), nil
+		out = call(fn, rng)
 	case m.counter == "delta" && m.rollup == "":
 		t.note(NoteDiffAsDelta, "diff on %q became delta over %s; Datadog's diff is the change between consecutive points.", metric.Name, durationString(r))
-		return call("delta", rng), nil
+		out = call("delta", rng)
 	default:
 		return nil, t.unsupported(NoteUnsupportedCombination, "%s on %q cannot be translated together.", m.describe(), metric.Name)
 	}
+	if !mapped {
+		return out, nil
+	}
+
+	if len(mm.Fold) > 0 {
+		var op string
+		ls := sortedKeys(mm.Fold)
+		for _, l := range ls {
+			if op != "" && mm.Fold[l] != op {
+				return nil, t.unsupported(NoteUnsupportedCombination, "The mapping for %q collapses labels with different operations.", metric.Name)
+			}
+			op = mm.Fold[l]
+		}
+		agg, ok := spaceAggs[op]
+		if !ok {
+			return nil, fmt.Errorf("prometheus: fold operation %q", op)
+		}
+		out = &parser.AggregateExpr{Op: agg, Expr: out, Grouping: ls, Without: true}
+		done = append(done, fmt.Sprintf("%s over %s (labels the vendor metric does not have)", op, strings.Join(ls, ", ")))
+	}
+	if mm.Scale != 1 && m.rollup != "count" {
+		// Back to the vendor's unit, so thresholds and panel units keep
+		// their meaning: vendor = target / scale.
+		inv := 1 / mm.Scale
+		if inv*mm.Scale == 1 && len(strconv.FormatFloat(inv, 'g', -1, 64)) <= len(strconv.FormatFloat(mm.Scale, 'g', -1, 64)) {
+			out = binaryExpr(parser.MUL, out, &parser.NumberLiteral{Val: inv}, false)
+			done = append(done, fmt.Sprintf("multiplies by %s to keep Datadog's unit", strconv.FormatFloat(inv, 'g', -1, 64)))
+		} else {
+			out = binaryExpr(parser.DIV, out, &parser.NumberLiteral{Val: mm.Scale}, false)
+			done = append(done, fmt.Sprintf("divides by %s to keep Datadog's unit", strconv.FormatFloat(mm.Scale, 'g', -1, 64)))
+		}
+	}
+	msg := fmt.Sprintf("Datadog metric %q was written as %q (mapping pack %s)", metric.Name, name, mm.Pack)
+	if len(done) > 0 {
+		msg += "; the query " + strings.Join(done, ", ")
+	}
+	t.note(NoteMetricMapped, "%s.", msg)
+	return out, nil
+}
+
+// tagLabel is the target label for a query tag of metric: the mapping's
+// rename when there is one, else the sanitised tag name (noted).
+func (t *translator) tagLabel(mm *ir.MetricMapping, metric, tag string) string {
+	if mm != nil {
+		if l, ok := mm.Labels[tag]; ok {
+			if l != sanitise(tag, false) {
+				if t.labels == nil {
+					t.labels = map[string]string{}
+				}
+				t.labels[tag] = l
+			}
+			if attr, ok := mm.ResourceLabels[l]; ok {
+				t.note(NoteResourceAttributeLabel, "Label %s comes from the resource attribute %s; Prometheus stores it as a label only when otlp.promote_resource_attributes lists %s (otherwise it is on target_info).", l, attr, attr)
+			}
+			return l
+		}
+		ln := t.labelName(tag)
+		t.note(NoteTagNameUnmapped, "Tag %q of %q has no attribute mapping in pack %s; it was written as label %q, assumed to exist on the target.", tag, metric, mm.Pack, ln)
+		return ln
+	}
+	return t.labelName(tag)
+}
+
+func sortedKeys(m map[string]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 // labelName sanitises a Datadog tag key into a Prometheus label name.
@@ -600,7 +799,11 @@ func canonical(e parser.Expr) string {
 		}
 		return "(" + n.Op.String() + canonical(n.Expr) + ")"
 	case *parser.AggregateExpr:
-		return n.Op.String() + " by (" + strings.Join(n.Grouping, ",") + ") (" + canonical(n.Expr) + ")"
+		kw := " by ("
+		if n.Without {
+			kw = " without ("
+		}
+		return n.Op.String() + kw + strings.Join(n.Grouping, ",") + ") (" + canonical(n.Expr) + ")"
 	case *parser.Call:
 		args := make([]string, len(n.Args))
 		for i, a := range n.Args {

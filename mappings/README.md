@@ -20,6 +20,7 @@ metadata:
 attributes:                     # pack-wide tag → attribute renames, optional
   - from: host
     to: host.name
+    resource: true              # a resource attribute: Prometheus keeps it as a label only if promoted
 metrics:
   - from: system.cpu.user       # vendor metric name, unique within the pack
     from_type: gauge            # vendor type: gauge | count | rate | distribution
@@ -33,6 +34,10 @@ metrics:
     attributes:                 # per-metric renames, optional; override pack-wide ones
       - from: core
         to: cpu
+    read: rate                  # only for a gauge to a monotonic sum, where it is required:
+                                # the gauge is the counter's per-second rate
+    fold:                       # OTel attributes the vendor metric does not have, optional:
+      cpu: avg                  # collapse them (sum | avg | min | max, one operation per entry)
     sources: [datadog-system, otel-cpu]   # ids from metadata.sources; at least one
     note: Datadog reports percent; OTel reports a 0–1 ratio.   # optional
 ```
@@ -47,6 +52,8 @@ metrics:
 - `to`, `where` keys and attribute names use OTel naming: lowercase letters, digits, `_` and `.`, starting with a letter, with no empty segments.
 - `from_type`, `to_type` and `unit` are in their allowed sets. `unit` is non-empty and may end in a UCUM annotation such as `{packets}`.
 - `scale` is greater than 0. `monotonic: true` is only allowed with `to_type: sum`.
+- `read` is only allowed, and is required, for `from_type: gauge` to a monotonic sum; its only value is `rate`. Count and rate sources imply `increase` and `rate`.
+- `fold` keys use OTel naming, are not also `where` keys, and all use the same operation.
 - Every entry lists at least one source, every source id it uses exists in `metadata.sources`, and every source has a URL.
 
 ### Canonical form
@@ -57,24 +64,24 @@ metrics:
 
 - `mapping.Load(os.DirFS(root), "mappings")` loads every pack and returns a `*Set`.
 - `Set.Lookup(vendor, name)` finds an entry. `Entry.PrometheusName(strategy)` gives the name a Prometheus backend stores, using Prometheus's own `otlptranslator`. For example, `system.network.io` with unit `By`, a monotonic sum, becomes `system_network_io_bytes_total`.
-- `Set.Unmapped(snapshot)` lists every vendor metric name the snapshot's queries use that has no entry (`unmapped`), or whose entry needs a transform the writer can't apply yet (`needs_transform`). That makes it a to-do list for a migration.
-- `Set.Namer(vendor, strategy, fallback)` adapts a set to the PromQL writer's `NameMapper`.
+- `Set.Unmapped(snapshot)` lists every vendor metric name the snapshot's queries use that has no entry (`unmapped`), or whose entry needs something the writer can't apply (`needs_transform`, with `Entry.Blockers()`). That makes it a to-do list for a migration.
+- `Set.Namer(vendor, strategy, fallback)` adapts a set to the PromQL writer: `Namer.MetricMapping(name)` gives the entry in the backend's names (`Entry.Mapping`), which the writer applies.
 - The packs in this folder are embedded in the binary (package `mappings`), so `opsmk translate` uses them by default. `--mappings DIR` replaces them with your own packs (copy this folder and edit it); `--no-mappings` uses none. A test fails if a pack on disk is not embedded.
 
-### Why most entries are not "simple"
+### What the writer applies
 
-`Entry.Simple()` is true only when the name is the *only* change:
-- `scale` is 1;
-- there is no `where`;
-- there are no attribute renames, per-metric or pack-wide;
-- the types are compatible: vendor gauge to OTel gauge or non-monotonic sum;
-- the vendor metric is not a count or rate. A vendor count or rate maps to an OTel monotonic sum, which is compatible, but a bare Datadog query on it returns the per-interval count or per-second rate while the OTel metric is a cumulative counter. A bare selector on the new name would read the counter's running total, so the query needs `increase()` (count) or `rate()` (rate). The writer adds those only when the source query asks for them (`.as_count()`, `.as_rate()`), so count and rate entries stay non-simple, listed as `needs_transform` with the conversion, until the writer can rewrite bare queries.
+The PromQL writer applies an entry's transforms (design: [docs/design/mapping-transforms.md](../docs/design/mapping-transforms.md)):
 
-The writer adapter reports `mapped=true` **only for simple entries**. For every other entry it returns the fallback's sanitised vendor name with `mapped=false`, so the writer still adds `METRIC_NAME_UNMAPPED`.
+- the OTel name, as the backend stores it under the translation strategy;
+- `where` as label matchers (`state="user"`); a query filter that contradicts it is manual;
+- renames in filters and groupings (`host` becomes `host_name`); a tag with no rename keeps its name, with the note `TAG_NAME_UNMAPPED`, and a resource-attribute label gets `RESOURCE_ATTRIBUTE_LABEL`, because Prometheus stores it as a label only when `otlp.promote_resource_attributes` lists it;
+- counter reads: `increase()` for a count, `rate()` for a rate or a gauge with `read: rate`;
+- `fold`, as `sum without (device) (...)` before the query's own aggregation;
+- `scale`, by converting the value back to the vendor's unit at the leaf (`* 100` for `scale: 0.01`), so thresholds, warning levels and panel units keep their meaning.
 
-The writer can't yet rescale thresholds, add `where` matchers or rename labels. If it were told such a name was mapped, it would emit a rule that looks right and means something else. A Datadog CPU monitor `> 80` (percent) compared against OTel's 0–1 ratio would never fire. A disk read-bytes alert without the `direction="read"` matcher would silently add reads and writes together. Pack-wide renames count too: when a name is mapped, the writer stops noting that tag names were assumed to match, so a query grouped by `host` would quietly lose its grouping on a backend that stores `host_name`.
+A mapped metric gets the note `METRIC_MAPPED`, listing each transform, instead of `METRIC_NAME_UNMAPPED`. Grades do not change: a translated query is `approximate` until fixture evaluation earns `exact`.
 
-Expect most host entries to need a transform. Applying `scale`, `where` and renames in the writer is the follow-up, and it changes how grading works.
+What the writer cannot apply stays unmapped and is listed as `needs_transform`: a distribution to a histogram, a count or rate to a gauge, and a gauge to a monotonic sum without `read`. `Entry.Simple()` still means the name is the only change; nothing depends on it for writing any more.
 
 ## Adding entries
 

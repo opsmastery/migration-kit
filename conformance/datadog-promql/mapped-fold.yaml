@@ -1,0 +1,9 @@
+name: "Swap per device in OTel is summed to Datadog's host total"
+mappings: builtin
+source:
+  query: "avg(last_5m):avg:system.swap.used{*} by {host} > 1000000000"
+expected:
+  expr: "avg_over_time((avg by (host_name) (sum without (device) (system_paging_usage_bytes{state=\"used\"})))[5m:1m]) > 1000000000"
+  grade: approximate
+  notes: [METRIC_MAPPED, RESOURCE_ATTRIBUTE_LABEL, TIME_AGG_SUBQUERY]
+  labels: "host=host_name"

@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/prometheus/otlptranslator"
+
+	"github.com/opsmastery/migration-kit/internal/ir"
 )
 
 // Strategy is how a Prometheus backend translates OTel metric names. The
@@ -83,8 +85,87 @@ func (s *Set) Namer(vendor string, strategy Strategy, fallback NameMapper) (Name
 	return Namer{set: s, vendor: vendor, strategy: strategy, fallback: fallback}, nil
 }
 
+// MetricMapping returns how the vendor metric reads on the backend, for a
+// writer that applies transforms (docs/design/mapping-transforms.md).
+// ok is false when there is no entry, or the entry has Blockers.
+func (n Namer) MetricMapping(name string) (ir.MetricMapping, bool) {
+	e, ok := n.set.Lookup(n.vendor, name)
+	if !ok || len(e.Blockers()) > 0 {
+		return ir.MetricMapping{}, false
+	}
+	m, err := e.Mapping(n.strategy)
+	if err != nil {
+		return ir.MetricMapping{}, false
+	}
+	return m, true
+}
+
+// Mapping is the entry in the backend's names under strategy.
+func (e Entry) Mapping(s Strategy) (ir.MetricMapping, error) {
+	name, err := e.PrometheusName(s)
+	if err != nil {
+		return ir.MetricMapping{}, err
+	}
+	ln := otlptranslator.LabelNamer{UTF8Allowed: s == NoUTF8EscapingWithSuffixes || s == NoTranslation}
+	label := func(attr string) (string, error) {
+		l, err := ln.Build(attr)
+		if err != nil {
+			return "", fmt.Errorf("mapping: label name for %s: %w", attr, err)
+		}
+		return l, nil
+	}
+	m := ir.MetricMapping{Name: name, Pack: e.Pack, Scale: e.Scale, Read: e.read(),
+		Gauge: e.ToType == "gauge" || (e.ToType == "sum" && !e.Monotonic)}
+	if m.Scale == 0 {
+		m.Scale = 1
+	}
+	for k, v := range e.Where {
+		l, err := label(k)
+		if err != nil {
+			return ir.MetricMapping{}, err
+		}
+		if m.Where == nil {
+			m.Where = map[string]string{}
+		}
+		m.Where[l] = v
+	}
+	for k, op := range e.Fold {
+		l, err := label(k)
+		if err != nil {
+			return ir.MetricMapping{}, err
+		}
+		if m.Fold == nil {
+			m.Fold = map[string]string{}
+		}
+		m.Fold[l] = op
+	}
+	// Per-metric renames override pack-wide ones.
+	for _, rs := range [][]Rename{e.PackAttributes, e.Attributes} {
+		for _, r := range rs {
+			l, err := label(r.To)
+			if err != nil {
+				return ir.MetricMapping{}, err
+			}
+			if m.Labels == nil {
+				m.Labels = map[string]string{}
+			}
+			m.Labels[r.From] = l
+			if r.Resource {
+				if m.ResourceLabels == nil {
+					m.ResourceLabels = map[string]string{}
+				}
+				m.ResourceLabels[l] = r.To
+			} else {
+				delete(m.ResourceLabels, l)
+			}
+		}
+	}
+	return m, nil
+}
+
 // MapMetric returns the Prometheus name and mapped=true only when the entry
-// is Simple. Anything else would hide a change in meaning from the writer.
+// is Simple. Anything else would hide a change in meaning from a writer
+// that only renames; the PromQL writer uses MetricMapping instead.
 func (n Namer) MapMetric(name string) (string, bool) {
 	if e, ok := n.set.Lookup(n.vendor, name); ok && e.Simple() {
 		if prom, err := e.PrometheusName(n.strategy); err == nil {

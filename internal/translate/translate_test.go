@@ -79,14 +79,17 @@ func TestRunOnSyntheticCorpus(t *testing.T) {
 			t.Errorf("%s: grade %s with translation %q", r.ID, r.Grade, r.Translation)
 		}
 	}
-	// Host metrics in the corpus are known to the host pack but need a
-	// transform; app metrics are unknown.
+	// Host metrics in the corpus are applied from the host pack, so they
+	// are not listed; app metrics are unknown.
 	kinds := map[string]string{}
 	for _, u := range out.Unmapped {
 		kinds[u.Name] = u.Kind
 	}
-	if kinds["system.cpu.user"] != "needs_transform" || kinds["shop.queue.depth"] != "unmapped" {
+	if _, listed := kinds["system.cpu.user"]; listed || kinds["shop.queue.depth"] != "unmapped" {
 		t.Errorf("unmapped kinds = %v", kinds)
+	}
+	if !strings.Contains(string(out.RuleFile), `system_cpu_utilization_ratio{state="user"} * 100`) {
+		t.Error("the host pack's CPU entry was not applied")
 	}
 }
 
@@ -111,7 +114,10 @@ func TestRunIsDeterministic(t *testing.T) {
 
 // A simple mapping entry changes the metric name in the rule; a non-simple
 // one is left sanitised and listed as needs_transform.
-func TestRunUsesSimpleMappingsOnly(t *testing.T) {
+// Mapping entries are applied: a renamed gauge by name, a scaled one with
+// its value converted back to the vendor's unit, so the 80% threshold
+// keeps its meaning; an unknown metric stays unmapped.
+func TestRunAppliesMappings(t *testing.T) {
 	pack, err := mapping.Parse([]byte(`apiVersion: opsmk.dev/mapping/v1alpha1
 kind: MappingPack
 metadata:
@@ -139,28 +145,25 @@ metrics:
 		t.Fatal(err)
 	}
 	rules := string(out.RuleFile)
-	for _, want := range []string{"avg(app_requests_inflight)", "avg(app_cpu_pct)", "avg(app_unknown)"} {
+	for _, want := range []string{"avg(app_requests_inflight)", "avg(app_cpu_utilization_ratio * 100))[5m:1m]) > 80", "avg(app_unknown)"} {
 		if !strings.Contains(rules, want) {
 			t.Errorf("rule file lacks %s:\n%s", want, rules)
 		}
 	}
-	if strings.Contains(rules, "app_cpu_utilization") {
-		t.Error("a scaled entry was used by name; its 80% threshold would compare against a 0-1 ratio")
-	}
 	want := []UnmappedMetric{
-		{Name: "app.cpu.pct", Kind: "needs_transform", Transforms: []string{"scale by 0.01"}, Assets: 1, AssetIDs: []string{"datadog-monitor-2"}},
 		{Name: "app.unknown", Kind: "unmapped", Assets: 1, AssetIDs: []string{"datadog-monitor-3"}},
 	}
 	if !reflect.DeepEqual(out.Unmapped, want) {
 		t.Errorf("unmapped = %+v\nwant %+v", out.Unmapped, want)
 	}
-	// The mapped monitor no longer carries METRIC_NAME_UNMAPPED.
+	// The mapped monitors carry METRIC_MAPPED, the unknown one
+	// METRIC_NAME_UNMAPPED.
 	for _, a := range out.Assets {
 		has := false
 		for _, n := range a.Notes {
 			has = has || n.Code == "METRIC_NAME_UNMAPPED"
 		}
-		if has == (a.ID == "datadog-monitor-1") {
+		if has != (a.ID == "datadog-monitor-3") {
 			t.Errorf("%s: METRIC_NAME_UNMAPPED present = %v", a.ID, has)
 		}
 	}

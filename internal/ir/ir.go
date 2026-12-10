@@ -280,3 +280,34 @@ func (s Snapshot) Validate() error {
 	}
 	return nil
 }
+
+// MetricMapping is how a vendor metric reads on the target, as a mapping
+// pack entry gives it, already in the target's names. Readers of mapping
+// packs produce it and query writers consume it, so neither depends on the
+// other. See docs/design/mapping-transforms.md.
+type MetricMapping struct {
+	// Name is the target metric name.
+	Name string
+	// Pack is the mapping pack the entry came from, for notes.
+	Pack string
+	// Scale converts units: target value = vendor value × Scale (> 0).
+	Scale float64
+	// Where holds label matchers that pick the vendor metric out of the
+	// target metric (label → value).
+	Where map[string]string
+	// Labels renames vendor tags to target labels (tag → label).
+	Labels map[string]string
+	// ResourceLabels are the target labels that come from resource
+	// attributes (label → attribute), which a backend may not store as
+	// labels.
+	ResourceLabels map[string]string
+	// Read is how to read the target metric to get the vendor value:
+	// "" (as is), "rate" or "increase" (a cumulative counter).
+	Read string
+	// Fold collapses target labels the vendor metric does not have
+	// (label → sum, avg, min or max; one operation per mapping).
+	Fold map[string]string
+	// Gauge is true when the target metric is known to be a gauge or a
+	// non-monotonic sum.
+	Gauge bool
+}

@@ -172,10 +172,7 @@ func writeMonitor(a ir.Asset, opts Options) (ir.Asset, []rule, error) {
 				"opsmk_source_id": a.Origin.ID,
 				"opsmk_grade":     string(out.Grade),
 			},
-			Annotations: map[string]string{
-				"summary":     escapeTemplate(a.Title),
-				"opsmk_notes": strings.Join(noteCodes(out.Notes), ","),
-			},
+			Annotations: annotations(a.Title, out.Notes, t.labels),
 		})
 	}
 	return out, rules, nil
@@ -321,4 +318,15 @@ func ParsePromQL(expr string) (parser.Expr, error) { return promParser.ParseExpr
 // default PromQL function set and legacy name validation.
 func ParseRuleFile(data []byte) (*rulefmt.RuleGroups, []error) {
 	return rulefmt.Parse(data, false, model.LegacyValidation, promParser, slog.New(slog.DiscardHandler))
+}
+
+func annotations(title string, notes []ir.Note, lbls map[string]string) map[string]string {
+	an := map[string]string{
+		"summary":     escapeTemplate(title),
+		"opsmk_notes": strings.Join(noteCodes(notes), ","),
+	}
+	if len(lbls) > 0 {
+		an[LabelsAnnotation] = FormatLabels(lbls)
+	}
+	return an
 }

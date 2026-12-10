@@ -93,8 +93,13 @@ func TestSubstitutePromQLEscapes(t *testing.T) {
 }
 
 func TestPromLabelNames(t *testing.T) {
-	got := promLabelNames([]backend.Series{{Labels: map[string]string{"k8s-pod": "p1", "host": "a"}}})
+	got := promLabelNames([]backend.Series{{Labels: map[string]string{"k8s-pod": "p1", "host": "a"}}}, nil)
 	if got[0].Key() != `{host="a",k8s_pod="p1"}` {
 		t.Errorf("got %s", got[0].Key())
+	}
+	// A mapping pack's rename wins over plain sanitising.
+	got = promLabelNames([]backend.Series{{Labels: map[string]string{"k8s-pod": "p1", "host": "a"}}}, map[string]string{"host": "host_name"})
+	if got[0].Key() != `{host_name="a",k8s_pod="p1"}` {
+		t.Errorf("with renames: got %s", got[0].Key())
 	}
 }

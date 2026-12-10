@@ -155,6 +155,12 @@ func TestCompareGroups(t *testing.T) {
 	}
 }
 
+func TestGroupKeyRenames(t *testing.T) {
+	if got := GroupKey("host:a,k8s-pod:p", map[string]string{"host": "host_name"}); got != `{host_name="a",k8s_pod="p"}` {
+		t.Errorf("got %s", got)
+	}
+}
+
 func TestGroupKey(t *testing.T) {
 	for in, want := range map[string]string{
 		"":                       "{}",
@@ -162,7 +168,7 @@ func TestGroupKey(t *testing.T) {
 		"k8s-pod:p1,env:prod":    `{env="prod",k8s_pod="p1"}`,
 		"availability-zone:us-1": `{availability_zone="us-1"}`,
 	} {
-		if got := GroupKey(in); got != want {
+		if got := GroupKey(in, nil); got != want {
 			t.Errorf("GroupKey(%q) = %s, want %s", in, got, want)
 		}
 	}

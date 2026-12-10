@@ -129,11 +129,8 @@ func (e Entry) Simple() bool {
 // (.as_count(), .as_rate()), so these entries are not simple until it can
 // rewrite bare queries itself. Empty for every other entry.
 func (e Entry) counterRead() string {
-	if !e.typesCompatible() {
-		return ""
-	}
-	switch e.FromType {
-	case "count":
+	switch e.read() {
+	case "increase":
 		return "read the cumulative counter with increase() over the query interval"
 	case "rate":
 		return "read the cumulative counter with rate()"
@@ -141,12 +138,49 @@ func (e Entry) counterRead() string {
 	return ""
 }
 
+// read is how the cumulative OTel counter gives the vendor's value:
+// increase for a count, rate for a rate or a gauge marked read: rate, ""
+// when the OTel metric is read as is (or the types do not fit).
+func (e Entry) read() string {
+	if e.ToType != "sum" || !e.Monotonic {
+		return ""
+	}
+	switch e.FromType {
+	case "count":
+		return "increase"
+	case "rate":
+		return "rate"
+	case "gauge":
+		return e.Read
+	}
+	return ""
+}
+
+// Blockers lists, in words, what the PromQL writer cannot apply for this
+// entry. When it is empty the writer uses the entry (with Mapping); when
+// not, the metric is written unmapped and listed as needing a transform.
+func (e Entry) Blockers() []string {
+	if e.typesCompatible() {
+		return nil
+	}
+	return []string{e.conversion()}
+}
+
+func (e Entry) conversion() string {
+	to := e.ToType
+	if e.ToType == "sum" {
+		to = map[bool]string{true: "monotonic sum", false: "non-monotonic sum"}[e.Monotonic]
+	}
+	return fmt.Sprintf("convert %s to %s", e.FromType, to)
+}
+
 // typesCompatible: a gauge stays a gauge (Prometheus stores a non-monotonic
-// sum as a gauge too), and a count or rate becomes a monotonic counter.
+// sum as a gauge too) or, with read: rate, is a per-second rate of a
+// monotonic counter; a count or rate becomes a monotonic counter.
 func (e Entry) typesCompatible() bool {
 	switch e.FromType {
 	case "gauge":
-		return e.ToType == "gauge" || (e.ToType == "sum" && !e.Monotonic)
+		return e.ToType == "gauge" || (e.ToType == "sum" && !e.Monotonic) || (e.ToType == "sum" && e.Monotonic && e.Read == "rate")
 	case "count", "rate":
 		return e.ToType == "sum" && e.Monotonic
 	default:
@@ -154,8 +188,9 @@ func (e Entry) typesCompatible() bool {
 	}
 }
 
-// Transforms lists, in words, what a query needs besides the new name.
-// It is empty exactly when Simple is true.
+// Transforms lists, in words, what a query needs besides the new name:
+// what the writer applies, then any Blockers. It is empty exactly when
+// Simple is true.
 func (e Entry) Transforms() []string {
 	var t []string
 	if e.Scale != 1 {
@@ -174,12 +209,11 @@ func (e Entry) Transforms() []string {
 	if r := e.counterRead(); r != "" {
 		t = append(t, r)
 	}
+	for _, k := range sortedKeys(e.Fold) {
+		t = append(t, e.Fold[k]+" over "+k)
+	}
 	if !e.typesCompatible() {
-		to := e.ToType
-		if e.ToType == "sum" {
-			to = map[bool]string{true: "monotonic sum", false: "non-monotonic sum"}[e.Monotonic]
-		}
-		t = append(t, fmt.Sprintf("convert %s to %s", e.FromType, to))
+		t = append(t, e.conversion())
 	}
 	return t
 }

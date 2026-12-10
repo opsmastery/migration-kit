@@ -1,0 +1,7 @@
+name: "A tag filter contradicting the mapping's selection is manual"
+mappings: builtin
+source:
+  query: "avg(last_5m):avg:system.cpu.user{state:idle} > 80"
+expected:
+  grade: manual
+  notes: [UNSUPPORTED_COMBINATION]

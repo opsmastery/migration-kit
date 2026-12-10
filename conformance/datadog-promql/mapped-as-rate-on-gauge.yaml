@@ -1,0 +1,8 @@
+name: "as_rate() on a mapped gauge is dropped as Datadog does"
+mappings: builtin
+source:
+  query: "avg(last_5m):avg:system.load.1{*}.as_rate() > 4"
+expected:
+  expr: "avg_over_time((avg(system_cpu_load_average_1m))[5m:1m]) > 4"
+  grade: approximate
+  notes: [COUNTER_FUNCTION_ON_GAUGE, METRIC_MAPPED, TIME_AGG_SUBQUERY]

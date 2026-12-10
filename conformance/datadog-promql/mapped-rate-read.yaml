@@ -1,0 +1,9 @@
+name: "Per-second gauge mapped to a counter is read with rate()"
+mappings: builtin
+source:
+  query: "avg(last_5m):sum:system.net.bytes_rcvd{*} by {host,device} > 1000000"
+expected:
+  expr: "avg_over_time((sum by (host_name, device) (rate(system_network_io_bytes_total{direction=\"receive\"}[1m])))[5m:1m]) > 1000000"
+  grade: approximate
+  notes: [METRIC_MAPPED, RESOURCE_ATTRIBUTE_LABEL, TAG_NAME_UNMAPPED, TIME_AGG_SUBQUERY]
+  labels: "host=host_name"
