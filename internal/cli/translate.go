@@ -433,6 +433,11 @@ func renamedCase(out string, recorded map[string]bool, rel string) string {
 // noSymlink refuses a generated path (slash-separated, inside out) when it
 // or any folder on the way to it inside out is a symlink, so translate
 // never writes outside the output folder.
+// isDashboardPath reports whether p is a generated dashboard file.
+func isDashboardPath(p string) bool {
+	return strings.HasPrefix(p, "grafana/") || strings.HasPrefix(p, "perses/")
+}
+
 // errSymlink marks a path that goes through a symlink.
 var errSymlink = errors.New("is a symlink; translate does not write through symlinks")
 
@@ -527,6 +532,7 @@ func removeStale(out string, written []string, noRules bool) (removed, warnings 
 	}
 	recorded := map[string]bool{}
 	seen := map[string]bool{}
+	dashLeft := false // a stale dashboard file is left and still recorded
 	for _, p := range prev {
 		recorded[p] = true
 		if now[p] || seen[p] || !ownedPath(p) {
@@ -538,6 +544,7 @@ func removeStale(out string, written []string, noRules bool) (removed, warnings 
 		}
 		if rootErr != nil {
 			keep = append(keep, p)
+			dashLeft = dashLeft || isDashboardPath(p)
 			continue
 		}
 		if err := noSymlink(out, p); err != nil {
@@ -552,6 +559,7 @@ func removeStale(out string, written []string, noRules bool) (removed, warnings 
 			default:
 				errs = append(errs, fmt.Errorf("remove stale %s: %w", p, err))
 				keep = append(keep, p)
+				dashLeft = dashLeft || isDashboardPath(p)
 			}
 			continue
 		}
@@ -563,6 +571,7 @@ func removeStale(out string, written []string, noRules bool) (removed, warnings 
 		default:
 			errs = append(errs, fmt.Errorf("remove stale %s: %w", p, err))
 			keep = append(keep, p)
+			dashLeft = dashLeft || isDashboardPath(p)
 		}
 	}
 	// opsmk removes only files it recorded writing; say so when a rules
@@ -573,10 +582,10 @@ func removeStale(out string, written []string, noRules bool) (removed, warnings 
 		}
 	}
 	sort.Strings(removed)
-	if len(errs) > 0 {
+	if dashLeft {
 		// Until the leftovers are gone, the manifest still lists them, and
 		// a run without --dashboards would infer their format again.
-		errs = append(errs, errors.New("fix the cause and rerun with the same --dashboards flag to finish removing them"))
+		errs = append(errs, errors.New("stale dashboard files are left: fix the cause and rerun with the same --dashboards flag to finish removing them"))
 	}
 	errs = append(errs, writeManifest(out, keep))
 	return removed, warnings, errors.Join(errs...)
