@@ -151,7 +151,7 @@ func TestParityEvidence(t *testing.T) {
 		t.Errorf("errors:\n%s", errs)
 	}
 	// Ingest passes, no alert failures, but require-parity: every rule needs evidence.
-	write("ingest.json", map[string]any{"schemaVersion": ParitySchema, "status": "pass", "checks": []any{map[string]any{"name": "canary", "status": "pass"}}})
+	write("ingest.json", ingestResult("pass", "pass", "pass", "pass", "pass"))
 	write("alerts.json", map[string]any{"schemaVersion": ParitySchema, "status": "pass", "alerts": []any{}})
 	r, _ = Check(dir, Policy{MaxManual: -1})
 	if !r.OK {
@@ -171,4 +171,89 @@ func TestMissingReport(t *testing.T) {
 	if _, err := Check(filepath.Join(t.TempDir(), "nope"), Policy{}); err == nil {
 		t.Error("missing dir: no error")
 	}
+}
+
+// ingestResult is an ingest parity file with a summary status and the four
+// checks' statuses ("" leaves a check out).
+func ingestResult(status string, checks ...string) map[string]any {
+	var cs []any
+	for i, st := range checks {
+		if st != "" {
+			cs = append(cs, map[string]any{"name": ingestChecks[i], "status": st})
+		}
+	}
+	return map[string]any{"schemaVersion": ParitySchema, "status": status, "checks": cs}
+}
+
+// A passing summary is not enough: every check must pass, and all four
+// must be there.
+func TestIngestEvidenceMustBeConsistent(t *testing.T) {
+	noNetwork(t)
+	for name, tc := range map[string]struct {
+		file map[string]any
+		want string
+	}{
+		"no checks":      {map[string]any{"schemaVersion": ParitySchema, "status": "pass", "checks": []any{}}, "has no checks"},
+		"failed check":   {ingestResult("pass", "pass", "fail", "pass", "pass"), `check "exporter counters" is "fail"`},
+		"unproven check": {ingestResult("pass", "unproven", "pass", "pass", "pass"), `check "canary" is "unproven"`},
+		"missing check":  {ingestResult("pass", "pass", "pass", "pass", ""), `lacks the "rejections" check`},
+		"summary not ok": {ingestResult("unproven", "pass", "pass", "pass", "pass"), `is "unproven"`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := repo(t)
+			data, _ := json.Marshal(tc.file)
+			if err := os.MkdirAll(filepath.Join(dir, ParityDir), 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, ParityDir, "ingest.json"), data, 0o644); err != nil {
+				t.Fatal(err)
+			}
+			r, _ := Check(dir, Policy{MaxManual: -1})
+			errs := strings.Join(errorsOf(r), "\n")
+			if r.OK || !strings.Contains(errs, tc.want) {
+				t.Errorf("want %q in:\n%s", tc.want, errs)
+			}
+		})
+	}
+}
+
+// An alert entry without a valid status is not evidence for that alert.
+func TestAlertEvidenceNeedsStatus(t *testing.T) {
+	noNetwork(t)
+	dir := repo(t)
+	alert := firstAlert(t, dir)
+	write := func(name string, v any) {
+		data, _ := json.Marshal(v)
+		if err := os.MkdirAll(filepath.Join(dir, ParityDir), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, ParityDir, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("ingest.json", ingestResult("pass", "pass", "pass", "pass", "pass"))
+	write("alerts.json", map[string]any{"schemaVersion": ParitySchema, "status": "pass", "alerts": []any{
+		map[string]any{"alert": alert, "result": map[string]any{}},
+	}})
+	r, _ := Check(dir, Policy{MaxManual: -1, RequireParity: true})
+	errs := strings.Join(errorsOf(r), "\n")
+	for _, want := range []string{"alert " + alert + " has no valid result status", "alert " + alert + " has no parity result"} {
+		if !strings.Contains(errs, want) {
+			t.Errorf("want %q in:\n%s", want, errs)
+		}
+	}
+}
+
+// firstAlert is an alert the repo's rules hold for a monitor that needs
+// parity evidence: the first one require-parity reports as missing.
+func firstAlert(t *testing.T, dir string) string {
+	t.Helper()
+	r, _ := Check(dir, Policy{MaxManual: -1, RequireParity: true})
+	for _, e := range errorsOf(r) {
+		if i := strings.Index(e, "alert "); i >= 0 && strings.HasSuffix(e, " has no parity result") {
+			return strings.TrimSuffix(e[i+len("alert "):], " has no parity result")
+		}
+	}
+	t.Fatalf("no alert needs evidence: %v", errorsOf(r))
+	return ""
 }

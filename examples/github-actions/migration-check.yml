@@ -31,9 +31,19 @@ jobs:
       - name: promtool check and test rules
         run: |
           set -euo pipefail
-          docker run --rm -v "$PWD/migration:/m" --entrypoint promtool \
-            docker.io/prom/prometheus:v3.8.0 check rules /m/prometheus/*.yaml
-          if ls migration/parity/*.test.yaml >/dev/null 2>&1; then
-            docker run --rm -v "$PWD/migration:/m" -w /m/parity --entrypoint promtool \
-              docker.io/prom/prometheus:v3.8.0 test rules unproven-alerts.test.yaml
+          # The globs expand on the runner, and the workspace is mounted at
+          # the same path in the container, so promtool gets real files.
+          shopt -s nullglob
+          rules=("$PWD"/migration/prometheus/*.yaml)
+          tests=("$PWD"/migration/parity/*.test.yaml)
+          promtool() {
+            docker run --rm -v "$PWD:$PWD" -w "$1" --entrypoint promtool \
+              docker.io/prom/prometheus:v3.8.0 "${@:2}"
+          }
+          if [ ${#rules[@]} -gt 0 ]; then
+            promtool "$PWD" check rules "${rules[@]}"
           fi
+          # Test files name their rule files relative to their own folder.
+          for t in "${tests[@]}"; do
+            promtool "$(dirname "$t")" test rules "$t"
+          done

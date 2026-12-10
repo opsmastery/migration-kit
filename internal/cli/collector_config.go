@@ -14,8 +14,8 @@ import (
 )
 
 type collectorFlags struct {
-	input, vendor, temporality, queueDir, lb, out string
-	signals                                       []string
+	input, vendor, temporality, queueDir, lb, tierTLS, out string
+	signals                                                []string
 }
 
 func collectorConfigCmd() *cobra.Command {
@@ -48,12 +48,13 @@ Check the output with: otelcol-contrib validate --config=<dir>/gateway.yaml`,
 	fl.StringVar(&f.temporality, "input-temporality", "cumulative", "what the SDKs send: cumulative or delta")
 	fl.StringVar(&f.queueDir, "queue-dir", "/var/lib/otelcol", "directory for the persistent queues")
 	fl.StringVar(&f.lb, "load-balancer", "", "DNS name of the gateway tier: also write loadbalancer.yaml")
+	fl.StringVar(&f.tierTLS, "tier-tls", collector.TierTLS, "transport between loadbalancer.yaml and the gateways, set on both: tls or insecure")
 	fl.StringVarP(&f.out, "out", "o", "collector", "output directory")
 	return cmd
 }
 
 func collectorRun(f collectorFlags, out io.Writer) error {
-	o := collector.Options{Vendor: f.vendor, InputTemporality: f.temporality, QueueDir: f.queueDir, LoadBalancer: f.lb}
+	o := collector.Options{Vendor: f.vendor, InputTemporality: f.temporality, QueueDir: f.queueDir, LoadBalancer: f.lb, TierTLS: f.tierTLS}
 	from := "--signals"
 	if f.input != "" {
 		snap, err := readSnapshot(f.input)

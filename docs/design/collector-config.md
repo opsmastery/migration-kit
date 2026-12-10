@@ -16,6 +16,7 @@ Generate the gateway Collector configuration for the dual-write window: one inta
 | `--input-temporality` | what the SDKs send: `cumulative` or `delta` | `cumulative` |
 | `--queue-dir` | where the persistent queues live | `/var/lib/otelcol` |
 | `--load-balancer` | DNS name of the gateway tier: also write `loadbalancer.yaml` | none |
+| `--tier-tls` | Transport between `loadbalancer.yaml` and the gateways, set on both tiers: `tls` or `insecure` | `tls` |
 | `-o` | output directory | `collector` |
 
 Secrets and endpoints are never values in the file: every one is a `${env:NAME}` reference, and the generator writes `collector.env.example` listing the names (no values).
@@ -48,7 +49,7 @@ For Datadog with traces, the `datadog/connector` computes APM trace metrics from
 | cumulative | `cumulativetodelta` for datadog, newrelic, dynatrace; none for otlp | none |
 | delta | none | `deltatocumulative` (Prometheus-compatible stores need cumulative) |
 
-Both conversions are stateful: every point of a series must reach the same gateway instance. Hence `--load-balancer`: it writes `loadbalancer.yaml`, a first tier with the `loadbalancing` exporter, routing metrics by `streamID` and traces by `traceID` (so tail sampling, if added, sees whole traces), with a DNS resolver for the gateway tier. Logs need no affinity and go straight through with `otlp` exporter round-robin over the same DNS name.
+Both conversions are stateful: every point of a series must reach the same gateway instance. Hence `--load-balancer`: it writes `loadbalancer.yaml`, a first tier with the `loadbalancing` exporter, routing metrics by `streamID` and traces by `traceID` (so tail sampling, if added, sees whole traces), with a DNS resolver for the gateway tier. Logs need no affinity and go straight through with `otlp` exporter round-robin over the same DNS name. The two tiers' transports are generated together so they always match. With `--tier-tls tls` (the default), the gateway's OTLP receivers serve the certificate in `OTEL_GATEWAY_TLS_CERT_FILE`/`OTEL_GATEWAY_TLS_KEY_FILE`, and every load-balancer exporter verifies it against `OTEL_GATEWAY_TLS_CA_FILE`; the certificate must name the gateway DNS name. With `--tier-tls insecure` both sides are plaintext, for a network you trust. Without `--load-balancer` the gateway receivers are unchanged.
 
 The comments in the file name what each conversion loses (histogram min and max in `cumulativetodelta`).
 

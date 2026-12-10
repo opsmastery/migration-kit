@@ -38,6 +38,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- `opsmk collector-config --load-balancer` generates matching transports on both tiers (`--tier-tls tls`, the default: TLS gateway receivers and CA-verifying load-balancer exporters; or `insecure`: plaintext on both). Before, TLS exporters faced a plaintext gateway.
+- `opsmk check` accepts ingest parity only when the summary and all four checks pass, and treats an alert entry without a valid status as no evidence. Finding messages are kept to one line.
+- The GitHub Action still reports (summary, annotations, `ok=false`) when the check fails, prints the raw output with workflow commands disabled, and escapes annotation files and messages.
+- The example workflow expands the rule and test globs on the runner and mounts the workspace at the same path, so promtool gets real files.
 - Mapping entries from a vendor count or rate are no longer "simple": a bare query on them needs `increase()` or `rate()` on the OTel counter, so the name stays unmapped and the unmapped list names the conversion (review on #11).
 - `opsmk parity alerts` compares a multi-alert group by group (a firing for one host never matches another's), applies `for:` to each alert instance, seeds each group's state from the 7 days before the window, and reports a monitor with no events as unproven instead of failed.
 - `opsmk parity alerts` splits long range queries so the default 14-day window at a 1-minute step stays within Prometheus's 11,000-point limit.

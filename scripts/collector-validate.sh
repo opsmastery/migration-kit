@@ -23,6 +23,9 @@ DT_ENDPOINT=https://placeholder.live.dynatrace.com
 DT_API_TOKEN=placeholder-not-a-token
 VENDOR_OTLP_ENDPOINT=https://vendor.invalid
 VENDOR_OTLP_AUTHORIZATION=placeholder
+OTEL_GATEWAY_TLS_CERT_FILE=/certs/placeholder.crt
+OTEL_GATEWAY_TLS_KEY_FILE=/certs/placeholder.key
+OTEL_GATEWAY_TLS_CA_FILE=/certs/placeholder-ca.crt
 ENV
 
 pass=0; fail=0

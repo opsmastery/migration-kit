@@ -3,12 +3,15 @@
 # Metrics route by stream, so delta conversion sees every point of a series on
 # one gateway; traces route by trace ID, so tail sampling sees whole traces.
 # Logs need no affinity and are spread round-robin.
-# The exporters use TLS by default; for plaintext inside a cluster add
-# tls: {insecure: true} under each protocol.otlp / otlp exporter.
+# Tier transport: TLS (--tier-tls tls). gateway.yaml's receivers serve the
+# certificate in OTEL_GATEWAY_TLS_CERT_FILE; these exporters verify it with
+# OTEL_GATEWAY_TLS_CA_FILE. The certificate must name the gateway DNS name.
 exporters:
   loadbalancing/metrics:
     protocol:
-      otlp: {}
+      otlp:
+        tls:
+          ca_file: ${env:OTEL_GATEWAY_TLS_CA_FILE}
     resolver:
       dns:
         hostname: gateway.otel.svc.cluster.local
@@ -16,7 +19,9 @@ exporters:
     routing_key: streamID
   loadbalancing/traces:
     protocol:
-      otlp: {}
+      otlp:
+        tls:
+          ca_file: ${env:OTEL_GATEWAY_TLS_CA_FILE}
     resolver:
       dns:
         hostname: gateway.otel.svc.cluster.local
@@ -25,6 +30,8 @@ exporters:
   otlp/logs:
     balancer_name: round_robin
     endpoint: dns:///gateway.otel.svc.cluster.local:4317
+    tls:
+      ca_file: ${env:OTEL_GATEWAY_TLS_CA_FILE}
 extensions:
   health_check:
     endpoint: 0.0.0.0:13133

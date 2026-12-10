@@ -63,20 +63,33 @@ runs:
         set -uo pipefail
         args=(check "$CHECK_PATH" --min-auto "$MIN_AUTO" --max-manual "$MAX_MANUAL")
         if [ "$REQUIRE_PARITY" = "true" ]; then args+=(--require-parity); fi
-        out=$(opsmk "${args[@]}" 2>&1); status=$?
-        echo "$out"
+        # GitHub runs bash with -e: capture a failing check without ending
+        # the step, so the report, annotations and output still happen.
+        status=0
+        out=$(opsmk "${args[@]}" 2>&1) || status=$?
+        # The output carries report text (asset titles): print it with
+        # workflow commands off, under a token nobody can guess.
+        token=$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')
+        echo "::stop-commands::$token"
+        printf '%s\n' "$out"
+        echo "::$token::"
         {
           echo "### opsmk check"
-          echo '```'
-          echo "$out"
-          echo '```'
+          echo '<pre>'
+          printf '%s\n' "$out" | sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'
+          echo '</pre>'
         } >> "$GITHUB_STEP_SUMMARY"
-        # Findings as annotations on the files they name.
-        echo "$out" | while IFS= read -r line; do
+        # Findings as annotations on the files they name, with the file
+        # property and the message escaped as GitHub requires.
+        esc_data() { local v=${1//%/%25}; v=${v//$'\r'/%0D}; printf '%s' "${v//$'\n'/%0A}"; }
+        esc_prop() { local v; v=$(esc_data "$1"); v=${v//:/%3A}; printf '%s' "${v//,/%2C}"; }
+        printf '%s\n' "$out" | while IFS= read -r line; do
           case "$line" in
-            "error   "*) f=${line#error   }; echo "::error file=${CHECK_PATH%/}/${f%%:*}::${f#*: }" ;;
-            "warning "*) f=${line#warning }; echo "::warning file=${CHECK_PATH%/}/${f%%:*}::${f#*: }" ;;
+            "error   "*) level=error; f=${line#error   } ;;
+            "warning "*) level=warning; f=${line#warning } ;;
+            *) continue ;;
           esac
+          echo "::$level file=$(esc_prop "${CHECK_PATH%/}/${f%%: *}")::$(esc_data "${f#*: }")"
         done
-        if [ $status -eq 0 ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
-        exit $status
+        if [ "$status" -eq 0 ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+        exit "$status"

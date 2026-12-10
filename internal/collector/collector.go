@@ -38,7 +38,19 @@ type Options struct {
 	InputTemporality string // "cumulative" (default) or "delta"
 	QueueDir         string // default /var/lib/otelcol
 	LoadBalancer     string // DNS name of the gateway tier; empty: no load-balancer file
+	// TierTLS is the transport between loadbalancer.yaml and the gateways,
+	// set on both tiers so they always agree: "tls" (default) has the
+	// gateway's OTLP receivers serve a certificate that the load-balancer
+	// exporters verify against a CA; "insecure" is plaintext on both.
+	// Only used with LoadBalancer.
+	TierTLS string
 }
+
+// Tier transports.
+const (
+	TierTLS      = "tls"
+	TierInsecure = "insecure"
+)
 
 // Files are the generated files, by name.
 type Files map[string][]byte
@@ -96,6 +108,13 @@ func Generate(o Options) (Files, error) {
 	}
 	if o.LoadBalancer != "" && strings.ContainsAny(o.LoadBalancer, " /:@?#${}") {
 		return nil, fmt.Errorf("collector: load balancer %q must be a DNS name", o.LoadBalancer)
+	}
+	switch o.TierTLS {
+	case "":
+		o.TierTLS = TierTLS
+	case TierTLS, TierInsecure:
+	default:
+		return nil, fmt.Errorf("collector: tier TLS %q (want %s or %s)", o.TierTLS, TierTLS, TierInsecure)
 	}
 	g := &gen{o: o, env: map[string]string{}}
 	files := Files{}
@@ -227,11 +246,20 @@ func (g *gen) gateway() ([]byte, error) {
 		"file_storage/open":   m{"directory": path.Join(g.o.QueueDir, "queue-open"), "create_directory": true},
 		"file_storage/vendor": m{"directory": path.Join(g.o.QueueDir, "queue-vendor"), "create_directory": true},
 	}
+	grpcIn, httpIn := m{"endpoint": "0.0.0.0:4317"}, m{"endpoint": "0.0.0.0:4318"}
+	if g.o.LoadBalancer != "" && g.o.TierTLS == TierTLS {
+		// Behind loadbalancer.yaml, whose exporters verify this
+		// certificate: the two tiers' transports match.
+		srv := func() m {
+			return m{
+				"cert_file": g.ref("OTEL_GATEWAY_TLS_CERT_FILE", "gateway.yaml: the gateway's TLS certificate (PEM), valid for "+g.o.LoadBalancer, ""),
+				"key_file":  g.ref("OTEL_GATEWAY_TLS_KEY_FILE", "gateway.yaml: the private key of that certificate (PEM)", ""),
+			}
+		}
+		grpcIn["tls"], httpIn["tls"] = srv(), srv()
+	}
 	cfg := m{
-		"receivers": m{"otlp": m{"protocols": m{
-			"grpc": m{"endpoint": "0.0.0.0:4317"},
-			"http": m{"endpoint": "0.0.0.0:4318"},
-		}}},
+		"receivers":  m{"otlp": m{"protocols": m{"grpc": grpcIn, "http": httpIn}}},
 		"processors": processors,
 		"connectors": connectors,
 		"exporters":  exporters,
@@ -321,19 +349,27 @@ func (g *gen) loadBalancer() ([]byte, error) {
 	resolver := func() m {
 		return m{"dns": m{"hostname": g.o.LoadBalancer, "port": "4317"}}
 	}
+	// The client side of the tier transport, matching gateway.yaml.
+	tlsClient := func() m {
+		if g.o.TierTLS == TierInsecure {
+			return m{"insecure": true}
+		}
+		return m{"ca_file": g.ref("OTEL_GATEWAY_TLS_CA_FILE", "loadbalancer.yaml: the CA that signed the gateways' certificate (PEM)", "")}
+	}
+	otlp := func() m { return m{"otlp": m{"tls": tlsClient()}} }
 	for _, s := range g.o.Signals {
 		sig := string(s)
 		var exp string
 		switch s {
 		case ir.SignalMetrics:
 			exp = "loadbalancing/metrics"
-			exporters[exp] = m{"routing_key": "streamID", "protocol": m{"otlp": m{}}, "resolver": resolver()}
+			exporters[exp] = m{"routing_key": "streamID", "protocol": otlp(), "resolver": resolver()}
 		case ir.SignalTraces:
 			exp = "loadbalancing/traces"
-			exporters[exp] = m{"routing_key": "traceID", "protocol": m{"otlp": m{}}, "resolver": resolver()}
+			exporters[exp] = m{"routing_key": "traceID", "protocol": otlp(), "resolver": resolver()}
 		default:
 			exp = "otlp/" + sig
-			exporters[exp] = m{"endpoint": "dns:///" + g.o.LoadBalancer + ":4317", "balancer_name": "round_robin"}
+			exporters[exp] = m{"endpoint": "dns:///" + g.o.LoadBalancer + ":4317", "balancer_name": "round_robin", "tls": tlsClient()}
 		}
 		pipelines[sig] = m{
 			"receivers":  []string{"otlp"},
@@ -359,14 +395,13 @@ func (g *gen) loadBalancer() ([]byte, error) {
 		"# Metrics route by stream, so delta conversion sees every point of a series on\n" +
 		"# one gateway; traces route by trace ID, so tail sampling sees whole traces.\n" +
 		"# Logs need no affinity and are spread round-robin.\n" +
-		"# The exporters use TLS by default; for plaintext inside a cluster add\n" +
-		"# tls: {insecure: true} under each protocol.otlp / otlp exporter.\n"
+		tierNote(g.o.TierTLS)
 	return render(header, cfg)
 }
 
 func (g *gen) envExample() []byte {
 	var b strings.Builder
-	b.WriteString("# Environment for gateway.yaml (names only: set the values in your secret store).\n")
+	b.WriteString("# Environment for the generated configs (names only: set the values in your secret store).\n")
 	names := make([]string, 0, len(g.env))
 	for n := range g.env {
 		names = append(names, n)
@@ -390,4 +425,14 @@ func render(header string, cfg m) ([]byte, error) {
 		return nil, err
 	}
 	return b.Bytes(), nil
+}
+
+func tierNote(t string) string {
+	if t == TierInsecure {
+		return "# Tier transport: plaintext (--tier-tls insecure), in gateway.yaml too. Use\n" +
+			"# it only on a network you trust, such as inside one cluster.\n"
+	}
+	return "# Tier transport: TLS (--tier-tls tls). gateway.yaml's receivers serve the\n" +
+		"# certificate in OTEL_GATEWAY_TLS_CERT_FILE; these exporters verify it with\n" +
+		"# OTEL_GATEWAY_TLS_CA_FILE. The certificate must name the gateway DNS name.\n"
 }

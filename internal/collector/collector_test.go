@@ -43,8 +43,9 @@ func Matrix() []Options {
 	for _, v := range Vendors {
 		for _, s := range sigSets {
 			for _, temp := range []string{"cumulative", "delta"} {
-				for _, lb := range []string{"", "gateway.otel.svc.cluster.local"} {
-					out = append(out, Options{Vendor: v, Signals: s, InputTemporality: temp, LoadBalancer: lb})
+				out = append(out, Options{Vendor: v, Signals: s, InputTemporality: temp})
+				for _, tier := range []string{TierTLS, TierInsecure} {
+					out = append(out, Options{Vendor: v, Signals: s, InputTemporality: temp, LoadBalancer: "gateway.otel.svc.cluster.local", TierTLS: tier})
 				}
 			}
 		}
@@ -60,6 +61,9 @@ func name(o Options) string {
 	lb := ""
 	if o.LoadBalancer != "" {
 		lb = "-lb"
+		if o.TierTLS == TierInsecure {
+			lb += "-insecure"
+		}
 	}
 	return fmt.Sprintf("%s-%s-%s%s", o.Vendor, strings.Join(s, "+"), o.InputTemporality, lb)
 }
@@ -239,5 +243,56 @@ func TestWriteMatrix(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
+	}
+}
+
+// The two tiers' transports always match: TLS receivers on the gateway with
+// CA-verifying exporters on the load balancer, or plaintext on both.
+func TestTierTLSMatches(t *testing.T) {
+	for _, mode := range []string{"", TierTLS, TierInsecure} {
+		files, err := Generate(Options{Vendor: "datadog", Signals: AllSignals, LoadBalancer: "gw.example", TierTLS: mode})
+		if err != nil {
+			t.Fatal(err)
+		}
+		var gw, lb map[string]any
+		if err := yaml.Unmarshal(files["gateway.yaml"], &gw); err != nil {
+			t.Fatal(err)
+		}
+		if err := yaml.Unmarshal(files["loadbalancer.yaml"], &lb); err != nil {
+			t.Fatal(err)
+		}
+		secure := mode != TierInsecure
+		protos := gw["receivers"].(map[string]any)["otlp"].(map[string]any)["protocols"].(map[string]any)
+		for name, p := range protos {
+			_, hasTLS := p.(map[string]any)["tls"]
+			if hasTLS != secure {
+				t.Errorf("mode %q: gateway %s receiver tls=%v", mode, name, hasTLS)
+			}
+		}
+		for name, e := range lb["exporters"].(map[string]any) {
+			em := e.(map[string]any)
+			tls, _ := em["tls"].(map[string]any)
+			if proto, ok := em["protocol"].(map[string]any); ok {
+				tls, _ = proto["otlp"].(map[string]any)["tls"].(map[string]any)
+			}
+			if tls == nil {
+				t.Errorf("mode %q: exporter %s has no tls block", mode, name)
+				continue
+			}
+			if insecure, _ := tls["insecure"].(bool); insecure == secure {
+				t.Errorf("mode %q: exporter %s insecure=%v", mode, name, insecure)
+			}
+			if secure && tls["ca_file"] == nil {
+				t.Errorf("mode %q: exporter %s verifies with no CA", mode, name)
+			}
+		}
+	}
+	// Without a load balancer the gateway receivers are unchanged.
+	files, _ := Generate(Options{Vendor: "datadog", Signals: AllSignals})
+	if strings.Contains(string(files["gateway.yaml"]), "cert_file") {
+		t.Error("gateway without a load balancer has TLS receivers")
+	}
+	if _, err := Generate(Options{Vendor: "datadog", Signals: AllSignals, LoadBalancer: "gw", TierTLS: "mtls"}); err == nil {
+		t.Error("unknown tier TLS accepted")
 	}
 }

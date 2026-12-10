@@ -67,8 +67,14 @@ receivers:
     protocols:
       grpc:
         endpoint: 0.0.0.0:4317
+        tls:
+          cert_file: ${env:OTEL_GATEWAY_TLS_CERT_FILE}
+          key_file: ${env:OTEL_GATEWAY_TLS_KEY_FILE}
       http:
         endpoint: 0.0.0.0:4318
+        tls:
+          cert_file: ${env:OTEL_GATEWAY_TLS_CERT_FILE}
+          key_file: ${env:OTEL_GATEWAY_TLS_KEY_FILE}
 service:
   extensions:
     - health_check

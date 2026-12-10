@@ -71,8 +71,13 @@ type checker struct {
 	res  Result
 }
 
+// oneLine keeps a finding on one line: messages quote report text (asset
+// titles), and a line break in one must not start a line that reads as
+// another finding.
+var oneLine = strings.NewReplacer("\r\n", " ", "\r", " ", "\n", " ")
+
 func (c *checker) add(sev Severity, path, format string, args ...any) {
-	c.res.Findings = append(c.res.Findings, Finding{Severity: sev, Path: path, Message: fmt.Sprintf(format, args...)})
+	c.res.Findings = append(c.res.Findings, Finding{Severity: sev, Path: oneLine.Replace(path), Message: oneLine.Replace(fmt.Sprintf(format, args...))})
 }
 
 // Check checks a migration repo offline: it reads files only.
@@ -318,16 +323,28 @@ func (c *checker) parity(rep report.Fidelity, rules map[string][]string, p Polic
 			c.res.ParityFiles++
 			switch {
 			case pf.Checks != nil:
-				ingest = append(ingest, rel)
-				if pf.Status != "pass" {
-					c.add(SevError, rel, "ingest parity (step 0) is %s: asset parity does not count until it passes", pf.Status)
+				// Step 0 counts only when the file is consistent: the
+				// summary and every check pass, and the four checks
+				// are all there. A summary alone is not evidence.
+				if msg := ingestProblem(pf); msg != "" {
+					c.add(SevError, rel, "ingest parity (step 0) %s: asset parity does not count until it passes", msg)
+					return nil
 				}
+				ingest = append(ingest, rel)
 			case pf.Alerts != nil:
 				alerts = append(alerts, rel)
 				for _, a := range pf.Alerts {
-					alertStatus[a.Alert] = a.Result.Status
-					if a.Result.Status == "fail" {
+					switch a.Result.Status {
+					case "pass", "unproven":
+					case "fail":
 						c.add(SevError, rel, "alert %s failed parity", a.Alert)
+					default:
+						// Not evidence: the alert stays without a result.
+						c.add(SevError, rel, "alert %s has no valid result status (%q)", a.Alert, a.Result.Status)
+						continue
+					}
+					if prev, seen := alertStatus[a.Alert]; !seen || prev != "fail" {
+						alertStatus[a.Alert] = a.Result.Status
 					}
 				}
 			case pf.Panels != nil:
@@ -364,6 +381,33 @@ func (c *checker) parity(rep report.Fidelity, rules map[string][]string, p Polic
 			}
 		}
 	}
+}
+
+// ingestChecks are the checks an ingest parity result must hold.
+var ingestChecks = []string{"canary", "exporter counters", "top-N series", "rejections"}
+
+// ingestProblem says what keeps an ingest parity result from passing step
+// 0, or "" when it passes.
+func ingestProblem(pf parityFile) string {
+	if pf.Status != "pass" {
+		return fmt.Sprintf("is %q", pf.Status)
+	}
+	if len(pf.Checks) == 0 {
+		return "has no checks"
+	}
+	have := map[string]bool{}
+	for _, ch := range pf.Checks {
+		if ch.Status != "pass" {
+			return fmt.Sprintf("check %q is %q", ch.Name, ch.Status)
+		}
+		have[ch.Name] = true
+	}
+	for _, n := range ingestChecks {
+		if !have[n] {
+			return fmt.Sprintf("lacks the %q check", n)
+		}
+	}
+	return ""
 }
 
 func (c *checker) policy(rep report.Fidelity, p Policy) {
