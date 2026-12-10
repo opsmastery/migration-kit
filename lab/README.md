@@ -40,6 +40,7 @@ With `LAB_HOST` set, `lab.sh` copies `lab/` to that host with rsync and runs com
 | `collector/overlay-parity.yaml`, `env.parity` | the vendor metrics branch writes to `prometheus-vendor` |
 | `collector/overlay-parity-loss.yaml`, `env.parity-loss` | the same, plus a filter on the open branch that drops 10 of every 50 canary series |
 | `scripts/parity-gate.sh` | the M3 ingest gate: the clean run must pass, the loss run must fail; restores `env.example` after |
+| `scripts/failure-injection.sh` | the M0 gate: stops each backend in turn; the other must keep its rate, and the stopped one must be replayed from the queue; restores `env.example` after |
 
 Gateway OTLP is on `127.0.0.1:14317` (gRPC) and `14318` (HTTP), and its own metrics, including per-branch `otelcol_exporter_sent_*` counts, are on `127.0.0.1:18888`.
 
@@ -52,10 +53,18 @@ lab/scripts/parity-gate.sh
 
 It runs `opsmk parity ingest` twice, with a canary written through the gateway: once with `env.parity` (expect PASS) and once with `env.parity-loss` (expect FAIL on canary, exporter counters and top-N). Passed on 2026-12-09.
 
+## Failure-injection gate
+
+```sh
+make lab-up
+lab/scripts/failure-injection.sh
+```
+
+With `env.parity`, it stops the vendor stand-in for 3 minutes, then the open Prometheus. During each outage the other backend must keep at least 90% of its baseline sample rate, and the gateway must show queued or failed points for the stopped exporter. After a restart, the stopped backend must hold at least 90% of the outage window's samples, which the sending queue replays. Every OTLP exporter in the gateway has a queue in `file_storage/queue`, with retries for up to 15 minutes. In the lab the queue directory is a tmpfs: it survives backend outages, not a gateway restart. Lab data reaches Prometheus in bursts (the newest sample is normally up to about 50 seconds old), so every count stops 60 seconds before the time of the query. Passed on 2026-12-10: each surviving side kept its baseline rate (210 of 209 and 210 of 210 samples), and each outage was replayed in full (360 of 360).
+
 ## Not yet
 
 - The OpenTelemetry demo application. Load is `telemetrygen` for now; the full demo needs about 6 GB of memory. To use it, point the demo's `OTEL_EXPORTER_OTLP_ENDPOINT` at the gateway.
-- Persistent queues and the failure-injection test (blackhole one branch, assert the other keeps receiving) are the next M0 task.
 - Perses is not in the local backends yet.
 
 ## Seeding a lab Datadog account

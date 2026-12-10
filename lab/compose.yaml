@@ -22,6 +22,8 @@ services:
       OPEN_TRACES_ENDPOINT: ${OPEN_TRACES_ENDPOINT:-http://tempo:4318/v1/traces}
     volumes:
       - ./collector:/etc/otelcol:ro
+    # Sending queues (file_storage/queue). The image runs as uid 10001.
+    tmpfs: ["/var/lib/otelcol:uid=10001,gid=10001"]
     ports:
       # Host-local only. Point other OTLP sources here (for example the
       # OpenTelemetry demo app) to feed the lab with real traffic.
@@ -64,6 +66,7 @@ services:
       OPEN_TRACES_ENDPOINT: ${OPEN_TRACES_ENDPOINT:-http://tempo:4318/v1/traces}
     volumes:
       - ./collector:/etc/otelcol:ro
+    tmpfs: ["/var/lib/otelcol:uid=10001,gid=10001"]
 
   verify:
     profiles: [tools]

@@ -19,7 +19,7 @@ Rule for every milestone: it ends with a demo and a gate that a script can check
 | `go mod tidy`, CI green on Linux and macOS | C | `make ci` passes |
 | Scaffold complete: IR, grade, prune, firing comparison | done | unit tests pass |
 | Lab compose stack: OTel demo, gateway Collector, open backend | B | `docker compose up` shows data in Grafana |
-| Branching Collector config (ADR 0003) with persistent queues | A | failure-injection test: blackhole one branch, other keeps receiving |
+| Branching Collector config (ADR 0003) with persistent queues | A | failure-injection test: blackhole one branch, other keeps receiving (done: `lab/scripts/failure-injection.sh`; each backend stopped in turn, the other keeps its rate, the outage is replayed from the file-storage queue) |
 | Spec sync script and hash check in CI | done | `make spec-check` passes |
 
 ## M1: Extract and translate Datadog monitors (week 3 to 5)
@@ -151,7 +151,7 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 
 **Other spec criteria**
 - [ ] SLOs to OpenSLO: the spec lists them in the MVP, this plan in M5; decide which
-- [ ] M0 failure-injection test for the branching Collector (config exists, test not found)
+- [x] M0 failure-injection test for the branching Collector (`lab/scripts/failure-injection.sh`)
 - [ ] Lab gate: 70% of the lab estate exact or approximate; then one pilot estate
 
 **Release hardening (from M6)**
