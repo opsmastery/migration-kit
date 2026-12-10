@@ -4,7 +4,7 @@ Move the assets locked inside an observability vendor (dashboards, monitors and 
 
 `opsmk` is vendor-neutral. It converts to Prometheus alerting rules, Perses or Grafana dashboards and OpenSLO, not to any one paid platform.
 
-> **Status: pre-alpha.** Datadog monitors can be extracted and translated into graded Prometheus alerting rules with a fidelity report (milestone M1). Nothing is proven equivalent yet: parity checking is M3. See [docs/PLAN.md](docs/PLAN.md) for what is built and what is next.
+> **Status: pre-alpha.** Datadog monitors and dashboards can be extracted and translated into graded Prometheus alerting rules, Perses and Grafana dashboards, with a fidelity report (M1, M2). The parity commands (M3), the dual-write Collector config and the offline CI check (M4) are built and tested on the lab, not yet on a real estate. See [docs/PLAN.md](docs/PLAN.md) for what is built and what is next.
 
 ## How it works
 
@@ -34,8 +34,8 @@ The full list, with phases, is in [docs/SPEC.md](docs/SPEC.md).
 | `opsmk prune` | Mark unused assets for retirement | M3, built (CSV usage) |
 | `opsmk parity ingest\|alerts\|panels` | Prove equivalence; `alerts --tests` writes promtool tests for unproven alerts | M3, built |
 | `opsmk parity slo` | Compare error-budget consumption | M5 |
-| `opsmk collector-config` | Generate a dual-write Collector config | M4 |
-| `opsmk check` | Offline CI check of a migration repo | M4 |
+| `opsmk collector-config` | Generate a dual-write Collector config | M4, built |
+| `opsmk check` | Offline CI check of a migration repo (also a GitHub Action, `action.yml`) | M4, built |
 | `opsmk mcp` | Read-only MCP server | M5 |
 
 ## Try it

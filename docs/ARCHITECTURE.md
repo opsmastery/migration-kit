@@ -33,6 +33,7 @@ Verify has two stages. Asset parity is meaningless until both backends are shown
 | `internal/parity/backend` | Query clients: Prometheus API, Datadog metrics query and monitor events (read-only) |
 | `internal/parity/promtest` | `promtool test rules` generator for alerts that never fired, evaluated in process |
 | `internal/assess` | Estate assessment: counts, grades, retire candidates, effort model |
+| `internal/collector` | Dual-write gateway Collector config generator (ADR 0003) |
 | `internal/report` | Fidelity report as JSON, offline HTML and pull-request Markdown; parity report later |
 | `internal/translate` | Snapshot to rules and reports: runs mapping, writer and report together, with no I/O |
 | `internal/gitops` | Repo layout, pull request payloads, offline check |
