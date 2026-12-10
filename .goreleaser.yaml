@@ -35,5 +35,11 @@ signs:
       - --output-signature=${signature}
       - ${artifact}
 
+# Draft first: a person reads the release and publishes it. A tag with a
+# suffix (v0.1.0-rc.1) is marked as a pre-release.
+release:
+  draft: true
+  prerelease: auto
+
 changelog:
   disable: true

@@ -159,7 +159,8 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 
 **Release hardening (from M6)**
 - [x] Security review of the reader, the CLI file handling and report escaping (2026-12-10; [findings and fixes](security-review.md))
-- [ ] First release run of `.goreleaser.yaml` (cosign, SBOM) and a release workflow
+- [x] Release workflow (`.github/workflows/release.yml`): a `v*` tag builds a draft release signed with keyless cosign, with SBOMs; a pull request that changes the release setup builds a snapshot
+- [ ] First tagged release
 - [ ] Guides in `docs/guides`, README quickstart, name and trademark re-check
 
 ## Working agreements
