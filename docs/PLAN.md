@@ -155,7 +155,8 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 **Other spec criteria**
 - [x] SLOs to OpenSLO: in the RC (decided 2026-12-09). Metric SLOs to OpenSLO v1, one file per time window, checked with `oslo validate` in CI ([design](design/slo-openslo.md)); monitor and time-slice SLOs are manual
 - [x] M0 failure-injection test for the branching Collector (`lab/scripts/failure-injection.sh`)
-- [ ] Lab gate: 70% of the lab estate exact or approximate; then one pilot estate
+- [x] Lab gate: 70% of the lab estate exact or approximate (met 2026-12-10: 88% on the seeded lab account, 123 approximate and 17 manual of 140)
+- [ ] One pilot estate
 
 **Release hardening (from M6)**
 - [x] Security review of the reader, the CLI file handling and report escaping (2026-12-10; [findings and fixes](security-review.md))
