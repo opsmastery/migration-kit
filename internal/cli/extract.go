@@ -96,6 +96,9 @@ func writeSnapshot(output string, snapshot any) error {
 	if output == os.DevNull {
 		return encodeSnapshot(io.Discard, snapshot)
 	}
+	if isDescriptorPath(output) {
+		return writeSnapshotDirect(output, snapshot)
+	}
 	if err := checkOutput(output); err != nil {
 		return err
 	}
@@ -120,34 +123,48 @@ func writeSnapshot(output string, snapshot any) error {
 	return nil
 }
 
-// streamTarget returns the open descriptor an output names: "-",
-// /dev/stdout, /dev/stderr, /dev/fd/N or /proc/self/fd/N (what a shell's
-// >(...) passes). These are written through the descriptor, never opened by
-// name, so redirection works whatever they point to.
+// streamTarget returns standard output or error when an output names
+// one: "-", /dev/stdout, /dev/stderr, or descriptor 1 or 2 under /dev/fd
+// or /proc/self/fd. They are written through the process's own files,
+// never opened by name, so redirection works whatever they point to.
 func streamTarget(output string) (*os.File, bool) {
 	switch output {
-	case "-", "/dev/stdout":
+	case "-", "/dev/stdout", "/dev/fd/1", "/proc/self/fd/1":
 		return os.Stdout, true
-	case "/dev/stderr":
+	case "/dev/stderr", "/dev/fd/2", "/proc/self/fd/2":
 		return os.Stderr, true
-	}
-	for _, prefix := range []string{"/dev/fd/", "/proc/self/fd/"} {
-		if rest, ok := strings.CutPrefix(output, prefix); ok {
-			if n, err := strconv.Atoi(rest); err == nil && n >= 0 {
-				return os.NewFile(uintptr(n), output), true
-			}
-		}
 	}
 	return nil, false
 }
 
-// checkOutput refuses an output that exists and is not a regular file: a
-// symlink, FIFO or device, perhaps planted in a shared folder, is refused
-// rather than followed. The write goes to a temporary file renamed over
-// the name, and a rename replaces the entry itself, never writing through a
-// link swapped in after this check.
+// isDescriptorPath reports another descriptor path, as a shell's >(...)
+// passes. These live in kernel-owned folders, where nothing can be
+// planted, and are opened by name.
+func isDescriptorPath(output string) bool {
+	for _, prefix := range []string{"/dev/fd/", "/proc/self/fd/"} {
+		if rest, ok := strings.CutPrefix(output, prefix); ok {
+			if n, err := strconv.Atoi(rest); err == nil && n >= 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// checkOutput runs before any API call. A descriptor path must be open.
+// Any other output that exists must be a regular file: a symlink, FIFO or
+// device, perhaps planted in a shared folder, is refused rather than
+// followed. The write goes to a temporary file renamed over the name, and
+// a rename replaces the entry itself, never writing through a link swapped
+// in after this check.
 func checkOutput(output string) error {
 	if _, ok := streamTarget(output); ok || output == os.DevNull {
+		return nil
+	}
+	if isDescriptorPath(output) {
+		if _, err := os.Stat(output); err != nil {
+			return fmt.Errorf("output %s: descriptor not open: %w", output, err)
+		}
 		return nil
 	}
 	if fi, err := os.Lstat(output); err == nil && !fi.Mode().IsRegular() {
@@ -163,4 +180,18 @@ func encodeSnapshot(w io.Writer, snapshot any) error {
 		return fmt.Errorf("write snapshot: %w", err)
 	}
 	return nil
+}
+
+// writeSnapshotDirect writes to a descriptor path, opened by name for
+// writing; the shell that set up the descriptor decided the rest.
+func writeSnapshotDirect(output string, snapshot any) error {
+	f, err := os.OpenFile(output, os.O_WRONLY, 0)
+	if err != nil {
+		return fmt.Errorf("create output file: %w", err)
+	}
+	if err := encodeSnapshot(f, snapshot); err != nil {
+		_ = f.Close()
+		return err
+	}
+	return f.Close()
 }
