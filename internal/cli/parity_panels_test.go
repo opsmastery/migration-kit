@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/opsmastery/migration-kit/internal/ir"
 	"github.com/opsmastery/migration-kit/internal/parity/backend"
 	"github.com/opsmastery/migration-kit/internal/target/prometheus"
 )
@@ -55,8 +56,10 @@ func TestParityPanels(t *testing.T) {
 	if err != nil {
 		t.Fatal(err, out)
 	}
-	if !strings.Contains(out, " 0 fail, 0 unproven of ") {
-		t.Errorf("matching series should all pass:\n%s", out)
+	// Matching series pass; the error-ratio formula over widened counter
+	// reads cannot be averaged like for like, so it is unproven, not failed.
+	if !strings.Contains(out, " 0 fail, 1 unproven of ") || !strings.Contains(out, "error ratio [f1]") || !strings.Contains(out, "cannot be compared point by point") {
+		t.Errorf("matching series should pass, the ratio be unproven:\n%s", out)
 	}
 	out, err = run(20)
 	if err == nil || !strings.Contains(out, "fail") {
@@ -156,5 +159,34 @@ func TestParityPanelsSmoothsWidenedReads(t *testing.T) {
 	_ = panelsRun(t.Context(), f, &out, func(k string) string { return map[string]string{"DATADOG_API_KEY": "k", "DATADOG_APP_KEY": "a"}[k] }, time.Now)
 	if !strings.Contains(out.String(), "not a whole number of 1m30s steps") {
 		t.Errorf("uneven step:\n%s", out.String())
+	}
+}
+
+func TestSmoothPlan(t *testing.T) {
+	widened := prometheus.PanelTarget{Ref: "a", Legend: "a", Range: 4 * time.Minute, RangeRollup: "sum", Widened: true}
+	plain := ir.Panel{}
+	formula := ir.Panel{Formulas: []string{"a"}}
+	for _, c := range []struct {
+		name, query string
+		panel       ir.Panel
+		target      prometheus.PanelTarget
+		step        time.Duration
+		k           int
+		datadog     string
+		why         string
+	}{
+		{"plain", "sum:hits{*}.as_count()", plain, widened, time.Minute, 4, "sum:hits{*}.as_count().rollup(sum, 60)", ""},
+		{"bare formula", "(sum:hits{*}.as_count())", formula, widened, time.Minute, 4, "sum:hits{*}.as_count().rollup(sum, 60)", ""},
+		{"own rollup at the step", "sum:hits{*}.as_count().rollup(sum, 60)", plain, widened, time.Minute, 4, "sum:hits{*}.as_count().rollup(sum, 60)", ""},
+		{"own rollup, other interval", "sum:hits{*}.as_count().rollup(sum, 120)", plain, widened, time.Minute, 1, "", "own rollup interval"},
+		{"ratio formula", "(a) / (b)", ir.Panel{Formulas: []string{"a / b"}}, prometheus.PanelTarget{Legend: "a / b", Widened: true}, time.Minute, 1, "", "not a single counter read"},
+		{"formula over one query", "(sum:hits{*}.as_count()) * 2", ir.Panel{Formulas: []string{"a * 2"}}, prometheus.PanelTarget{Legend: "a * 2", Range: 4 * time.Minute, RangeRollup: "avg", Widened: true}, time.Minute, 1, "", "comes from a formula"},
+		{"uneven step", "sum:hits{*}.as_count()", plain, widened, 90 * time.Second, 1, "", "not a whole number"},
+	} {
+		pr := PanelReport{Datadog: c.query}
+		k, why := smoothPlan(&pr, c.panel, c.target, c.step)
+		if k != c.k || (c.why == "" && why != "") || !strings.Contains(why, c.why) || (c.datadog != "" && pr.Datadog != c.datadog) {
+			t.Errorf("%s: k=%d why=%q datadog=%q", c.name, k, why, pr.Datadog)
+		}
 	}
 }

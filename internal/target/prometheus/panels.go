@@ -35,6 +35,9 @@ type PanelTarget struct {
 	// same way. Other shapes (ratios, gauges mixed in) are not averaged.
 	Range       time.Duration `json:",omitempty"`
 	RangeRollup string        `json:",omitempty"`
+	// Widened is set when any read in the target is widened, smoothable
+	// or not.
+	Widened bool `json:",omitempty"`
 }
 
 // PanelResult is a translated panel. Panels with a manual grade have no
@@ -132,7 +135,11 @@ func TranslatePanel(p ir.Panel, opts Options) PanelResult {
 		}
 		grades = append(grades, g)
 		rng, rollup := smoothable(promql, notes, opts.withDefaults().Step)
-		res.Targets = append(res.Targets, PanelTarget{Ref: j.ref, Legend: j.legend, Expr: promql, Labels: lbls, Range: rng, RangeRollup: rollup})
+		widened := false
+		for _, n := range notes {
+			widened = widened || n.Code == NoteCounterRangeWidened
+		}
+		res.Targets = append(res.Targets, PanelTarget{Ref: j.ref, Legend: j.legend, Expr: promql, Labels: lbls, Range: rng, RangeRollup: rollup, Widened: widened})
 	}
 	worst, err := grade.Worst(grades...)
 	if err != nil {
