@@ -4,6 +4,12 @@
 exporters:
   otlphttp/metrics-vendor:
     metrics_endpoint: http://prometheus-vendor:9090/api/v1/otlp/v1/metrics
+    sending_queue:
+      enabled: true
+      storage: file_storage/queue
+      queue_size: 5000
+    retry_on_failure:
+      max_elapsed_time: 15m
 
 processors:
   filter/injected-loss:

@@ -1,6 +1,6 @@
 # Makefile for Observability Migration Kit
 
-.PHONY: promtool-check promtool-test collector-validate all build test vet lint guard spec-check ci clean dashboards-lint integration-test datadog-test demo check-go ci-check
+.PHONY: promtool-check promtool-test slo-check collector-validate all build test vet lint guard spec-check ci clean dashboards-lint integration-test datadog-test demo check-go ci-check
 
 # Default target
 all: ci
@@ -81,6 +81,17 @@ promtool-check:
 	rm -rf .cache/promtool-check && \
 	go run ./cmd/opsmk translate -i testdata/datadog/snapshot.json -o .cache/promtool-check >/dev/null && \
 	"$$p" check rules .cache/promtool-check/prometheus/*.yaml
+
+# OpenSLO gate: the SLO corpus translates to files that pass oslo validate,
+# and so do the conformance cases' outputs. OSLO defaults to the pinned
+# version scripts/install-oslo.sh installs (network on first run).
+slo-check:
+	@o="$(OSLO)"; [ -n "$$o" ] || o="$$(scripts/install-oslo.sh)"; \
+	rm -rf .cache/slo-check && \
+	go run ./cmd/opsmk translate -i testdata/datadog/slos-snapshot.json -o .cache/slo-check >/dev/null && \
+	args=""; for f in .cache/slo-check/openslo/*.yaml; do args="$$args -f $$f"; done; \
+	"$$o" validate $$args && \
+	OSLO="$$o" go test -count=1 -run 'TestDatadogToOpenSLO|TestCorpus|TestShapes' ./conformance ./internal/target/openslo
 
 # Gate for opsmk collector-config: otelcol validate on every combination (Docker).
 collector-validate:

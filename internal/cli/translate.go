@@ -63,20 +63,24 @@ func translateCmd() *cobra.Command {
   <out>/perses/<name>.json                 one Perses dashboard per dashboard
   <out>/grafana/<name>.json                the same dashboard for Grafana, with
                                            --dashboards grafana or both
+  <out>/openslo/<name>.yaml                one OpenSLO v1 SLO per metric SLO and
+                                           time window
 
-Every monitor and dashboard is graded exact, approximate or manual, and every
+Every monitor, dashboard and SLO is graded exact, approximate or manual, and every
 non-exact grade carries a note. Monitors that cannot be translated safely get
 no rule; they are listed at the top of the rule file and in the report. A
 dashboard panel that cannot be translated becomes a text panel holding the
 original queries and the reason; a dashboard is graded by its worst panel.
+A metric SLO (good or bad events over total) becomes one OpenSLO file per
+time window; monitor and time-slice SLOs are manual and get no file.
 
 Metric names go through the mapping packs built into opsmk, or the packs in
 --mappings. A mapped metric gets the pack's name, attribute values, label
 renames, counter read and unit scaling (values stay in the vendor's unit);
 what the writer cannot apply is listed as needs_transform.
 
-This milestone translates Datadog monitors and dashboards. SLOs and routes in
-the snapshot are counted and skipped.
+This milestone translates Datadog monitors, dashboards and SLOs.
+Notification routes in the snapshot are counted and skipped.
 
 The output folder's .opsmk-generated.json records what translate wrote; commit
 it. A re-run replaces and removes only those files: it refuses to replace a
@@ -168,6 +172,12 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 	}
 	if len(out.RuleFile) == 0 {
 		files = files[1:] // no monitors, no rule file
+	}
+	for _, s := range out.SLOs {
+		files = append(files, struct {
+			path string
+			data []byte
+		}{s.File, s.YAML})
 	}
 	for _, d := range out.Dashboards {
 		for _, df := range []struct {
@@ -270,9 +280,14 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 
 	c := out.Report.Coverage
 	var b strings.Builder
-	monitors := len(out.Assets) - len(out.Dashboards)
-	fmt.Fprintf(&b, "Translated %d assets from %s (%d monitors, %d dashboards): %d exact, %d approximate, %d manual (%.0f%% automatic).\n",
-		c.Total, f.input, monitors, len(out.Dashboards), c.Exact, c.Approximate, c.Manual, c.AutoShare*100)
+	kinds := map[ir.AssetKind]int{}
+	for _, a := range out.Assets {
+		if a.Grade != ir.GradeRetire {
+			kinds[a.Kind]++
+		}
+	}
+	fmt.Fprintf(&b, "Translated %d assets from %s (%d monitors, %d dashboards, %d SLOs): %d exact, %d approximate, %d manual (%.0f%% automatic).\n",
+		c.Total, f.input, kinds[ir.KindMonitor], kinds[ir.KindDashboard], kinds[ir.KindSLO], c.Exact, c.Approximate, c.Manual, c.AutoShare*100)
 	unknown, transform := 0, 0
 	for _, u := range out.Unmapped {
 		if u.Kind == "needs_transform" {
@@ -497,7 +512,7 @@ func jsonFiles(dir string) []string {
 
 // generatedDirs are the output folders translate writes into; a manifest
 // entry outside them is never removed.
-var generatedDirs = []string{"prometheus/", "grafana/", "perses/", "report/"}
+var generatedDirs = []string{"prometheus/", "grafana/", "perses/", "openslo/", "report/"}
 
 // removeStale deletes the files the previous run's manifest lists that this
 // run did not write, then records this run's files. Only files translate

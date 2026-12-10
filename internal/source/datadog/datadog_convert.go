@@ -51,7 +51,7 @@ func (c *Client) sloToAsset(_ context.Context, slo SLO) (*ir.Asset, error) {
 	}
 	gradeQueries(asset)
 	if slo.Type == "monitor" || slo.Type == "time_slice" {
-		addNote(asset, noteSLOType, fmt.Sprintf("A %s SLO has no metric query to translate; it is rebuilt by hand (OpenSLO translation is planned).", slo.Type))
+		addNote(asset, noteSLOType, fmt.Sprintf("A %s SLO has no metric query to translate; it is rebuilt by hand (OpenSLO translation covers metric SLOs).", slo.Type))
 	}
 	return asset, setRaw(asset, slo)
 }

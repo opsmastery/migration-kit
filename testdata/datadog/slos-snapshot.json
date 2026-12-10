@@ -1,0 +1,2687 @@
+{
+  "schemaVersion": "opsmk.dev/ir/v1alpha1",
+  "vendor": "datadog",
+  "extractedAt": "2026-12-09T00:00:00Z",
+  "assets": [
+    {
+      "id": "datadog-slo-a1b2c3d4e5f60718293a4b5c6d7e8f90",
+      "kind": "slo",
+      "title": "Checkout availability",
+      "origin": {
+        "vendor": "datadog",
+        "id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        "name": "Checkout availability",
+        "tags": [
+          "team:checkout"
+        ],
+        "url": "https://app.datadoghq.com/slo/a1b2c3d4e5f60718293a4b5c6d7e8f90"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.grpc.server.hits{service:checkout,env:prod}.as_count() - sum:trace.grpc.server.errors{service:checkout,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.grpc.server.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "checkout"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.grpc.server.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "checkout"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.grpc.server.hits{service:checkout,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.grpc.server.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "checkout"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
+        "name": "Checkout availability",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.grpc.server.hits{service:checkout,env:prod}.as_count() - sum:trace.grpc.server.errors{service:checkout,env:prod}.as_count()",
+          "denominator": "sum:trace.grpc.server.hits{service:checkout,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:checkout"
+        ],
+        "thresholds": [
+          {
+            "target": 99.9,
+            "timeframe": "30d",
+            "warning": 99.95
+          },
+          {
+            "target": 99.5,
+            "timeframe": "7d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-b2c3d4e5f60718293a4b5c6d7e8f90a1",
+      "kind": "slo",
+      "title": "Frontend fast requests",
+      "origin": {
+        "vendor": "datadog",
+        "id": "b2c3d4e5f60718293a4b5c6d7e8f90a1",
+        "name": "Frontend fast requests",
+        "tags": [
+          "team:web"
+        ],
+        "url": "https://app.datadoghq.com/slo/b2c3d4e5f60718293a4b5c6d7e8f90a1"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:app.frontend.requests.fast{env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "app.frontend.requests.fast",
+                    "labels": {
+                      "env": "prod"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:app.frontend.requests{env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "app.frontend.requests",
+                    "labels": {
+                      "env": "prod"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "b2c3d4e5f60718293a4b5c6d7e8f90a1",
+        "name": "Frontend fast requests",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:app.frontend.requests.fast{env:prod}.as_count()",
+          "denominator": "sum:app.frontend.requests{env:prod}.as_count()"
+        },
+        "tags": [
+          "team:web"
+        ],
+        "thresholds": [
+          {
+            "target": 99,
+            "timeframe": "7d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-c3d4e5f60718293a4b5c6d7e8f90a1b2",
+      "kind": "slo",
+      "title": "Platform CPU healthy",
+      "origin": {
+        "vendor": "datadog",
+        "id": "c3d4e5f60718293a4b5c6d7e8f90a1b2",
+        "name": "Platform CPU healthy",
+        "tags": [
+          "team:platform"
+        ],
+        "url": "https://app.datadoghq.com/slo/c3d4e5f60718293a4b5c6d7e8f90a1b2"
+      },
+      "grade": "manual",
+      "notes": [
+        {
+          "code": "NO_QUERY",
+          "message": "No query found; review by hand."
+        },
+        {
+          "code": "SLO_TYPE_NOT_METRIC",
+          "message": "A monitor SLO has no metric query to translate; it is rebuilt by hand (OpenSLO translation covers metric SLOs)."
+        }
+      ],
+      "raw": {
+        "id": "c3d4e5f60718293a4b5c6d7e8f90a1b2",
+        "name": "Platform CPU healthy",
+        "type": "monitor",
+        "tags": [
+          "team:platform"
+        ],
+        "thresholds": [
+          {
+            "target": 99.5,
+            "timeframe": "30d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-51050000000000000000000000000001",
+      "kind": "slo",
+      "title": "[platform] frontend request success (0)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "51050000000000000000000000000001",
+        "name": "[platform] frontend request success (0)",
+        "tags": [
+          "team:platform",
+          "service:frontend",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/51050000000000000000000000000001"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:frontend,env:prod}.as_count() - sum:trace.http.request.errors{service:frontend,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "frontend"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "frontend"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:frontend,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "frontend"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "51050000000000000000000000000001",
+        "name": "[platform] frontend request success (0)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:frontend,env:prod}.as_count() - sum:trace.http.request.errors{service:frontend,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:frontend,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:platform",
+          "service:frontend",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99,
+            "timeframe": "7d",
+            "warning": 99.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-51050000000000000000000000000002",
+      "kind": "slo",
+      "title": "[payments] checkout request success (1)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "51050000000000000000000000000002",
+        "name": "[payments] checkout request success (1)",
+        "tags": [
+          "team:payments",
+          "service:checkout",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/51050000000000000000000000000002"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:checkout,env:prod}.as_count() - sum:trace.http.request.errors{service:checkout,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "checkout"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "checkout"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:checkout,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "checkout"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "51050000000000000000000000000002",
+        "name": "[payments] checkout request success (1)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:checkout,env:prod}.as_count() - sum:trace.http.request.errors{service:checkout,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:checkout,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:payments",
+          "service:checkout",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99,
+            "timeframe": "30d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-51050000000000000000000000000003",
+      "kind": "slo",
+      "title": "[checkout] cart request success (2)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "51050000000000000000000000000003",
+        "name": "[checkout] cart request success (2)",
+        "tags": [
+          "team:checkout",
+          "service:cart",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/51050000000000000000000000000003"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:cart,env:prod}.as_count() - sum:trace.http.request.errors{service:cart,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "cart"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "cart"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:cart,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "cart"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "51050000000000000000000000000003",
+        "name": "[checkout] cart request success (2)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:cart,env:prod}.as_count() - sum:trace.http.request.errors{service:cart,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:cart,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:checkout",
+          "service:cart",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99.5,
+            "timeframe": "90d",
+            "warning": 99.75
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-51050000000000000000000000000004",
+      "kind": "slo",
+      "title": "[search] payment request success (3)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "51050000000000000000000000000004",
+        "name": "[search] payment request success (3)",
+        "tags": [
+          "team:search",
+          "service:payment",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/51050000000000000000000000000004"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:payment,env:prod}.as_count() - sum:trace.http.request.errors{service:payment,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "payment"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "payment"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:payment,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "payment"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "51050000000000000000000000000004",
+        "name": "[search] payment request success (3)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:payment,env:prod}.as_count() - sum:trace.http.request.errors{service:payment,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:payment,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:search",
+          "service:payment",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99.5,
+            "timeframe": "7d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-51050000000000000000000000000005",
+      "kind": "slo",
+      "title": "[data] search request success (4)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "51050000000000000000000000000005",
+        "name": "[data] search request success (4)",
+        "tags": [
+          "team:data",
+          "service:search",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/51050000000000000000000000000005"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:search,env:prod}.as_count() - sum:trace.http.request.errors{service:search,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "search"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "search"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:search,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "search"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "51050000000000000000000000000005",
+        "name": "[data] search request success (4)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:search,env:prod}.as_count() - sum:trace.http.request.errors{service:search,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:search,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:data",
+          "service:search",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99.9,
+            "timeframe": "30d",
+            "warning": 99.95
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-51050000000000000000000000000006",
+      "kind": "slo",
+      "title": "[platform] recommendation request success (5)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "51050000000000000000000000000006",
+        "name": "[platform] recommendation request success (5)",
+        "tags": [
+          "team:platform",
+          "service:recommendation",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/51050000000000000000000000000006"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:recommendation,env:prod}.as_count() - sum:trace.http.request.errors{service:recommendation,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "recommendation"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "recommendation"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:recommendation,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "recommendation"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "51050000000000000000000000000006",
+        "name": "[platform] recommendation request success (5)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:recommendation,env:prod}.as_count() - sum:trace.http.request.errors{service:recommendation,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:recommendation,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:platform",
+          "service:recommendation",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99.9,
+            "timeframe": "90d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-51050000000000000000000000000007",
+      "kind": "slo",
+      "title": "[payments] shipping request success (6)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "51050000000000000000000000000007",
+        "name": "[payments] shipping request success (6)",
+        "tags": [
+          "team:payments",
+          "service:shipping",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/51050000000000000000000000000007"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:shipping,env:prod}.as_count() - sum:trace.http.request.errors{service:shipping,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "shipping"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "shipping"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:shipping,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "shipping"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "51050000000000000000000000000007",
+        "name": "[payments] shipping request success (6)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:shipping,env:prod}.as_count() - sum:trace.http.request.errors{service:shipping,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:shipping,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:payments",
+          "service:shipping",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99,
+            "timeframe": "7d",
+            "warning": 99.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-51050000000000000000000000000008",
+      "kind": "slo",
+      "title": "[checkout] ad request success (7)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "51050000000000000000000000000008",
+        "name": "[checkout] ad request success (7)",
+        "tags": [
+          "team:checkout",
+          "service:ad",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/51050000000000000000000000000008"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:ad,env:prod}.as_count() - sum:trace.http.request.errors{service:ad,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "ad"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "ad"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:ad,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "ad"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "51050000000000000000000000000008",
+        "name": "[checkout] ad request success (7)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:ad,env:prod}.as_count() - sum:trace.http.request.errors{service:ad,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:ad,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:checkout",
+          "service:ad",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99,
+            "timeframe": "30d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-51050000000000000000000000000009",
+      "kind": "slo",
+      "title": "[search] frontend request success (8)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "51050000000000000000000000000009",
+        "name": "[search] frontend request success (8)",
+        "tags": [
+          "team:search",
+          "service:frontend",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/51050000000000000000000000000009"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:frontend,env:prod}.as_count() - sum:trace.http.request.errors{service:frontend,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "frontend"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "frontend"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:frontend,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "frontend"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "51050000000000000000000000000009",
+        "name": "[search] frontend request success (8)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:frontend,env:prod}.as_count() - sum:trace.http.request.errors{service:frontend,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:frontend,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:search",
+          "service:frontend",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99.5,
+            "timeframe": "90d",
+            "warning": 99.75
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-5105000000000000000000000000000a",
+      "kind": "slo",
+      "title": "[data] checkout request success (9)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "5105000000000000000000000000000a",
+        "name": "[data] checkout request success (9)",
+        "tags": [
+          "team:data",
+          "service:checkout",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/5105000000000000000000000000000a"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:checkout,env:prod}.as_count() - sum:trace.http.request.errors{service:checkout,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "checkout"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "checkout"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:checkout,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "checkout"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "5105000000000000000000000000000a",
+        "name": "[data] checkout request success (9)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:checkout,env:prod}.as_count() - sum:trace.http.request.errors{service:checkout,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:checkout,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:data",
+          "service:checkout",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99.5,
+            "timeframe": "7d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-5105000000000000000000000000000b",
+      "kind": "slo",
+      "title": "[platform] cart request success (10)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "5105000000000000000000000000000b",
+        "name": "[platform] cart request success (10)",
+        "tags": [
+          "team:platform",
+          "service:cart",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/5105000000000000000000000000000b"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:cart,env:prod}.as_count() - sum:trace.http.request.errors{service:cart,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "cart"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "cart"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:cart,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "cart"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "5105000000000000000000000000000b",
+        "name": "[platform] cart request success (10)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:cart,env:prod}.as_count() - sum:trace.http.request.errors{service:cart,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:cart,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:platform",
+          "service:cart",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99.9,
+            "timeframe": "30d",
+            "warning": 99.95
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-5105000000000000000000000000000c",
+      "kind": "slo",
+      "title": "[payments] payment request success (11)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "5105000000000000000000000000000c",
+        "name": "[payments] payment request success (11)",
+        "tags": [
+          "team:payments",
+          "service:payment",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/5105000000000000000000000000000c"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:payment,env:prod}.as_count() - sum:trace.http.request.errors{service:payment,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "payment"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "payment"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:payment,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "payment"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "5105000000000000000000000000000c",
+        "name": "[payments] payment request success (11)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:payment,env:prod}.as_count() - sum:trace.http.request.errors{service:payment,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:payment,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:payments",
+          "service:payment",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99.9,
+            "timeframe": "90d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-5105000000000000000000000000000d",
+      "kind": "slo",
+      "title": "[checkout] search request success (12)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "5105000000000000000000000000000d",
+        "name": "[checkout] search request success (12)",
+        "tags": [
+          "team:checkout",
+          "service:search",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/5105000000000000000000000000000d"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:search,env:prod}.as_count() - sum:trace.http.request.errors{service:search,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "search"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "search"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:search,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "search"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "5105000000000000000000000000000d",
+        "name": "[checkout] search request success (12)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:search,env:prod}.as_count() - sum:trace.http.request.errors{service:search,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:search,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:checkout",
+          "service:search",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99,
+            "timeframe": "7d",
+            "warning": 99.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-5105000000000000000000000000000e",
+      "kind": "slo",
+      "title": "[search] recommendation request success (13)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "5105000000000000000000000000000e",
+        "name": "[search] recommendation request success (13)",
+        "tags": [
+          "team:search",
+          "service:recommendation",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/5105000000000000000000000000000e"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:recommendation,env:prod}.as_count() - sum:trace.http.request.errors{service:recommendation,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "recommendation"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "recommendation"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:recommendation,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "recommendation"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "5105000000000000000000000000000e",
+        "name": "[search] recommendation request success (13)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:recommendation,env:prod}.as_count() - sum:trace.http.request.errors{service:recommendation,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:recommendation,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:search",
+          "service:recommendation",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99,
+            "timeframe": "30d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-5105000000000000000000000000000f",
+      "kind": "slo",
+      "title": "[data] shipping request success (14)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "5105000000000000000000000000000f",
+        "name": "[data] shipping request success (14)",
+        "tags": [
+          "team:data",
+          "service:shipping",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/5105000000000000000000000000000f"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:shipping,env:prod}.as_count() - sum:trace.http.request.errors{service:shipping,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "shipping"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "shipping"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:shipping,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "shipping"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "5105000000000000000000000000000f",
+        "name": "[data] shipping request success (14)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:shipping,env:prod}.as_count() - sum:trace.http.request.errors{service:shipping,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:shipping,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:data",
+          "service:shipping",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99.5,
+            "timeframe": "90d",
+            "warning": 99.75
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-51050000000000000000000000000010",
+      "kind": "slo",
+      "title": "[platform] ad request success (15)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "51050000000000000000000000000010",
+        "name": "[platform] ad request success (15)",
+        "tags": [
+          "team:platform",
+          "service:ad",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/51050000000000000000000000000010"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:ad,env:prod}.as_count() - sum:trace.http.request.errors{service:ad,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "ad"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "ad"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:ad,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "ad"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "51050000000000000000000000000010",
+        "name": "[platform] ad request success (15)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:ad,env:prod}.as_count() - sum:trace.http.request.errors{service:ad,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:ad,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:platform",
+          "service:ad",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99.5,
+            "timeframe": "7d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-51050000000000000000000000000011",
+      "kind": "slo",
+      "title": "[payments] frontend request success (16)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "51050000000000000000000000000011",
+        "name": "[payments] frontend request success (16)",
+        "tags": [
+          "team:payments",
+          "service:frontend",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/51050000000000000000000000000011"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:frontend,env:prod}.as_count() - sum:trace.http.request.errors{service:frontend,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "frontend"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "frontend"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:frontend,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "frontend"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "51050000000000000000000000000011",
+        "name": "[payments] frontend request success (16)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:frontend,env:prod}.as_count() - sum:trace.http.request.errors{service:frontend,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:frontend,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:payments",
+          "service:frontend",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99.9,
+            "timeframe": "30d",
+            "warning": 99.95
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-51050000000000000000000000000012",
+      "kind": "slo",
+      "title": "[checkout] checkout request success (17)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "51050000000000000000000000000012",
+        "name": "[checkout] checkout request success (17)",
+        "tags": [
+          "team:checkout",
+          "service:checkout",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/51050000000000000000000000000012"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:checkout,env:prod}.as_count() - sum:trace.http.request.errors{service:checkout,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "checkout"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "checkout"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:checkout,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "checkout"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "51050000000000000000000000000012",
+        "name": "[checkout] checkout request success (17)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:checkout,env:prod}.as_count() - sum:trace.http.request.errors{service:checkout,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:checkout,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:checkout",
+          "service:checkout",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99.9,
+            "timeframe": "90d"
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-51050000000000000000000000000013",
+      "kind": "slo",
+      "title": "[search] cart request success (18)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "51050000000000000000000000000013",
+        "name": "[search] cart request success (18)",
+        "tags": [
+          "team:search",
+          "service:cart",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/51050000000000000000000000000013"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:cart,env:prod}.as_count() - sum:trace.http.request.errors{service:cart,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "cart"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "cart"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:cart,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "cart"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "51050000000000000000000000000013",
+        "name": "[search] cart request success (18)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:cart,env:prod}.as_count() - sum:trace.http.request.errors{service:cart,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:cart,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:search",
+          "service:cart",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99,
+            "timeframe": "7d",
+            "warning": 99.5
+          }
+        ]
+      }
+    },
+    {
+      "id": "datadog-slo-51050000000000000000000000000014",
+      "kind": "slo",
+      "title": "[data] payment request success (19)",
+      "origin": {
+        "vendor": "datadog",
+        "id": "51050000000000000000000000000014",
+        "name": "[data] payment request success (19)",
+        "tags": [
+          "team:data",
+          "service:payment",
+          "corpus:synthetic"
+        ],
+        "url": "https://app.datadoghq.com/slo/51050000000000000000000000000014"
+      },
+      "queries": [
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:payment,env:prod}.as_count() - sum:trace.http.request.errors{service:payment,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": "-",
+            "args": [
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.hits",
+                        "labels": {
+                          "env": "prod",
+                          "service": "payment"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "kind": "func",
+                "name": "as_count",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "sum",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "trace.http.request.errors",
+                        "labels": {
+                          "env": "prod",
+                          "service": "payment"
+                        }
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "language": "datadog-query",
+          "text": "sum:trace.http.request.hits{service:payment,env:prod}.as_count()",
+          "signal": "metrics",
+          "expr": {
+            "kind": "func",
+            "name": "as_count",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "sum",
+                "args": [
+                  {
+                    "kind": "metric",
+                    "name": "trace.http.request.hits",
+                    "labels": {
+                      "env": "prod",
+                      "service": "payment"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "grade": "approximate",
+      "notes": [
+        {
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
+        }
+      ],
+      "raw": {
+        "id": "51050000000000000000000000000014",
+        "name": "[data] payment request success (19)",
+        "type": "metric",
+        "query": {
+          "numerator": "sum:trace.http.request.hits{service:payment,env:prod}.as_count() - sum:trace.http.request.errors{service:payment,env:prod}.as_count()",
+          "denominator": "sum:trace.http.request.hits{service:payment,env:prod}.as_count()"
+        },
+        "tags": [
+          "team:data",
+          "service:payment",
+          "corpus:synthetic"
+        ],
+        "thresholds": [
+          {
+            "target": 99,
+            "timeframe": "30d"
+          }
+        ]
+      }
+    }
+  ]
+}

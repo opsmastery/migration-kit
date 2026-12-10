@@ -30,19 +30,21 @@ type EffortModel struct {
 	ReviewApproximatePanel   float64 `json:"reviewApproximatePanel"`
 	RebuildManualMonitor     float64 `json:"rebuildManualMonitor"`
 	RebuildManualPanel       float64 `json:"rebuildManualPanel"`
+	ReviewApproximateSLO     float64 `json:"reviewApproximateSLO"`
 	RebuildSLO               float64 `json:"rebuildSLO"`
 	SignOffRetire            float64 `json:"signOffRetire"`
 }
 
 // DefaultEffort is a starting model, not a measurement: a quarter hour to
-// review an approximate monitor, six minutes per approximate panel, an hour
-// to rebuild a manual monitor or an SLO, half an hour per manual panel, and
-// three minutes to sign off a retirement.
+// review an approximate monitor or SLO, six minutes per approximate panel,
+// an hour to rebuild a manual monitor or SLO, half an hour per manual panel,
+// and three minutes to sign off a retirement.
 var DefaultEffort = EffortModel{
 	ReviewApproximateMonitor: 0.25,
 	ReviewApproximatePanel:   0.1,
 	RebuildManualMonitor:     1,
 	RebuildManualPanel:       0.5,
+	ReviewApproximateSLO:     0.25,
 	RebuildSLO:               1,
 	SignOffRetire:            0.05,
 }
@@ -262,16 +264,17 @@ func Run(snap ir.Snapshot, opts Options) (Assessment, error) {
 	if mon == nil {
 		mon = &KindSummary{}
 	}
-	slos := 0
-	if s := kinds[ir.KindSLO]; s != nil {
-		slos = s.Total - s.Retire
+	slo := kinds[ir.KindSLO]
+	if slo == nil {
+		slo = &KindSummary{}
 	}
 	lines := []EffortLine{
 		{What: "Review approximate monitors", Count: mon.Approximate, HoursEach: model.ReviewApproximateMonitor},
 		{What: "Rebuild manual monitors", Count: mon.Manual, HoursEach: model.RebuildManualMonitor},
 		{What: "Review approximate panels", Count: res.Panels.Approximate, HoursEach: model.ReviewApproximatePanel},
 		{What: "Rebuild manual panels", Count: res.Panels.Manual, HoursEach: model.RebuildManualPanel},
-		{What: "Rebuild SLOs (not translated yet)", Count: slos, HoursEach: model.RebuildSLO},
+		{What: "Review approximate SLOs", Count: slo.Approximate, HoursEach: model.ReviewApproximateSLO},
+		{What: "Rebuild manual SLOs", Count: slo.Manual, HoursEach: model.RebuildSLO},
 		{What: "Sign off retirements", Count: len(res.Retire), HoursEach: model.SignOffRetire},
 	}
 	for _, l := range lines {
@@ -290,7 +293,7 @@ func Run(snap ir.Snapshot, opts Options) (Assessment, error) {
 
 func hasTranslatable(s ir.Snapshot) bool {
 	for _, a := range s.Assets {
-		if a.Kind == ir.KindMonitor || a.Kind == ir.KindDashboard {
+		if a.Kind == ir.KindMonitor || a.Kind == ir.KindDashboard || a.Kind == ir.KindSLO {
 			return true
 		}
 	}

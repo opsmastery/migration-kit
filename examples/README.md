@@ -13,6 +13,7 @@ migration/
   prometheus/*.rules.yaml       alerting rules
   perses/*.json                 dashboards (default format)
   grafana/*.json                with --dashboards grafana or both
+  openslo/*.yaml                OpenSLO v1 SLOs, one per metric SLO and time window
   parity/ingest.json            opsmk parity ingest --json (step 0)
   parity/alerts.json            opsmk parity alerts --json
   parity/panels.json            opsmk parity panels --json

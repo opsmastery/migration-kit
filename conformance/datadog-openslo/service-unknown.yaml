@@ -1,0 +1,20 @@
+name: "No service tag and no single service filter gives service unknown"
+source:
+  slo:
+    name: "Queue success"
+    type: metric
+    query:
+      numerator: "sum:jobs.done{queue:email}.as_count()"
+      denominator: "sum:jobs.started{queue:email}.as_count()"
+    thresholds:
+      - {target: 98, timeframe: 30d}
+expected:
+  grade: approximate
+  notes: [COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, SLO_RATIO_FROM_INCREASE, SLO_SERVICE_UNKNOWN]
+  files:
+    - name: opsmk-datadog-service-unknown-30d
+      service: unknown
+      good: 'sum(rate(jobs_done{queue="email"}[4m]) * 60)'
+      total: 'sum(rate(jobs_started{queue="email"}[4m]) * 60)'
+      window: 30d
+      objectives: {target: 0.98}

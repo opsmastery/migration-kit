@@ -1,0 +1,15 @@
+name: "A custom timeframe has no rolling window and is manual"
+source:
+  slo:
+    name: "Batch success"
+    type: metric
+    tags: ["service:batch"]
+    query:
+      numerator: "sum:batch.ok{*}.as_count()"
+      denominator: "sum:batch.total{*}.as_count()"
+    thresholds:
+      - {target: 99, timeframe: custom}
+# The queries translate (their notes are kept), but there is no window.
+expected:
+  grade: manual
+  notes: [COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, SLO_TIMEFRAME_UNSUPPORTED]

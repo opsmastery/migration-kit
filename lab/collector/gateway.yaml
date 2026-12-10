@@ -6,8 +6,11 @@
 #                    trial account it goes to the debug exporter; set a real
 #                    exporter in an overlay to dual-write for real.
 #
-# Persistent queues and the failure-injection test are a separate M0 task.
-# Endpoints come from the environment; see lab/env.example.
+# Every OTLP exporter has a sending queue in file storage, as in the reference
+# config, so a backend outage is buffered and replayed instead of dropped
+# (lab/scripts/failure-injection.sh tests it). In the lab the queue directory
+# is a tmpfs: it covers backend outages, not a gateway restart; use a volume
+# for that. Endpoints come from the environment; see lab/env.example.
 
 receivers:
   otlp:
@@ -47,10 +50,32 @@ connectors:
 exporters:
   otlphttp/metrics-open:
     metrics_endpoint: ${env:OPEN_METRICS_ENDPOINT}
+    sending_queue:
+      enabled: true
+      storage: file_storage/queue
+      # Room for 15 minutes of retries: the lab sends about 2 batches a
+      # second, and the default capacity (1000) fills in about 8 minutes.
+      queue_size: 5000
+    # Retry for longer than the default 5 minutes, so an outage of a few
+    # minutes is replayed rather than dropped.
+    retry_on_failure:
+      max_elapsed_time: 15m
   otlphttp/logs-open:
     logs_endpoint: ${env:OPEN_LOGS_ENDPOINT}
+    sending_queue:
+      enabled: true
+      storage: file_storage/queue
+      queue_size: 5000
+    retry_on_failure:
+      max_elapsed_time: 15m
   otlphttp/traces-open:
     traces_endpoint: ${env:OPEN_TRACES_ENDPOINT:-http://tempo:4318/v1/traces}
+    sending_queue:
+      enabled: true
+      storage: file_storage/queue
+      queue_size: 5000
+    retry_on_failure:
+      max_elapsed_time: 15m
   # Stand-in for the vendor. Counts only; never prints payloads.
   debug/vendor:
     verbosity: basic
@@ -60,9 +85,13 @@ exporters:
 extensions:
   health_check:
     endpoint: 0.0.0.0:13133
+  # One directory for all queues; each exporter gets its own files in it.
+  file_storage/queue:
+    directory: /var/lib/otelcol/queue
+    create_directory: true
 
 service:
-  extensions: [health_check]
+  extensions: [health_check, file_storage/queue]
   telemetry:
     metrics:
       level: normal
