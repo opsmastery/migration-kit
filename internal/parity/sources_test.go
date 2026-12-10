@@ -164,6 +164,7 @@ func TestGroupKeyRenames(t *testing.T) {
 func TestGroupKey(t *testing.T) {
 	for in, want := range map[string]string{
 		"":                       "{}",
+		"*":                      "{}", // a simple monitor, as the v2 events API reports it
 		"host:a":                 `{host="a"}`,
 		"k8s-pod:p1,env:prod":    `{env="prod",k8s_pod="p1"}`,
 		"availability-zone:us-1": `{availability_zone="us-1"}`,
