@@ -138,7 +138,7 @@ func TestTranslateRemovesRetiredOutputs(t *testing.T) {
 		root := NewRoot()
 		var stdout bytes.Buffer
 		root.SetOut(&stdout)
-		root.SetArgs([]string{"translate", "-i", in, "-o", out})
+		root.SetArgs([]string{"translate", "-i", in, "-o", out, "--dashboards", "both"})
 		if err := root.Execute(); err != nil {
 			t.Fatal(err)
 		}
@@ -184,5 +184,214 @@ func TestTranslateRemovesRetiredOutputs(t *testing.T) {
 	}
 	if !strings.Contains(stdout, "Removed 3 file(s)") {
 		t.Errorf("summary does not report the removals (retired %s):\n%s", retiredDash, stdout)
+	}
+}
+
+// The default writes Perses only. A folder an earlier run filled with
+// Grafana dashboards keeps its formats unless --dashboards says otherwise,
+// so upgrading does not delete them; an explicit format removes the other.
+func TestTranslateDashboardsFlag(t *testing.T) {
+	in := filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json")
+	run := func(out string, args ...string) string {
+		root := NewRoot()
+		var stdout bytes.Buffer
+		root.SetOut(&stdout)
+		root.SetErr(&bytes.Buffer{})
+		root.SetArgs(append([]string{"translate", "-i", in, "-o", out}, args...))
+		if err := root.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		return stdout.String()
+	}
+	count := func(out, dir string) int { return len(jsonFiles(filepath.Join(out, dir))) }
+
+	fresh := t.TempDir()
+	run(fresh)
+	if count(fresh, "perses") == 0 || count(fresh, "grafana") != 0 {
+		t.Errorf("default: %d perses, %d grafana", count(fresh, "perses"), count(fresh, "grafana"))
+	}
+
+	both := t.TempDir()
+	run(both, "--dashboards", "both")
+	n := count(both, "perses")
+	if n == 0 || count(both, "grafana") != n {
+		t.Fatalf("both: %d perses, %d grafana", n, count(both, "grafana"))
+	}
+	if msg := run(both); !strings.Contains(msg, "Dashboards: both") || count(both, "grafana") != n {
+		t.Errorf("default after both: %d grafana files, output %q", count(both, "grafana"), msg)
+	}
+	run(both, "--dashboards", "perses")
+	if count(both, "perses") != n || count(both, "grafana") != 0 {
+		t.Errorf("perses after both: %d perses, %d grafana", count(both, "perses"), count(both, "grafana"))
+	}
+
+	grafanaOnly := t.TempDir()
+	run(grafanaOnly, "--dashboards", "grafana")
+	run(grafanaOnly)
+	if count(grafanaOnly, "perses") != 0 || count(grafanaOnly, "grafana") == 0 {
+		t.Errorf("default after grafana: %d perses, %d grafana", count(grafanaOnly, "perses"), count(grafanaOnly, "grafana"))
+	}
+
+	// Without a manifest, Grafana files (perhaps hand-made) are reported and
+	// left alone; the default stays Perses. A path with glob characters
+	// still finds them.
+	noManifest := filepath.Join(t.TempDir(), "dash[prod]")
+	if err := os.MkdirAll(filepath.Join(noManifest, "grafana"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	handMade := filepath.Join(noManifest, "grafana", "latency.json")
+	if err := os.WriteFile(handMade, []byte(`{"hand":"made"}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	msg := run(noManifest)
+	if !strings.Contains(msg, "Warning:") || !strings.Contains(msg, "1 Grafana dashboard file") || count(noManifest, "grafana") != 1 || count(noManifest, "perses") == 0 {
+		t.Errorf("no manifest: %d grafana, %d perses files, output %q", count(noManifest, "grafana"), count(noManifest, "perses"), msg)
+	}
+	if data, _ := os.ReadFile(handMade); string(data) != `{"hand":"made"}` {
+		t.Errorf("hand-made Grafana file changed: %s", data)
+	}
+	// The run wrote a manifest; the unrecorded file is still reported.
+	if msg := run(noManifest); !strings.Contains(msg, "Warning:") {
+		t.Errorf("second run: no warning about the unrecorded Grafana file: %q", msg)
+	}
+
+	// A hand-made file at a generated path is never replaced without --force.
+	names := jsonFiles(filepath.Join(grafanaOnly, "grafana"))
+	clash := filepath.Join(t.TempDir(), "clash")
+	if err := os.MkdirAll(filepath.Join(clash, "grafana"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mine := filepath.Join(clash, "grafana", names[0])
+	if err := os.WriteFile(mine, []byte(`{"mine":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	root := NewRoot()
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", in, "-o", clash, "--dashboards", "grafana"})
+	if err := root.Execute(); err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Errorf("replacing a hand-made file: err = %v", err)
+	}
+	if data, _ := os.ReadFile(mine); string(data) != `{"mine":true}` {
+		t.Errorf("hand-made file changed without --force: %s", data)
+	}
+	run(clash, "--dashboards", "grafana", "--force")
+	if data, _ := os.ReadFile(mine); string(data) == `{"mine":true}` {
+		t.Error("--force did not replace the file")
+	}
+
+	// Translate never writes through a symlink, even with --force, at the
+	// file or at a folder on the way.
+	link := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(link, "grafana"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "elsewhere.json")
+	if err := os.Symlink(target, filepath.Join(link, "grafana", names[0])); err != nil {
+		t.Fatal(err)
+	}
+	root = NewRoot()
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", in, "-o", link, "--dashboards", "grafana", "--force"})
+	if err := root.Execute(); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Errorf("wrote through a symlink: err = %v", err)
+	}
+	if _, err := os.Stat(target); err == nil {
+		t.Error("symlink target was created")
+	}
+	linkDir := t.TempDir()
+	elsewhere := t.TempDir()
+	if err := os.Symlink(elsewhere, filepath.Join(linkDir, "perses")); err != nil {
+		t.Fatal(err)
+	}
+	root = NewRoot()
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", in, "-o", linkDir})
+	if err := root.Execute(); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Errorf("wrote through a symlinked folder: err = %v", err)
+	}
+	if got := jsonFiles(elsewhere); len(got) != 0 {
+		t.Errorf("wrote %d files outside the output folder", len(got))
+	}
+
+	root = NewRoot()
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", in, "-o", t.TempDir(), "--dashboards", "pdf"})
+	if err := root.Execute(); err == nil {
+		t.Error("--dashboards pdf was accepted")
+	}
+}
+
+// On a case-insensitive filesystem, a dashboard whose file name changes
+// only in letter case is still opsmk's, and the stale entry does not
+// remove the new file. On a case-sensitive one the files differ, so
+// nothing special happens.
+func TestTranslateCaseRename(t *testing.T) {
+	out := t.TempDir()
+	probe := filepath.Join(out, "Probe")
+	if err := os.WriteFile(probe, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := os.Stat(filepath.Join(out, "probe"))
+	_ = os.Remove(probe)
+	if err != nil {
+		t.Skip("case-sensitive filesystem")
+	}
+	in := filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json")
+	run := func() error {
+		root := NewRoot()
+		root.SetOut(&bytes.Buffer{})
+		root.SetErr(&bytes.Buffer{})
+		root.SetArgs([]string{"translate", "-i", in, "-o", out})
+		return root.Execute()
+	}
+	if err := run(); err != nil {
+		t.Fatal(err)
+	}
+	// Pretend the previous run wrote the first dashboard in upper case.
+	names := jsonFiles(filepath.Join(out, "perses"))
+	upper := "perses/" + strings.ToUpper(names[0])
+	data, err := os.ReadFile(filepath.Join(out, manifestFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = bytes.Replace(data, []byte(`"perses/`+names[0]+`"`), []byte(`"`+upper+`"`), 1)
+	if err := os.WriteFile(filepath.Join(out, manifestFile), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(filepath.Join(out, "perses", names[0]), filepath.Join(out, filepath.FromSlash(upper))); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(); err != nil {
+		t.Fatalf("case rename refused: %v", err)
+	}
+	found := false
+	for _, n := range jsonFiles(filepath.Join(out, "perses")) {
+		found = found || n == names[0]
+	}
+	if !found {
+		t.Errorf("%s is not on disk under its new name", names[0])
+	}
+}
+
+// A symlinked manifest is refused, so translate never writes through it.
+func TestTranslateManifestSymlink(t *testing.T) {
+	out := t.TempDir()
+	target := filepath.Join(t.TempDir(), "notes.json")
+	if err := os.Symlink(target, filepath.Join(out, manifestFile)); err != nil {
+		t.Fatal(err)
+	}
+	root := NewRoot()
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json"), "-o", out, "--force"})
+	if err := root.Execute(); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Errorf("err = %v", err)
+	}
+	if _, err := os.Stat(target); err == nil {
+		t.Error("wrote through the symlinked manifest")
 	}
 }

@@ -42,7 +42,7 @@ func TestDashboardCorpus(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := translate.Run(snap, translate.Options{Mappings: set, GeneratedAt: time.Unix(0, 0)})
+	out, err := translate.Run(snap, translate.Options{Mappings: set, GeneratedAt: time.Unix(0, 0), Dashboards: translate.DashboardsBoth})
 	if err != nil {
 		t.Fatal(err)
 	}

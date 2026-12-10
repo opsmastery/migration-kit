@@ -43,6 +43,8 @@ type translateFlags struct {
 	strategy   string
 	step       time.Duration
 	sampleIntv time.Duration
+	dashboards string
+	force      bool
 }
 
 func translateCmd() *cobra.Command {
@@ -58,7 +60,8 @@ func translateCmd() *cobra.Command {
   <out>/` + reportMD + `                      fidelity summary for a pull request
   <out>/` + unmappedJSON + `           metric names that need a mapping
   <out>/perses/<name>.json                 one Perses dashboard per dashboard
-  <out>/grafana/<name>.json                the same dashboard for Grafana
+  <out>/grafana/<name>.json                the same dashboard for Grafana, with
+                                           --dashboards grafana or both
 
 Every monitor and dashboard is graded exact, approximate or manual, and every
 non-exact grade carries a note. Monitors that cannot be translated safely get
@@ -67,11 +70,17 @@ dashboard panel that cannot be translated becomes a text panel holding the
 original queries and the reason; a dashboard is graded by its worst panel.
 
 Metric names go through the mapping packs built into opsmk, or the packs in
---mappings. A name is only replaced when the mapping changes nothing but the
-name; anything else (units, splits, renamed labels) is listed as needs_transform.
+--mappings. A mapped metric gets the pack's name, attribute values, label
+renames, counter read and unit scaling (values stay in the vendor's unit);
+what the writer cannot apply is listed as needs_transform.
 
 This milestone translates Datadog monitors and dashboards. SLOs and routes in
 the snapshot are counted and skipped.
+
+The output folder's .opsmk-generated.json records what translate wrote; commit
+it. A re-run replaces and removes only those files: it refuses to replace a
+file it did not record writing unless --force is given, and never writes
+through a symlink.
 
 The output is the same for the same snapshot, except the report's generation
 time; set SOURCE_DATE_EPOCH to fix it.`,
@@ -89,6 +98,8 @@ time; set SOURCE_DATE_EPOCH to fix it.`,
 		"the backend's OTLP translation strategy (otlp.translation_strategy): UnderscoreEscapingWithSuffixes, UnderscoreEscapingWithoutSuffixes, NoUTF8EscapingWithSuffixes or NoTranslation")
 	fl.DurationVar(&f.step, "step", time.Minute, "PromQL subquery step and default range")
 	fl.DurationVar(&f.sampleIntv, "sample-interval", time.Minute, "how often the backend receives each series (scrape or OTLP export interval); counter reads cover at least 4")
+	fl.BoolVar(&f.force, "force", false, "replace files in the output folder that opsmk did not record writing")
+	fl.StringVar(&f.dashboards, "dashboards", "", "dashboard format to write: perses, grafana or both (default perses, or the formats the output folder already holds)")
 	cmd.MarkFlagsMutuallyExclusive("mappings", "no-mappings")
 	return cmd
 }
@@ -107,11 +118,22 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		return err
 	}
 
+	dashboards, kept, warn, err := dashboardFormat(f.dashboards, f.out)
+	if err != nil {
+		return err
+	}
+	if warn != "" {
+		_, _ = fmt.Fprintf(stdout, "Warning: %s\n", warn)
+	}
+	if kept {
+		_, _ = fmt.Fprintf(stdout, "Dashboards: %s, the format(s) %s already holds; pass --dashboards to change it.\n", dashboards, f.out)
+	}
 	out, err := translate.Run(snap, translate.Options{
 		Mappings:       set,
 		Strategy:       mapping.Strategy(f.strategy),
 		Step:           f.step,
 		SampleInterval: f.sampleIntv,
+		Dashboards:     dashboards,
 		GeneratedAt:    generatedAt,
 		ToolVersion:    version,
 	})
@@ -147,20 +169,91 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		files = files[1:] // no monitors, no rule file
 	}
 	for _, d := range out.Dashboards {
-		files = append(files, struct {
+		for _, df := range []struct {
 			path string
 			data []byte
-		}{d.PersesFile, d.Perses}, struct {
-			path string
-			data []byte
-		}{d.GrafanaFile, d.Grafana})
+		}{{d.PersesFile, d.Perses}, {d.GrafanaFile, d.Grafana}} {
+			if df.path != "" {
+				files = append(files, df)
+			}
+		}
 	}
-	written := make([]string, 0, len(files))
+	// Never replace a file opsmk did not write (by its manifest) without
+	// --force: it may be hand-made. Never write through a symlink.
+	if err := noSymlink(f.out, manifestFile); err != nil {
+		return err
+	}
+	recorded, err := readManifest(f.out)
+	if err != nil {
+		return err
+	}
+	var foreign []string
+	renames := map[string]string{} // new path -> recorded path, same file
+	existed := map[string]bool{}   // a file not opsmk's was already there
 	for _, file := range files {
-		if err := writeFile(filepath.Join(f.out, filepath.FromSlash(file.path)), file.data); err != nil {
+		if err := noSymlink(f.out, file.path); err != nil {
 			return err
 		}
-		written = append(written, file.path)
+		if recorded[file.path] {
+			continue
+		}
+		if old := renamedCase(f.out, recorded, file.path); old != "" {
+			renames[file.path] = old
+			continue
+		}
+		fi, err := os.Lstat(filepath.Join(f.out, filepath.FromSlash(file.path)))
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+		case err != nil:
+			return err
+		case !fi.Mode().IsRegular():
+			return fmt.Errorf("%s is not a regular file", filepath.Join(f.out, file.path))
+		default:
+			existed[file.path] = true
+			if !f.force {
+				foreign = append(foreign, file.path)
+			}
+		}
+	}
+	if len(foreign) > 0 {
+		shown, more := foreign, ""
+		if len(shown) > 5 {
+			shown, more = shown[:5], ", ..."
+		}
+		return fmt.Errorf("%s holds %d file(s) that opsmk would replace but did not record writing (%s%s); move them, or pass --force to replace them",
+			f.out, len(foreign), strings.Join(shown, ", "), more)
+	}
+	written := make([]string, 0, len(files))
+	// On failure, record what this run renamed or wrote, with the earlier
+	// entries, so the manifest matches the disk for the next run.
+	fail := func(err error) error {
+		for p := range recorded {
+			written = append(written, p)
+		}
+		return errors.Join(err, writeManifest(f.out, written))
+	}
+	// A case-only rename on a case-insensitive filesystem: give the file
+	// its new name, so the name on disk matches the manifest.
+	for p, old := range renames {
+		if err := os.Rename(filepath.Join(f.out, filepath.FromSlash(old)), filepath.Join(f.out, filepath.FromSlash(p))); err != nil {
+			return fail(err)
+		}
+		written = append(written, p)
+	}
+	for _, file := range files {
+		// Recorded before the write, as a failed write may leave it partly
+		// written; but a file that was someone else's (replaced with
+		// --force) becomes opsmk's only once written.
+		_, renamed := renames[file.path]
+		if !renamed && !existed[file.path] {
+			written = append(written, file.path)
+		}
+		if err := writeFile(filepath.Join(f.out, filepath.FromSlash(file.path)), file.data); err != nil {
+			return fail(err)
+		}
+		if existed[file.path] {
+			written = append(written, file.path)
+		}
 	}
 	removed, err := removeStale(f.out, written, len(out.RuleFile) == 0)
 	if err != nil {
@@ -249,6 +342,143 @@ func writeFile(path string, data []byte) error {
 	return nil
 }
 
+// dashboardFormat resolves --dashboards. The manifest records what opsmk
+// wrote, so it decides: without the flag, a folder whose manifest lists
+// Grafana dashboards keeps the formats it holds (upgrading opsmk does not
+// delete them); otherwise Perses (ADR 0008). kept says the format came
+// from the manifest. warn is set, on every run, while grafana/ holds JSON
+// files the manifest does not record and Grafana is not being written:
+// they may be hand-made, so they are left alone, only reported.
+func dashboardFormat(flag, out string) (format string, kept bool, warn string, err error) {
+	recorded, err := readManifest(out)
+	if err != nil {
+		return "", false, "", err
+	}
+	format = flag
+	if format == "" {
+		var hasPerses, hasGrafana bool
+		for p := range recorded {
+			hasPerses = hasPerses || strings.HasPrefix(p, "perses/")
+			hasGrafana = hasGrafana || strings.HasPrefix(p, "grafana/")
+		}
+		switch {
+		case hasGrafana && hasPerses:
+			format, kept = translate.DashboardsBoth, true
+		case hasGrafana:
+			format, kept = translate.DashboardsGrafana, true
+		default:
+			format = translate.DashboardsPerses
+		}
+	}
+	if format == translate.DashboardsPerses {
+		n := 0
+		for _, name := range jsonFiles(filepath.Join(out, "grafana")) {
+			if !recorded["grafana/"+name] {
+				n++
+			}
+		}
+		if n > 0 {
+			warn = fmt.Sprintf("%s holds %d Grafana dashboard file(s) that opsmk did not record writing; this run writes Perses only and leaves them as they are. Pass --dashboards grafana or both to translate into Grafana.", filepath.Join(out, "grafana"), n)
+		}
+	}
+	return format, kept, warn, nil
+}
+
+// sameAsWritten says whether stale path p is, on disk, one of the files
+// this run wrote under another letter case (a case-insensitive
+// filesystem), so removing it would remove the new file.
+func sameAsWritten(out, p string, written []string) bool {
+	pi, err := os.Lstat(filepath.Join(out, filepath.FromSlash(p)))
+	if err != nil {
+		return false
+	}
+	for _, w := range written {
+		if !strings.EqualFold(w, p) {
+			continue
+		}
+		if wi, err := os.Lstat(filepath.Join(out, filepath.FromSlash(w))); err == nil && os.SameFile(pi, wi) {
+			return true
+		}
+	}
+	return false
+}
+
+// renamedCase returns the recorded path that rel renames by letter case
+// only, on a case-insensitive filesystem (the two are the same file on
+// disk), or "".
+func renamedCase(out string, recorded map[string]bool, rel string) string {
+	fi, err := os.Lstat(filepath.Join(out, filepath.FromSlash(rel)))
+	if err != nil {
+		return ""
+	}
+	for p := range recorded {
+		if p == rel || !strings.EqualFold(p, rel) {
+			continue
+		}
+		if pi, err := os.Lstat(filepath.Join(out, filepath.FromSlash(p))); err == nil && os.SameFile(fi, pi) {
+			return p
+		}
+	}
+	return ""
+}
+
+// noSymlink refuses a generated path (slash-separated, inside out) when it
+// or any folder on the way to it inside out is a symlink, so translate
+// never writes outside the output folder.
+func noSymlink(out, rel string) error {
+	p := out
+	for _, part := range strings.Split(rel, "/") {
+		p = filepath.Join(p, part)
+		fi, err := os.Lstat(p)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("%s is a symlink; translate does not write through symlinks", p)
+		}
+	}
+	return nil
+}
+
+// readManifest returns the paths the previous run recorded writing (none
+// when there is no manifest).
+func readManifest(out string) (map[string]bool, error) {
+	recorded := map[string]bool{}
+	data, err := os.ReadFile(filepath.Join(out, manifestFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return recorded, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var prev []string
+	if err := json.Unmarshal(data, &prev); err != nil {
+		return nil, fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
+	}
+	for _, p := range prev {
+		recorded[p] = true
+	}
+	return recorded, nil
+}
+
+// jsonFiles lists the .json files directly in dir (none if it is missing).
+func jsonFiles(dir string) []string {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil
+	}
+	var names []string
+	for _, e := range entries {
+		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
+			names = append(names, e.Name())
+		}
+	}
+	return names
+}
+
 // generatedDirs are the output folders translate writes into; a manifest
 // entry outside them is never removed.
 var generatedDirs = []string{"prometheus/", "grafana/", "perses/", "report/"}
@@ -281,6 +511,9 @@ func removeStale(out string, written []string, noRules bool) ([]string, error) {
 			continue
 		}
 		seen[p] = true
+		if sameAsWritten(out, p, written) {
+			continue // the same file under a new letter case
+		}
 		err := os.Remove(filepath.Join(out, filepath.FromSlash(p)))
 		switch {
 		case err == nil:
@@ -290,13 +523,29 @@ func removeStale(out string, written []string, noRules bool) ([]string, error) {
 		}
 	}
 	sort.Strings(removed)
-	list := append([]string(nil), written...)
+	return removed, writeManifest(out, written)
+}
+
+// writeManifest records paths (sorted, without duplicates) as the files
+// opsmk wrote into out.
+func writeManifest(out string, paths []string) error {
+	if err := noSymlink(out, manifestFile); err != nil {
+		return err
+	}
+	seen := map[string]bool{}
+	list := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if !seen[p] {
+			seen[p] = true
+			list = append(list, p)
+		}
+	}
 	sort.Strings(list)
 	data, err := json.MarshalIndent(list, "", "  ")
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return removed, writeFile(filepath.Join(out, manifestFile), append(data, '\n'))
+	return writeFile(filepath.Join(out, manifestFile), append(data, '\n'))
 }
 
 // ownedPath reports whether p is a clean relative path inside one of the

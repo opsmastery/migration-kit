@@ -173,7 +173,7 @@ func TestRunSkipsOtherKinds(t *testing.T) {
 	dash := ir.Asset{ID: "datadog-dashboard-x", Kind: ir.KindDashboard, Origin: ir.Origin{Vendor: "datadog", ID: "x"},
 		Grade: ir.GradeExact, Panels: []ir.Panel{{Type: ir.PanelText, Text: "hello", Grade: ir.GradeExact}}}
 	slo := ir.Asset{ID: "datadog-slo-y", Kind: ir.KindSLO, Origin: ir.Origin{Vendor: "datadog", ID: "y"}}
-	out, err := Run(snapshot(monitor(t, "1", "avg(last_5m):avg:a{*} > 1"), dash, slo), Options{GeneratedAt: fixed})
+	out, err := Run(snapshot(monitor(t, "1", "avg(last_5m):avg:a{*} > 1"), dash, slo), Options{GeneratedAt: fixed, Dashboards: DashboardsBoth})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -186,6 +186,35 @@ func TestRunSkipsOtherKinds(t *testing.T) {
 	d := out.Dashboards[0]
 	if d.PersesFile != "perses/opsmk-datadog-x.json" || d.GrafanaFile != "grafana/opsmk-datadog-x.json" || d.Asset.Grade != ir.GradeExact {
 		t.Errorf("dashboard = %s %s %s", d.PersesFile, d.GrafanaFile, d.Asset.Grade)
+	}
+}
+
+// Perses is the default dashboard format (ADR 0008); Grafana only when asked.
+func TestRunDashboardFormats(t *testing.T) {
+	dash := ir.Asset{ID: "datadog-dashboard-x", Kind: ir.KindDashboard, Origin: ir.Origin{Vendor: "datadog", ID: "x"},
+		Grade: ir.GradeExact, Panels: []ir.Panel{{Type: ir.PanelText, Text: "hello", Grade: ir.GradeExact}}}
+	for format, want := range map[string][2]string{
+		"":                {"perses/opsmk-datadog-x.json", ""},
+		DashboardsPerses:  {"perses/opsmk-datadog-x.json", ""},
+		DashboardsGrafana: {"", "grafana/opsmk-datadog-x.json"},
+		DashboardsBoth:    {"perses/opsmk-datadog-x.json", "grafana/opsmk-datadog-x.json"},
+	} {
+		out, err := Run(snapshot(dash), Options{GeneratedAt: fixed, Dashboards: format})
+		if err != nil {
+			t.Fatalf("%q: %v", format, err)
+		}
+		d := out.Dashboards[0]
+		if d.PersesFile != want[0] || d.GrafanaFile != want[1] || (d.Perses == nil) != (want[0] == "") || (d.Grafana == nil) != (want[1] == "") {
+			t.Errorf("%q: perses %q (%d bytes), grafana %q (%d bytes)", format, d.PersesFile, len(d.Perses), d.GrafanaFile, len(d.Grafana))
+		}
+		for _, r := range out.Report.Rows {
+			if r.ID == dash.ID && r.Translation != strings.Trim(want[0]+", "+want[1], ", ") {
+				t.Errorf("%q: report translation %q", format, r.Translation)
+			}
+		}
+	}
+	if _, err := Run(snapshot(dash), Options{GeneratedAt: fixed, Dashboards: "html"}); err == nil {
+		t.Error("an unknown dashboard format was accepted")
 	}
 }
 

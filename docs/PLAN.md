@@ -133,7 +133,7 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [x] Grafana writer, imported into the lab Grafana
 - [x] Template-variable and unit mapping
 - [x] `opsmk assess`
-- [ ] Decide the spec's open question: Perses or Grafana JSON as the default target
+- [x] Decide the spec's open question: Perses or Grafana JSON as the default target. Perses ([ADR 0008](adr/0008-perses-default.md)); `--dashboards grafana|both` for Grafana
 
 **M3: prune and parity**
 - [x] `opsmk prune` CLI over the existing usage logic, CSV input (retired assets are reported by translate, not translated)
