@@ -457,6 +457,31 @@ func TestTranslateStaleThroughSymlink(t *testing.T) {
 	if err := translateInto(t, out, "--dashboards", "perses"); err != nil {
 		t.Errorf("next run: %v", err)
 	}
+	if err := translateInto(t, out); err != nil {
+		t.Errorf("next run, no --dashboards: %v", err)
+	}
+}
+
+// A recorded folder replaced by a regular file: its stale entries are gone,
+// not an error, and they leave the manifest.
+func TestTranslateStaleFolderNowFile(t *testing.T) {
+	out := t.TempDir()
+	if err := translateInto(t, out, "--dashboards", "both"); err != nil {
+		t.Fatal(err)
+	}
+	grafana := filepath.Join(out, "grafana")
+	if err := os.RemoveAll(grafana); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(grafana, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := translateInto(t, out, "--dashboards", "perses"); err != nil {
+		t.Fatal(err)
+	}
+	if n := manifestHas(t, out, "grafana/"); n != 0 {
+		t.Errorf("manifest keeps %d grafana entries", n)
+	}
 }
 
 // A run with no monitors leaves a rules file it never recorded writing,

@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -365,6 +366,11 @@ func dashboardFormat(flag, out string) (format string, kept bool, warn string, e
 	if format == "" {
 		var hasPerses, hasGrafana bool
 		for p := range recorded {
+			// Entries left under a symlinked folder (removeStale) are
+			// not a format the folder holds: opsmk cannot write there.
+			if noSymlink(out, p) != nil {
+				continue
+			}
 			hasPerses = hasPerses || strings.HasPrefix(p, "perses/")
 			hasGrafana = hasGrafana || strings.HasPrefix(p, "grafana/")
 		}
@@ -540,6 +546,9 @@ func removeStale(out string, written []string, noRules bool) (removed, warnings 
 			continue
 		}
 		if err := noSymlink(out, p); err != nil {
+			if errors.Is(err, syscall.ENOTDIR) {
+				continue // a folder on its path is now a file: the file is gone
+			}
 			keep = append(keep, p)
 			if errors.Is(err, errSymlink) {
 				// Not removed through a symlinked folder; the run goes on.
@@ -553,7 +562,7 @@ func removeStale(out string, written []string, noRules bool) (removed, warnings 
 		switch {
 		case err == nil:
 			removed = append(removed, p)
-		case errors.Is(err, os.ErrNotExist):
+		case errors.Is(err, os.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
 		default:
 			errs = append(errs, fmt.Errorf("remove stale %s: %w", p, err))
 			keep = append(keep, p)
