@@ -31,8 +31,9 @@ import (
 	"os"
 	"os/signal"
 	"sort"
-	"strings"
 	"time"
+
+	"github.com/opsmastery/migration-kit/internal/source/datadog"
 )
 
 const usage = `ddseed: seed a lab Datadog account with synthetic assets.
@@ -182,18 +183,17 @@ func newClient(getenv func(string) string) (*Client, error) {
 	if apiKey == "" || appKey == "" {
 		return nil, errors.New("DATADOG_API_KEY and DATADOG_SEED_APP_KEY are required (the seeder never uses DATADOG_APP_KEY, which is opsmk's read-only key)")
 	}
-	site := strings.TrimSpace(getenv("DD_SITE"))
-	if site == "" {
-		site = "datadoghq.com"
-	}
-	if strings.ContainsAny(site, "/:@?# ") {
-		return nil, fmt.Errorf("invalid DD_SITE %q", site)
+	// The same site check and redirect rule as opsmk's reader: this key
+	// can write, so it must never reach another host.
+	base, err := datadog.BaseURL(getenv("DD_SITE"))
+	if err != nil {
+		return nil, err
 	}
 	return &Client{
-		BaseURL: "https://api." + site,
+		BaseURL: base,
 		APIKey:  apiKey,
 		AppKey:  appKey,
-		HTTP:    &http.Client{Timeout: 60 * time.Second},
+		HTTP:    &http.Client{Timeout: 60 * time.Second, CheckRedirect: datadog.NoRedirect},
 	}, nil
 }
 

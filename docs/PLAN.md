@@ -158,7 +158,7 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [ ] Lab gate: 70% of the lab estate exact or approximate; then one pilot estate
 
 **Release hardening (from M6)**
-- [ ] Security review of the reader, the CLI file handling and report escaping
+- [x] Security review of the reader, the CLI file handling and report escaping (2026-12-10; [findings and fixes](security-review.md))
 - [ ] First release run of `.goreleaser.yaml` (cosign, SBOM) and a release workflow
 - [ ] Guides in `docs/guides`, README quickstart, name and trademark re-check
 

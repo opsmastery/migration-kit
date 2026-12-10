@@ -374,3 +374,33 @@ func TestMarkdownBudgetWorstCase(t *testing.T) {
 		t.Error("the footer is not last")
 	}
 }
+
+// A title cannot ping people or form a link when the summary is posted,
+// and the vendor in the heading is escaped too.
+func TestMarkdownMentionsAndLinks(t *testing.T) {
+	in := goldenInput()
+	for i := range in.Assets {
+		if in.Assets[i].Grade == "manual" || in.Assets[i].Grade == "approximate" {
+			in.Assets[i].Title = `Ping @acme/oncall, [click](https://example.invalid), \[again\](http://x.invalid) and www.example.invalid`
+			break
+		}
+	}
+	in.Vendor = "datadog <b>@everyone</b>"
+	f, err := Build(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	if err := f.WriteMarkdown(&b); err != nil {
+		t.Fatal(err)
+	}
+	out := b.String()
+	for _, banned := range []string{"@acme", "@everyone", "[click](", "<b>", "https://example", "http://x", "www.example", `\\[again\\]`} {
+		if strings.Contains(out, banned) {
+			t.Errorf("markdown contains %q", banned)
+		}
+	}
+	if !strings.Contains(out, `\[click\]`) || !strings.Contains(out, "@\u200bacme/oncall") {
+		t.Errorf("title not escaped as expected:\n%s", out)
+	}
+}
