@@ -39,6 +39,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Fixed
 
 - Mapping entries from a vendor count or rate are no longer "simple": a bare query on them needs `increase()` or `rate()` on the OTel counter, so the name stays unmapped and the unmapped list names the conversion (review on #11).
+- Links back to the original assets follow the extracted Datadog site (for example `app.datadoghq.eu`, `us3.datadoghq.com`) instead of always pointing at the US site.
+- The Markdown fidelity summary enforces a document-wide size budget (titles and notes are clipped, the note-code table is capped), so it fits a pull-request description whatever the estate.
+- `lab/ddseed`: generated monitors' thresholds now agree with their queries (the corpus's deliberate mismatches and generic thresholds were rejected by the monitor API); composites carry no thresholds and anomaly monitors get `threshold_windows`.
+- `scripts/lint-dashboards.sh` publishes a plugin to its cache only after the download and extraction succeed.
 - Datadog reader now matches the documented API: the monitor list is a bare array with integer ids, paged with `page` and `page_size`; dashboards are paged with `count` and `start` and titled by `title`; SLOs are listed under `data` and paged with `limit` and `offset`, and a metric SLO's numerator and denominator are read as two queries. Before this, real monitor responses would not have decoded and SLOs would have come back empty.
 - Datadog reader retries HTTP 429 after `X-RateLimit-Reset` seconds (capped at 60 s, at most 5 retries) and quotes at most 512 bytes of an error body.
 - Monitor names with Datadog template variables (such as `{{host.name}}`) no longer break the rule file: annotations escape template syntax, and the monitor gets a `TEMPLATE_VARIABLES_LITERAL` note. Found on the first run against a real account.
