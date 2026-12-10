@@ -32,6 +32,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- `opsmk parity ingest` counts gateway counters as their value at the window's end minus their value at its start, not with `increase()`, whose per-series extrapolation made a clean lab fail with a 1 to 2% gap whenever a series was created inside the window (the canary's HTTP transport). A gateway restart within the window plus a minute (`otelcol_process_uptime`), or a counter going down, makes the check unproven; the lab gate waits for the gateway to be up first.
 - `opsmk parity alerts` compares a multi-alert group by group (a firing for one host never matches another's), applies `for:` to each alert instance, seeds each group's state from the 7 days before the window, and reports a monitor with no events as unproven instead of failed.
 - `opsmk parity alerts` splits long range queries so the default 14-day window at a 1-minute step stays within Prometheus's 11,000-point limit.
 - `opsmk parity ingest`: an earlier canary run (`--run`) is measured against the vendor side's sample count; send and enqueue failures are queried separately, so neither hides the other; the top-N check counts the other side within the same `--match` selector.
