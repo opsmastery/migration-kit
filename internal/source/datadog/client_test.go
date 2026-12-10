@@ -211,7 +211,7 @@ func TestNewClientForSite(t *testing.T) {
 			t.Errorf("site %q: baseURL %q, err %v; want %q", site, c.baseURL, err, want)
 		}
 	}
-	for _, bad := range []string{"https://datadoghq.eu", "evil.com/path", "a b", "user@host"} {
+	for _, bad := range []string{"https://datadoghq.eu", "evil.com/path", "a b", "user@host", "evil.com", "datadoghq.com.evil.com", "evildatadoghq.com", "DATADOGHQ.EU"} {
 		if _, err := NewClientForSite("k", "a", bad); err == nil {
 			t.Errorf("site %q accepted", bad)
 		}
@@ -261,5 +261,50 @@ func TestOriginLinksFollowSite(t *testing.T) {
 		if got != want {
 			t.Errorf("origin URL %q, want %q", got, want)
 		}
+	}
+}
+
+// A redirect is not followed, so the keys never reach another host.
+func TestNoRedirect(t *testing.T) {
+	leaked := false
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		leaked = r.Header.Get("DD-API-KEY") != ""
+		_, _ = w.Write([]byte("[]"))
+	}))
+	defer other.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, other.URL+r.URL.Path, http.StatusFound)
+	}))
+	defer srv.Close()
+	c := &Client{apiKey: "k", appKey: "a", baseURL: srv.URL, httpClient: &http.Client{CheckRedirect: NoRedirect}}
+	if _, err := c.listMonitors(context.Background()); err == nil {
+		t.Error("a redirect was accepted")
+	}
+	if leaked {
+		t.Error("the API key was sent to the redirect target")
+	}
+	if prod, _ := NewClientForSite("k", "a", ""); prod.httpClient.CheckRedirect == nil {
+		t.Error("the production client follows redirects")
+	}
+}
+
+// A server that never sends a short page is stopped.
+func TestPageCap(t *testing.T) {
+	old := maxPages
+	maxPages = 3
+	defer func() { maxPages = old }()
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		full := make([]map[string]int, monitorPageSize)
+		for i := range full {
+			full[i] = map[string]int{"id": i}
+		}
+		_ = json.NewEncoder(w).Encode(full)
+	}))
+	defer srv.Close()
+	c := &Client{apiKey: "k", appKey: "a", baseURL: srv.URL, httpClient: srv.Client()}
+	if _, err := c.listMonitors(context.Background()); err == nil || !strings.Contains(err.Error(), "full pages") || calls != 3 {
+		t.Errorf("err %v after %d calls", err, calls)
 	}
 }

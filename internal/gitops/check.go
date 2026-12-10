@@ -70,6 +70,9 @@ const CheckSchema = "opsmk.dev/check/v1alpha1"
 
 type checker struct {
 	root string
+	// fsys reads every file: through os.Root, a symlink a pull request
+	// commits cannot lead outside the repository.
+	fsys *os.Root
 	res  Result
 }
 
@@ -87,7 +90,12 @@ func Check(root string, p Policy) (Result, error) {
 	if st, err := os.Stat(root); err != nil || !st.IsDir() {
 		return Result{}, fmt.Errorf("check: %s is not a directory", root)
 	}
-	c := &checker{root: root, res: Result{SchemaVersion: CheckSchema, Findings: []Finding{}}}
+	fsys, err := os.OpenRoot(root)
+	if err != nil {
+		return Result{}, fmt.Errorf("check: %w", err)
+	}
+	defer func() { _ = fsys.Close() }()
+	c := &checker{root: root, fsys: fsys, res: Result{SchemaVersion: CheckSchema, Findings: []Finding{}}}
 	rep, ok := c.report()
 	if ok {
 		rules := c.rules(rep)
@@ -112,12 +120,31 @@ func Check(root string, p Policy) (Result, error) {
 	return c.res, nil
 }
 
+// listed checks that a file the report lists for an asset exists. The
+// report may come from an untrusted pull request, so a path that leaves
+// the repository is an error and is never opened.
+func (c *checker) listed(p, kind, id string) {
+	if !filepath.IsLocal(filepath.FromSlash(p)) {
+		c.add(SevError, p, "the report lists a path outside the repository for %s %s", kind, id)
+		return
+	}
+	if _, ok := c.read(p); !ok {
+		c.add(SevError, p, "missing: the report lists it for %s %s", kind, id)
+	}
+}
+
 func (c *checker) read(rel string) ([]byte, bool) {
-	data, err := os.ReadFile(filepath.Join(c.root, filepath.FromSlash(rel)))
+	data, err := c.fsys.ReadFile(filepath.FromSlash(rel))
 	if err != nil {
 		return nil, false
 	}
 	return data, true
+}
+
+// readPath reads a file found under the repository (by glob or walk)
+// through fsys.
+func (c *checker) readPath(path string) ([]byte, error) {
+	return c.fsys.ReadFile(mustRel(c.root, path))
 }
 
 func (c *checker) report() (report.Fidelity, bool) {
@@ -174,7 +201,7 @@ func (c *checker) rules(rep report.Fidelity) map[string][]string {
 	files, _ := filepath.Glob(filepath.Join(c.root, RulesDir, "*.y*ml"))
 	for _, f := range files {
 		rel := filepath.ToSlash(mustRel(c.root, f))
-		data, err := os.ReadFile(f)
+		data, err := c.readPath(f)
 		if err != nil {
 			c.add(SevError, rel, "unreadable: %v", err)
 			continue
@@ -224,16 +251,14 @@ func (c *checker) dashboards(rep report.Fidelity) {
 			if p == "" {
 				continue
 			}
-			if _, ok := c.read(p); !ok {
-				c.add(SevError, p, "missing: the report lists it for dashboard %s", r.ID)
-			}
+			c.listed(p, "dashboard", r.ID)
 		}
 	}
 	for _, dir := range []string{PersesDir, GrafanaDir} {
 		files, _ := filepath.Glob(filepath.Join(c.root, dir, "*.json"))
 		for _, f := range files {
 			rel := filepath.ToSlash(mustRel(c.root, f))
-			data, err := os.ReadFile(f)
+			data, err := c.readPath(f)
 			if err != nil {
 				c.add(SevError, rel, "unreadable: %v", err)
 				continue
@@ -270,15 +295,13 @@ func (c *checker) slos(rep report.Fidelity) {
 			if p = strings.TrimSpace(p); p == "" {
 				continue
 			}
-			if _, ok := c.read(p); !ok {
-				c.add(SevError, p, "missing: the report lists it for SLO %s", r.ID)
-			}
+			c.listed(p, "SLO", r.ID)
 		}
 	}
 	files, _ := filepath.Glob(filepath.Join(c.root, OpenSLODir, "*.y*ml"))
 	for _, f := range files {
 		rel := filepath.ToSlash(mustRel(c.root, f))
-		data, err := os.ReadFile(f)
+		data, err := c.readPath(f)
 		if err != nil {
 			c.add(SevError, rel, "unreadable: %v", err)
 			continue
@@ -363,7 +386,7 @@ func (c *checker) parity(rep report.Fidelity, rules map[string][]string, p Polic
 			return nil
 		}
 		rel := filepath.ToSlash(mustRel(c.root, path))
-		data, rerr := os.ReadFile(path)
+		data, rerr := c.readPath(path)
 		if rerr != nil {
 			c.add(SevError, rel, "unreadable: %v", rerr)
 			return nil

@@ -157,3 +157,46 @@ func TestPrometheusQueryRangeChunks(t *testing.T) {
 		t.Errorf("covers %s..%s", pts[0].T, pts[len(pts)-1].T)
 	}
 }
+
+// The Prometheus client follows a same-host redirect (a proxy) but refuses
+// one to another host, which would receive its headers.
+func TestPrometheusRedirects(t *testing.T) {
+	got := ""
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = r.Header.Get("X-Scope-OrgID")
+	}))
+	defer other.Close()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/moved/api/v1/query_range" {
+			_, _ = w.Write([]byte(`{"status":"success","data":{"resultType":"matrix","result":[]}}`))
+			return
+		}
+		if r.URL.Query().Get("away") != "" {
+			http.Redirect(w, r, other.URL+"/api/v1/query_range", http.StatusFound)
+			return
+		}
+		http.Redirect(w, r, "/moved"+r.URL.Path+"?"+r.URL.RawQuery, http.StatusFound)
+	}))
+	defer srv.Close()
+	hdr := http.Header{"X-Scope-OrgID": {"tenant-secret"}} // Go forwards custom headers, unlike Authorization
+	p := &Prometheus{URL: srv.URL, Header: hdr}
+	if _, err := p.QueryRange(context.Background(), "up", t0, t0.Add(time.Minute), time.Minute); err != nil {
+		t.Errorf("same-host redirect: %v", err)
+	}
+	p = &Prometheus{URL: srv.URL + "/?away=1&", Header: hdr}
+	_, _ = p.QueryRange(context.Background(), "up", t0, t0.Add(time.Minute), time.Minute)
+	if got != "" {
+		t.Error("headers followed a redirect to another host")
+	}
+}
+
+func TestSameHostRefusesSchemeChange(t *testing.T) {
+	from, _ := http.NewRequest(http.MethodGet, "https://prom.example/api", nil)
+	to, _ := http.NewRequest(http.MethodGet, "http://prom.example/api", nil)
+	if sameHost(to, []*http.Request{from}) == nil {
+		t.Error("followed https to http")
+	}
+	if err := sameHost(from, []*http.Request{to}); err != nil {
+		t.Errorf("http to https on the same host refused: %v", err)
+	}
+}

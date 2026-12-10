@@ -3,9 +3,11 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/spf13/cobra"
 
@@ -26,15 +28,23 @@ Credentials are read from the environment, never from flags:
            for example datadoghq.eu or us5.datadoghq.com`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			return extractRun(cmd.Context(), sourceName, output, cmd.OutOrStdout())
+			out := cmd.OutOrStdout()
+			if _, ok := streamTarget(output); ok {
+				out = cmd.ErrOrStderr() // keep standard output for the snapshot
+			}
+			return extractRun(cmd.Context(), sourceName, output, out)
 		},
 	}
 	cmd.Flags().StringVar(&sourceName, "source", "datadog", "source system to extract from (datadog)")
-	cmd.Flags().StringVarP(&output, "output", "o", "snapshot.json", "file to write the snapshot to")
+	cmd.Flags().StringVarP(&output, "output", "o", "snapshot.json", "file to write the snapshot to, owner-only (- for standard output, where a redirect's permissions are up to you)")
 	return cmd
 }
 
 func extractRun(ctx context.Context, sourceName, output string, out io.Writer) error {
+	// Before any API call, so a bad path fails at once.
+	if err := checkOutput(output); err != nil {
+		return err
+	}
 	switch sourceName {
 	case "datadog":
 		return extractDatadog(ctx, output, out)
@@ -66,10 +76,34 @@ func extractDatadog(ctx context.Context, output string, out io.Writer) error {
 		return fmt.Errorf("extract from Datadog: %w", err)
 	}
 
-	f, err := os.Create(output)
+	if err := writeSnapshot(output, snapshot); err != nil {
+		return err
+	}
+
+	_, _ = fmt.Fprintf(out, "Extracted %d assets from Datadog to %s\n", len(snapshot.Assets), output)
+	return nil
+}
+
+// writeSnapshot writes the snapshot owner-only (0600: it holds the full
+// configuration of the account's monitors, including notification text),
+// to a temporary file in the same folder renamed into place, so a failed
+// write never leaves a partial snapshot under the output name.
+func writeSnapshot(output string, snapshot any) error {
+	if f, ok := streamTarget(output); ok {
+		return encodeSnapshot(f, snapshot)
+	}
+	if output == os.DevNull {
+		return encodeSnapshot(io.Discard, snapshot)
+	}
+	if err := checkOutput(output); err != nil {
+		return err
+	}
+	f, err := os.CreateTemp(filepath.Dir(output), "."+filepath.Base(output)+".tmp-*")
 	if err != nil {
 		return fmt.Errorf("create output file: %w", err)
 	}
+	tmp := f.Name()
+	defer func() { _ = os.Remove(tmp) }() // a no-op once renamed
 	enc := json.NewEncoder(f)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(snapshot); err != nil {
@@ -79,7 +113,67 @@ func extractDatadog(ctx context.Context, output string, out io.Writer) error {
 	if err := f.Close(); err != nil {
 		return fmt.Errorf("write snapshot: %w", err)
 	}
+	if err := os.Rename(tmp, output); err != nil {
+		return fmt.Errorf("write snapshot: %w", err)
+	}
+	return nil
+}
 
-	_, _ = fmt.Fprintf(out, "Extracted %d assets from Datadog to %s\n", len(snapshot.Assets), output)
+// streamTarget returns standard output or error when an output names
+// one: "-", /dev/stdout, /dev/stderr, or descriptor 1 or 2 under /dev/fd
+// or /proc/self/fd. They are written through the process's own files,
+// never opened by name, so redirection works whatever they point to.
+func streamTarget(output string) (*os.File, bool) {
+	switch output {
+	case "-", "/dev/stdout", "/dev/fd/1", "/proc/self/fd/1":
+		return os.Stdout, true
+	case "/dev/stderr", "/dev/fd/2", "/proc/self/fd/2":
+		return os.Stderr, true
+	}
+	return nil, false
+}
+
+// checkOutput runs before any API call. An output that exists must be a
+// regular file: a symlink, FIFO, device or other descriptor path (a
+// shell's >(...) included), perhaps planted in a shared folder, is refused
+// rather than followed; standard output covers the piped cases. The write
+// goes to a temporary file renamed over the name, and a rename replaces
+// the entry itself, never writing through a link swapped in after this
+// check.
+func checkOutput(output string) error {
+	if _, ok := streamTarget(output); ok || output == os.DevNull {
+		return nil
+	}
+	fi, err := os.Lstat(output)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		// Nothing there yet: the probe below decides.
+	case err != nil:
+		return fmt.Errorf("output %s: %w", output, err)
+	case !fi.Mode().IsRegular():
+		return fmt.Errorf("output %s is not a regular file (%s); pass a file path, or -o - and pipe or redirect standard output", output, fi.Mode().Type())
+	}
+	return probeDir(output)
+}
+
+// probeDir creates and removes a temporary file where writeSnapshot will
+// stage its write. It tests the real need rather than the path's spelling:
+// a descriptor folder (/dev/fd, /proc/self/fd, in any spelling or case)
+// or a read-only folder fails here, before any API call.
+func probeDir(output string) error {
+	f, err := os.CreateTemp(filepath.Dir(output), "."+filepath.Base(output)+".probe-*")
+	if err != nil {
+		return fmt.Errorf("output %s: cannot write a file in its folder (%w); pass a file path in a writable folder, or -o - and pipe or redirect standard output", output, err)
+	}
+	_ = f.Close()
+	return os.Remove(f.Name())
+}
+
+func encodeSnapshot(w io.Writer, snapshot any) error {
+	enc := json.NewEncoder(w)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(snapshot); err != nil {
+		return fmt.Errorf("write snapshot: %w", err)
+	}
 	return nil
 }
