@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/opsmastery/migration-kit/internal/synth"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -502,5 +503,56 @@ func TestResolve(t *testing.T) {
 	}
 	if _, err := resolve(map[string]any{"q": ref("missing")}, ids); err == nil {
 		t.Error("an unknown reference resolved")
+	}
+}
+
+// Every generated monitor's thresholds agree with its query, as the monitor
+// API requires, even where the synthetic corpus deliberately disagrees.
+func TestGeneratedThresholdsMatchQuery(t *testing.T) {
+	mismatch := 0
+	for i, m := range synth.Monitors(400) {
+		if th, ok := m.Options["thresholds"].(map[string]any); ok && i%29 == 0 && th["critical"] != nil {
+			mismatch++
+		}
+	}
+	if mismatch == 0 {
+		t.Fatal("the corpus no longer has threshold mismatches; this test checks nothing")
+	}
+	checked := 0
+	for _, it := range generatedPlan(400, 0, 0) {
+		if it.Kind != KindMonitor {
+			continue
+		}
+		q, typ := it.Body["query"].(string), it.Body["type"].(string)
+		opts := it.Body["options"].(map[string]any)
+		th, has := opts["thresholds"].(map[string]any)
+		if typ == "composite" {
+			if has {
+				t.Errorf("%s: a composite has thresholds", it.Key)
+			}
+			continue
+		}
+		m := trailingComparison.FindStringSubmatch(q)
+		if m == nil {
+			continue
+		}
+		checked++
+		want, _ := strconv.ParseFloat(m[2], 64)
+		if !has || th["critical"] != want {
+			t.Errorf("%s: critical %v, query says %s %v", it.Key, th["critical"], m[1], want)
+			continue
+		}
+		if w, ok := th["warning"].(float64); ok {
+			above := m[1] == ">" || m[1] == ">="
+			if (above && w >= want) || (!above && w <= want) {
+				t.Errorf("%s: warning %v is not less severe than critical %v for %s", it.Key, w, want, m[1])
+			}
+		}
+		if strings.Contains(q, "anomalies(") && opts["threshold_windows"] == nil {
+			t.Errorf("%s: anomaly monitor without threshold_windows", it.Key)
+		}
+	}
+	if checked < 300 {
+		t.Errorf("only %d monitors checked", checked)
 	}
 }
