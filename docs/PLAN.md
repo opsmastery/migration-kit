@@ -83,9 +83,11 @@ Design: [design/parity.md](design/parity.md). Status 2026-12-09: gates met excep
 
 | Task | Tier | Gate |
 |---|---|---|
-| `collector-config` generator for dual-write (delta conversion at vendor edge) | A | output passes `otelcol validate` |
-| `opsmk check` offline CI command for repo manifests | B | runs with no network |
-| GitHub Action wrapper | C | example workflow in `examples/` |
+| `collector-config` generator for dual-write (delta conversion at vendor edge) | A | output passes `otelcol validate` (done: `make collector-validate`, 120 of 120 files across vendor × signals × temporality × load balancer, contrib 0.166.0) |
+| `opsmk check` offline CI command for repo manifests | B | runs with no network (done: reads files only; tested with networking disabled) |
+| GitHub Action wrapper | C | example workflow in `examples/` (done: `action.yml`, `examples/github-actions/migration-check.yml`; not yet run on GitHub, the repo has no remote) |
+
+Design: [design/collector-config.md](design/collector-config.md). Status 2026-12-09: gates met.
 
 ## M5: New Relic and Dynatrace readers, SLOs, read-only MCP (week 13 to 18)
 
@@ -136,6 +138,10 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [ ] Check the Datadog v2 events filter `@monitor.id:<id>` against the live account
 - [x] `opsmk parity panels`
 - [x] `promtool test rules` cases for alerts that never fired
+
+**M4: collector config and CI check**
+- [x] `opsmk collector-config`, valid under `otelcol validate`
+- [x] `opsmk check` and the GitHub Action, with an example workflow
 - [ ] Fixture evaluation in the conformance suite, so `exact` can be earned
 
 **Other spec criteria**

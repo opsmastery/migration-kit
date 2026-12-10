@@ -28,10 +28,21 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Parity (M3): `opsmk parity ingest` (step 0: canary, exporter counters, top-N series, rejection scan), `opsmk parity alerts` (Datadog monitor events against rule evaluation on the open backend; `--tests` writes `promtool test rules` cases for unproven alerts, `internal/parity/promtest`), `opsmk parity panels` (series comparison with documented tolerances). Query clients in `internal/parity/backend`.
 - Lab parity setup: a `prometheus-vendor` backend, parity overlays and env files, and `lab/scripts/parity-gate.sh`.
 - `opsmk prune`: marks idle assets retire in a new snapshot; `opsmk translate` reports retired assets for sign-off instead of translating them.
+- `opsmk collector-config` (M4): dual-write gateway config for Datadog, New Relic, Dynatrace or any OTLP backend, with delta conversion on the vendor branch (or cumulative on the open branch), persistent queues, Datadog trace metrics, and an optional load-balancing tier (`internal/collector`). `make collector-validate` runs `otelcol validate` on every combination.
+- `opsmk check` (M4): offline check of a migration repo: report consistency, rule grade labels, dashboard files, parity evidence and policy limits (`internal/gitops`). GitHub Action (`action.yml`) and an example workflow (`examples/github-actions/`).
 - `make lab-up`, `lab-down`, `lab-verify`, `promtool-test` targets.
+
+### Changed
+
+- `github.com/prometheus/prometheus` v0.316.0 (the bump in #10 did not land on `main`). PromQL and rule files are parsed through `prometheus.ParsePromQL` and `prometheus.ParseRuleFile`.
 
 ### Fixed
 
+- `opsmk collector-config --load-balancer` generates matching transports on both tiers (`--tier-tls tls`, the default: TLS gateway receivers and CA-verifying load-balancer exporters; or `insecure`: plaintext on both). Before, TLS exporters faced a plaintext gateway.
+- `opsmk check` accepts ingest parity only when the summary and all four checks pass, and treats an alert entry without a valid status as no evidence. Finding messages are kept to one line.
+- The GitHub Action still reports (summary, annotations, `ok=false`) when the check fails, prints the raw output with workflow commands disabled, and escapes annotation files and messages.
+- The example workflow expands the rule and test globs on the runner and mounts the workspace at the same path, so promtool gets real files.
+- Mapping entries from a vendor count or rate are no longer "simple": a bare query on them needs `increase()` or `rate()` on the OTel counter, so the name stays unmapped and the unmapped list names the conversion (review on #11).
 - `opsmk parity alerts` compares a multi-alert group by group (a firing for one host never matches another's), applies `for:` to each alert instance, seeds each group's state from the 7 days before the window, and reports a monitor with no events as unproven instead of failed.
 - `opsmk parity alerts` splits long range queries so the default 14-day window at a 1-minute step stays within Prometheus's 11,000-point limit.
 - `opsmk parity ingest`: an earlier canary run (`--run`) is measured against the vendor side's sample count; send and enqueue failures are queried separately, so neither hides the other; the top-N check counts the other side within the same `--match` selector.
