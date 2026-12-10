@@ -19,10 +19,10 @@ source:
     thresholds: {critical: 100, warning: 80}
     notify_no_data: true
 expected:
-  expr: "sum_over_time((sum(increase(http_requests{status=\"500\"}[1m])))[10m:1m]) > 100"
+  expr: "sum_over_time((sum(rate(http_requests{status=\"500\"}[4m]) * 60))[10m:1m]) > 100"
   warning_expr: "..."           # only when thresholds.warning is set
   grade: approximate            # approximate or manual; exact is refused (see below)
-  notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, TIME_AGG_SUBQUERY]
+  notes: [COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, TIME_AGG_SUBQUERY]
 fixture:                        # optional: synthetic input, in the target's names and units
   interval: 15s                 # sample spacing, default 1m
   minutes: 30                   # evaluated at minutes 0..29, default 30
@@ -65,12 +65,12 @@ source:
       - {target: 99.9, timeframe: 30d, warning: 99.95}
 expected:
   grade: approximate            # approximate or manual
-  notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, SLO_RATIO_FROM_INCREASE]
+  notes: [COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, SLO_RATIO_FROM_INCREASE]
   files:                        # one per supported timeframe; none when manual
     - name: opsmk-datadog-<file name>-30d
       service: checkout
-      bad: 'sum(increase(http_errors{service="checkout"}[1m]))'   # or good:
-      total: 'sum(increase(http_hits{service="checkout"}[1m]))'
+      bad: 'sum(rate(http_errors{service="checkout"}[4m]) * 60)'   # or good:
+      total: 'sum(rate(http_hits{service="checkout"}[4m]) * 60)'
       window: 30d               # a rolling window
       objectives: {target: 0.999, warning: 0.9995}
 ```

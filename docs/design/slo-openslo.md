@@ -35,7 +35,7 @@ File and resource name: `opsmk-datadog-<slo id>-<timeframe>`, lower case, with a
 
 ## Queries
 
-Each query goes through the PromQL writer's own path (parse, mapping packs, tag renames, notes), the same as a dashboard panel query. A Datadog SLO query is `sum:metric{scope}.as_count()`, which the writer turns into `sum(increase(metric{...}[1m]))`: events per step, not a cumulative counter. So `ratioMetric.counter` is `false`. A tool that evaluates the SLO sums these per-step counts over the window. If it queries at a step other than 1m, both counts scale by the same factor, so the ratio, which is all an SLO uses, stays right. Counter resets are handled by `increase()`. `T - B` also stays meaningful, which it would not as a difference of raw counters.
+Each query goes through the PromQL writer's own path (parse, mapping packs, tag renames, notes), the same as a dashboard panel query. A Datadog SLO query is `sum:metric{scope}.as_count()`, which the writer turns into `sum(rate(metric{...}[4m]) * 60)`: events per step (the rate over at least four samples, times the step; docs/design/counter-range.md), not a cumulative counter. So `ratioMetric.counter` is `false`. A tool that evaluates the SLO sums these per-step counts over the window. If it queries at a step other than 1m, both counts scale by the same factor, so the ratio, which is all an SLO uses, stays right. Counter resets are handled by `rate()`. `T - B` also stays meaningful, which it would not as a difference of raw counters.
 
 Grade: approximate at best, with note SLO_RATIO_FROM_INCREASE explaining the above, plus every note the writer added for the queries. If either query has no safe translation, the SLO is manual (SLO_QUERY_UNTRANSLATED) and no file is written for it.
 

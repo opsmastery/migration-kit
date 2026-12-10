@@ -12,11 +12,11 @@ source:
 # The service tag names the service; the queries have no service filter.
 expected:
   grade: approximate
-  notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, SLO_RATIO_FROM_INCREASE]
+  notes: [COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, SLO_RATIO_FROM_INCREASE]
   files:
     - name: opsmk-datadog-good-over-total-7d
       service: frontend
-      good: 'sum(increase(app_requests_fast{env="prod"}[1m]))'
-      total: 'sum(increase(app_requests{env="prod"}[1m]))'
+      good: 'sum(rate(app_requests_fast{env="prod"}[4m]) * 60)'
+      total: 'sum(rate(app_requests{env="prod"}[4m]) * 60)'
       window: 7d
       objectives: {target: 0.99}

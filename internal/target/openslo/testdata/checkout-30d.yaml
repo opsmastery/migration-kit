@@ -17,12 +17,12 @@ spec:
           metricSource:
             type: Prometheus
             spec:
-              query: sum(increase(trace_grpc_server_errors{env="prod",service="checkout"}[1m]))
+              query: sum(rate(trace_grpc_server_errors{env="prod",service="checkout"}[4m]) * 60)
         total:
           metricSource:
             type: Prometheus
             spec:
-              query: sum(increase(trace_grpc_server_hits{env="prod",service="checkout"}[1m]))
+              query: sum(rate(trace_grpc_server_hits{env="prod",service="checkout"}[4m]) * 60)
   timeWindow:
     - duration: 30d
       isRolling: true

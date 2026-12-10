@@ -273,7 +273,7 @@ func TestSLOFiles(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	broken := strings.Replace(string(data), "query: sum(increase(", "query: sum((increase(", 1)
+	broken := strings.Replace(string(data), "query: sum(rate(", "query: sum((rate(", 1)
 	if err := os.WriteFile(files[0], []byte(broken), 0o644); err != nil {
 		t.Fatal(err)
 	}

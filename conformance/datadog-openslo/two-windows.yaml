@@ -12,17 +12,17 @@ source:
       - {target: 99.95, timeframe: 90d}
 expected:
   grade: approximate
-  notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, SLO_RATIO_FROM_INCREASE]
+  notes: [COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, SLO_RATIO_FROM_INCREASE]
   files:
     - name: opsmk-datadog-two-windows-7d
       service: api
-      good: 'sum(increase(api_ok[1m]))'
-      total: 'sum(increase(api_total[1m]))'
+      good: 'sum(rate(api_ok[4m]) * 60)'
+      total: 'sum(rate(api_total[4m]) * 60)'
       window: 7d
       objectives: {target: 0.995}
     - name: opsmk-datadog-two-windows-90d
       service: api
-      good: 'sum(increase(api_ok[1m]))'
-      total: 'sum(increase(api_total[1m]))'
+      good: 'sum(rate(api_ok[4m]) * 60)'
+      total: 'sum(rate(api_total[4m]) * 60)'
       window: 90d
       objectives: {target: 0.9995}

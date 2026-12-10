@@ -12,4 +12,4 @@ source:
 # The queries translate (their notes are kept), but there is no window.
 expected:
   grade: manual
-  notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, SLO_TIMEFRAME_UNSUPPORTED]
+  notes: [COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, SLO_TIMEFRAME_UNSUPPORTED]

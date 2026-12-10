@@ -198,7 +198,7 @@ func Translate(a ir.Asset, opts prometheus.Options) (Result, error) {
 	if len(repeated) > 0 {
 		note(NoteTimeframeRepeated, "Timeframe %s has more than one target; the first was written.", strings.Join(repeated, ", "))
 	}
-	note(NoteRatioFromIncrease, "The queries count events per step with increase(), so the OpenSLO ratio is not a counter (counter: false). good or bad over total is right at any query step, but the counts themselves scale with it.")
+	note(NoteRatioFromIncrease, "The queries give per-step event counts (a rate times the step), so the OpenSLO ratio is not a counter (counter: false). good or bad over total is right at any query step, but the counts themselves scale with it.")
 	if out.Grade, err = grade.Worst(grades...); err != nil {
 		return Result{}, err
 	}
