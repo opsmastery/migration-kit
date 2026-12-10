@@ -13,6 +13,8 @@ import (
 // Supported grammar (M1 subset):
 //
 //	query   = [timeAgg "(" window ")" ":"] expr [cmp number]
+//	window  = last_<n><unit> | next_<n><unit>   (next_ for forecasts)
+//	args    = arg {"," arg};  arg = string | word | keyword "=" value | expr
 //	expr    = term {("+" | "-") term}
 //	term    = primary {("*" | "/") primary}
 //	primary = (number | "(" expr ")" | func "(" args ")" | metricQ) {"." method "(" args ")"}
@@ -20,16 +22,18 @@ import (
 //
 // The tree uses these shapes:
 //
-//   - metric:    ExprMetric{Name: metric, Labels: tag filters (nil for "*")}
+//   - metric:    ExprMetric{Name: metric, Labels: tag filters (nil for "*"),
+//     Exclude: negated filters (!env:dev); a value may hold "*" wildcards}
+//   - keyword:   ExprKeyword{Name: "interval", Args: [value]}
 //   - space agg: ExprAggregate{Name: "sum", Args: [metric, ExprString group keys...]}
 //   - time agg:  ExprAggregate{Name: "avg", Labels: {"window": "last_5m"}, Args: [expr]}
 //   - function:  ExprFunc{Name: "abs", Args: [...]}
 //   - method:    ExprFunc{Name: "rollup", Args: [receiver, args...]}
 //   - operators: ExprBinary{Name: "+", ">", ..., Args: [lhs, rhs]}
 //
-// Anything outside the subset (unknown functions, negated or wildcard tag
-// filters, boolean tag syntax, trailing input) returns an error rather than a
-// guessed tree, so callers can grade the asset manual with a note.
+// Anything outside the subset (unknown functions, key wildcards, boolean
+// tag syntax, trailing input) returns an error rather than a guessed tree,
+// so callers can grade the asset manual with a note.
 func ParseDatadogQuery(query string) (*ir.Expr, error) {
 	if strings.TrimSpace(query) == "" {
 		return nil, fmt.Errorf("empty query")
@@ -95,6 +99,9 @@ func isPercentile(s string) bool {
 // isWindow reports whether s is a monitor evaluation window such as last_5m.
 func isWindow(s string) bool {
 	rest, ok := strings.CutPrefix(s, "last_")
+	if !ok {
+		rest, ok = strings.CutPrefix(s, "next_")
+	}
 	if !ok || len(rest) < 2 {
 		return false
 	}
@@ -192,7 +199,7 @@ func lexDatadog(src string) ([]token, error) {
 					continue
 				}
 			}
-			if strings.IndexByte("()<>,:+-*/.", c) < 0 {
+			if strings.IndexByte("()<>,:+-*/.=", c) < 0 {
 				return nil, fmt.Errorf("unexpected character %q at position %d", c, i)
 			}
 			toks = append(toks, token{tokPunct, string(c), i})
@@ -364,11 +371,11 @@ func (p *ddParser) parseMetricQuery(agg string) (*ir.Expr, error) {
 	if tags.kind != tokBraces {
 		return nil, fmt.Errorf("expected '{' after metric %q at position %d", name.text, tags.pos)
 	}
-	labels, err := parseTagFilters(tags.text)
+	labels, exclude, err := parseTagFilters(tags.text)
 	if err != nil {
 		return nil, fmt.Errorf("metric %q: %w", name.text, err)
 	}
-	metric := ir.Expr{Kind: ir.ExprMetric, Name: name.text, Labels: labels}
+	metric := ir.Expr{Kind: ir.ExprMetric, Name: name.text, Labels: labels, Exclude: exclude}
 
 	var groups []ir.Expr
 	if t := p.peek(); t.kind == tokIdent && t.text == "by" {
@@ -433,10 +440,22 @@ func (p *ddParser) parseArgs() ([]ir.Expr, error) {
 	}
 }
 
-// parseArg parses one argument: a quoted string, a bare keyword such as
-// rollup(avg) or fill(null), or an expression.
+// parseArg parses one argument: a quoted string, a bare word such as
+// rollup(avg) or fill(null), a keyword argument (interval='60m'), or an
+// expression.
 func (p *ddParser) parseArg() (*ir.Expr, error) {
 	t := p.peek()
+	if eq := p.peekAt(1); t.kind == tokIdent && eq.kind == tokPunct && eq.text == "=" {
+		p.i += 2
+		v, err := p.parseArg()
+		if err != nil {
+			return nil, fmt.Errorf("keyword %s: %w", t.text, err)
+		}
+		if v.Kind == ir.ExprKeyword {
+			return nil, fmt.Errorf("keyword %s at position %d: value is another keyword", t.text, t.pos)
+		}
+		return &ir.Expr{Kind: ir.ExprKeyword, Name: t.text, Args: []ir.Expr{*v}}, nil
+	}
 	if t.kind == tokString {
 		p.next()
 		return &ir.Expr{Kind: ir.ExprString, Value: t.text}, nil
@@ -467,37 +486,66 @@ func binary(op string, lhs, rhs *ir.Expr) *ir.Expr {
 }
 
 // parseTagFilters parses the inside of a tag block. "*" means no filter.
-// Only plain key:value equality filters are supported; other forms return
-// an error so they are never translated as something they are not.
-func parseTagFilters(s string) (map[string]string, error) {
+// Supported: key:value equality, negated !key:value (or -key:value) and
+// "*" wildcards in values. Other forms return an error so they are never
+// translated as something they are not.
+func parseTagFilters(s string) (map[string]string, map[string][]string, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
-		return nil, fmt.Errorf("empty tag filter (use {*} for no filter)")
+		return nil, nil, fmt.Errorf("empty tag filter (use {*} for no filter)")
 	}
 	if s == "*" {
-		return nil, nil
+		return nil, nil, nil
 	}
-	labels := map[string]string{}
+	var labels map[string]string
+	var exclude map[string][]string
 	for part := range strings.SplitSeq(s, ",") {
 		part = strings.TrimSpace(part)
-		switch {
-		case strings.ContainsAny(part, " \t()"):
-			return nil, fmt.Errorf("unsupported tag filter %q: boolean tag syntax is not handled yet", part)
-		case strings.HasPrefix(part, "!") || strings.HasPrefix(part, "-"):
-			return nil, fmt.Errorf("unsupported tag filter %q: negation is not handled yet", part)
-		case strings.Contains(part, "*"):
-			return nil, fmt.Errorf("unsupported tag filter %q: wildcards are not handled yet", part)
+		if strings.ContainsAny(part, " \t()") {
+			return nil, nil, fmt.Errorf("unsupported tag filter %q: boolean tag syntax is not handled yet", part)
+		}
+		negated := false
+		if rest, ok := strings.CutPrefix(part, "!"); ok {
+			part, negated = rest, true
+		} else if rest, ok := strings.CutPrefix(part, "-"); ok {
+			part, negated = rest, true
 		}
 		key, value, ok := strings.Cut(part, ":")
 		if !ok || key == "" || value == "" {
-			return nil, fmt.Errorf("unsupported tag filter %q: only key:value filters are handled", part)
+			return nil, nil, fmt.Errorf("unsupported tag filter %q: only key:value filters are handled", part)
+		}
+		if strings.ContainsAny(key, "*!") || strings.HasPrefix(value, "!") {
+			return nil, nil, fmt.Errorf("unsupported tag filter %q: wildcards and negation are handled only in values and before the key", part)
+		}
+		if value == "*" {
+			return nil, nil, fmt.Errorf("unsupported tag filter %q: a tag-presence filter is not handled yet", part)
+		}
+		if negated {
+			if exclude == nil {
+				exclude = map[string][]string{}
+			}
+			for _, v := range exclude[key] {
+				if v == value {
+					return nil, nil, fmt.Errorf("unsupported tag filter: !%s:%s appears more than once", key, value)
+				}
+			}
+			exclude[key] = append(exclude[key], value)
+			continue
 		}
 		if _, dup := labels[key]; dup {
-			return nil, fmt.Errorf("unsupported tag filter: key %q appears more than once", key)
+			return nil, nil, fmt.Errorf("unsupported tag filter: key %q appears more than once", key)
+		}
+		if labels == nil {
+			labels = map[string]string{}
 		}
 		labels[key] = value
 	}
-	return labels, nil
+	for k := range exclude {
+		if _, both := labels[k]; both {
+			return nil, nil, fmt.Errorf("unsupported tag filter: key %q is both required and excluded", k)
+		}
+	}
+	return labels, exclude, nil
 }
 
 // parseGroupKeys parses the inside of a "by {...}" block into string nodes.

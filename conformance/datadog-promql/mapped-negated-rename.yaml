@@ -1,0 +1,9 @@
+name: "A negated host filter uses the mapping's label"
+mappings: builtin
+source:
+  query: "avg(last_5m):avg:system.load.1{!host:bastion} > 4"
+expected:
+  expr: "avg_over_time((avg(system_cpu_load_average_1m{host_name!=\"bastion\"}))[5m:1m]) > 4"
+  grade: approximate
+  notes: [METRIC_MAPPED, RESOURCE_ATTRIBUTE_LABEL, TAG_EXCLUDED, TIME_AGG_SUBQUERY]
+  labels: "host=host_name"

@@ -1,0 +1,7 @@
+name: "Excluding the value the mapping selects is manual"
+mappings: builtin
+source:
+  query: "avg(last_5m):avg:system.cpu.user{!state:user} > 50"
+expected:
+  grade: manual
+  notes: [UNSUPPORTED_COMBINATION]

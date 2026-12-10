@@ -51,7 +51,7 @@ func goldenAssets(t *testing.T) []ir.Asset {
 		monitor(t, "103", "Error ratio %", "max(last_15m):(sum:errors{*} - sum:retries{*}) / sum:requests{*} * 100 >= 5",
 			`{"options":{"thresholds":{"critical":4}}}`),
 		monitor(t, "104", "Disk anomalies", "avg(last_1h):anomalies(avg:disk.used{*}, 'basic', 2) >= 1", ""),
-		monitor(t, "105", "Negated filter", "avg(last_5m):sum:a{!env:dev} > 1", ""),
+		monitor(t, "105", "Boolean filter", "avg(last_5m):sum:a{env:prod OR env:dev} > 1", ""),
 		logs,
 		monitor(t, "107", "No threshold", "sum:a{*}", ""),
 	}

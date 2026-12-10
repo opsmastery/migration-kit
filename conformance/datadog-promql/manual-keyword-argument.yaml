@@ -1,0 +1,6 @@
+name: "A keyword argument the writer cannot translate is manual"
+source:
+  query: "avg(last_4h):anomalies(avg:system.cpu.user{*}, 'basic', 2, direction='above', alert_window='last_15m') >= 1"
+expected:
+  grade: manual
+  notes: [KEYWORD_ARGUMENT]

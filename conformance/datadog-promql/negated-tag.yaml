@@ -1,0 +1,7 @@
+name: "A negated tag filter becomes a not-equal matcher"
+source:
+  query: "avg(last_5m):avg:shop.queue.depth{!env:dev} > 100"
+expected:
+  expr: "avg_over_time((avg(shop_queue_depth{env!=\"dev\"}))[5m:1m]) > 100"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TAG_EXCLUDED, TIME_AGG_SUBQUERY]

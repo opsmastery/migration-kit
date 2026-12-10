@@ -101,6 +101,9 @@ const (
 	ExprBinary    ExprKind = "binary"
 	ExprNumber    ExprKind = "number"
 	ExprString    ExprKind = "string"
+	// ExprKeyword is a named function argument (interval='60m'): Name is
+	// the keyword, Args[0] its value.
+	ExprKeyword ExprKind = "keyword"
 )
 
 // Expr is a node of a parsed query. Parsers build it; writers print it.
@@ -110,6 +113,9 @@ type Expr struct {
 	Value  string            `json:"value,omitempty"`
 	Args   []Expr            `json:"args,omitempty"`
 	Labels map[string]string `json:"labels,omitempty"`
+	// Exclude holds a metric's negated tag filters (!env:dev): tag → the
+	// values a series must not have.
+	Exclude map[string][]string `json:"exclude,omitempty"`
 }
 
 // Query is one query inside an asset, in the source language.

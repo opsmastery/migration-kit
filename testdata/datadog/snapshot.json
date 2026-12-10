@@ -6272,14 +6272,48 @@
         {
           "language": "datadog-query",
           "text": "avg(last_5m):avg:shop.queue.depth{!env:dev} > 100",
-          "signal": "metrics"
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": ">",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "avg",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "avg",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "shop.queue.depth",
+                        "exclude": {
+                          "env": [
+                            "dev"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "labels": {
+                  "window": "last_5m"
+                }
+              },
+              {
+                "kind": "number",
+                "value": "100"
+              }
+            ]
+          }
         }
       ],
-      "grade": "manual",
+      "grade": "approximate",
       "notes": [
         {
-          "code": "QUERY_PARSE_ERROR",
-          "message": "Query 1 could not be parsed: metric \"shop.queue.depth\": unsupported tag filter \"!env:dev\": negation is not handled yet"
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
         }
       ],
       "raw": {
@@ -13299,14 +13333,48 @@
         {
           "language": "datadog-query",
           "text": "avg(last_5m):avg:shop.queue.depth{!env:dev} > 100",
-          "signal": "metrics"
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": ">",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "avg",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "avg",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "shop.queue.depth",
+                        "exclude": {
+                          "env": [
+                            "dev"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "labels": {
+                  "window": "last_5m"
+                }
+              },
+              {
+                "kind": "number",
+                "value": "100"
+              }
+            ]
+          }
         }
       ],
-      "grade": "manual",
+      "grade": "approximate",
       "notes": [
         {
-          "code": "QUERY_PARSE_ERROR",
-          "message": "Query 1 could not be parsed: metric \"shop.queue.depth\": unsupported tag filter \"!env:dev\": negation is not handled yet"
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
         }
       ],
       "raw": {
@@ -20337,14 +20405,48 @@
         {
           "language": "datadog-query",
           "text": "avg(last_5m):avg:shop.queue.depth{!env:dev} > 100",
-          "signal": "metrics"
+          "signal": "metrics",
+          "expr": {
+            "kind": "binary",
+            "name": ">",
+            "args": [
+              {
+                "kind": "aggregate",
+                "name": "avg",
+                "args": [
+                  {
+                    "kind": "aggregate",
+                    "name": "avg",
+                    "args": [
+                      {
+                        "kind": "metric",
+                        "name": "shop.queue.depth",
+                        "exclude": {
+                          "env": [
+                            "dev"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                ],
+                "labels": {
+                  "window": "last_5m"
+                }
+              },
+              {
+                "kind": "number",
+                "value": "100"
+              }
+            ]
+          }
         }
       ],
-      "grade": "manual",
+      "grade": "approximate",
       "notes": [
         {
-          "code": "QUERY_PARSE_ERROR",
-          "message": "Query 1 could not be parsed: metric \"shop.queue.depth\": unsupported tag filter \"!env:dev\": negation is not handled yet"
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
         }
       ],
       "raw": {

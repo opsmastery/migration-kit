@@ -5,8 +5,8 @@
 # - datadog monitor 104 "Disk anomalies"
 #   query: avg(last_1h):anomalies(avg:disk.used{*}, 'basic', 2) >= 1
 #   notes: QUERY_PARSED_UNVERIFIED, UNSUPPORTED_FUNCTION
-# - datadog monitor 105 "Negated filter"
-#   query: avg(last_5m):sum:a{!env:dev} > 1
+# - datadog monitor 105 "Boolean filter"
+#   query: avg(last_5m):sum:a{env:prod OR env:dev} > 1
 #   notes: QUERY_PARSE_ERROR
 # - datadog monitor 106 "Error logs"
 #   query: sum:a{*} > 1
