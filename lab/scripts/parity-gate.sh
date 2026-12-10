@@ -4,7 +4,8 @@
 #
 #   bash lab/scripts/parity-gate.sh
 #
-# 1. env.parity: both metric branches go to a Prometheus; ingest must pass.
+# 1. env.parity: both metric branches go to a Prometheus; all four ingest
+#    checks must pass (unproven is not enough).
 # 2. env.parity-loss: the open branch drops a fifth of the canary series;
 #    ingest must fail, on the canary, counter and top-N checks.
 # The lab is left on env.example afterwards.
@@ -39,6 +40,17 @@ trap 'LAB_ENV=env.example bash lab/lab.sh up >/dev/null 2>&1 || true' EXIT
 echo "== clean dual-write (env.parity): expect PASS"
 up env.parity
 if ! ingest clean; then echo "parity-gate: FAILED: the clean lab did not pass"; exit 1; fi
+# ingest exits 0 for "unproven" too: the clean run must pass every check.
+python3 - "$out/clean.json" <<'PY'
+import json, sys
+r = json.load(open(sys.argv[1]))
+bad = [f'{c["name"]}={c["status"]}' for c in r["checks"] if c["status"] != "pass"]
+need = {"canary", "exporter counters", "top-N series", "rejections"}
+absent = need - {c["name"] for c in r["checks"]}
+if r["status"] != "pass" or bad or absent:
+    sys.exit(f"parity-gate: FAILED: the clean run is {r['status']}: {', '.join(bad + sorted(absent))}")
+print("parity-gate: clean run passed all", len(r["checks"]), "checks")
+PY
 
 echo "== injected loss (env.parity-loss): expect FAIL"
 up env.parity-loss

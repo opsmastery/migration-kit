@@ -51,6 +51,11 @@ type Result struct {
 	ExtraFraction float64
 	// MaxDrift is the largest start-time difference among matched pairs.
 	MaxDrift time.Duration
+	// MissingGroups are alert groups (label sets) that fired on the old
+	// side and never on the new; ExtraGroups the reverse. Set by
+	// CompareGroups.
+	MissingGroups []string `json:",omitempty"`
+	ExtraGroups   []string `json:",omitempty"`
 }
 
 func abs(d time.Duration) time.Duration {
@@ -95,12 +100,17 @@ func CompareFirings(old, new []Interval, r Rule) Result {
 		}
 	}
 	res.Extra = len(n) - res.Matched
+	decide(&res, r)
+	return res
+}
+
+// decide sets ExtraFraction and Status from the counts.
+func decide(res *Result, r Rule) {
 	den := res.Old
 	if den < 1 {
 		den = 1
 	}
 	res.ExtraFraction = float64(res.Extra) / float64(den)
-
 	switch {
 	case res.Old == 0 && res.New == 0:
 		res.Status = StatusUnproven
@@ -111,5 +121,43 @@ func CompareFirings(old, new []Interval, r Rule) Result {
 	default:
 		res.Status = StatusPass
 	}
+}
+
+// CompareGroups compares a multi-alert's firings group by group: a firing
+// for one label set never matches a firing for another. Groups present on
+// one side only count as missed or extra firings and are listed. The
+// counts add up across groups and the rule applies to the totals.
+func CompareGroups(old, new map[string][]Interval, r Rule) Result {
+	keys := map[string]bool{}
+	for k := range old {
+		keys[k] = true
+	}
+	for k := range new {
+		keys[k] = true
+	}
+	sorted := make([]string, 0, len(keys))
+	for k := range keys {
+		sorted = append(sorted, k)
+	}
+	sort.Strings(sorted)
+	var res Result
+	for _, k := range sorted {
+		g := CompareFirings(old[k], new[k], r)
+		res.Old += g.Old
+		res.New += g.New
+		res.Matched += g.Matched
+		res.Missed += g.Missed
+		res.Extra += g.Extra
+		if g.MaxDrift > res.MaxDrift {
+			res.MaxDrift = g.MaxDrift
+		}
+		switch {
+		case g.Old > 0 && g.New == 0:
+			res.MissingGroups = append(res.MissingGroups, k)
+		case g.Old == 0 && g.New > 0:
+			res.ExtraGroups = append(res.ExtraGroups, k)
+		}
+	}
+	decide(&res, r)
 	return res
 }

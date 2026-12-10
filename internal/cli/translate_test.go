@@ -2,10 +2,13 @@ package cli
 
 import (
 	"bytes"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/opsmastery/migration-kit/internal/ir"
 )
 
 var corpusSnapshot = filepath.Join("..", "..", "testdata", "datadog", "snapshot.json")
@@ -101,5 +104,85 @@ func TestTranslateBadInput(t *testing.T) {
 	t.Setenv("SOURCE_DATE_EPOCH", "soon")
 	if _, _, err := runTranslate(t); err == nil {
 		t.Error("a bad SOURCE_DATE_EPOCH must fail")
+	}
+}
+
+// Retranslating after prune removes the files of retired assets from the
+// same output folder: the retired dashboard's JSON and, once no monitor is
+// left, the rule file. Files translate did not write stay.
+func TestTranslateRemovesRetiredOutputs(t *testing.T) {
+	t.Setenv("SOURCE_DATE_EPOCH", "1765281600")
+	mons, err := readSnapshot(corpusSnapshot)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dash, err := readSnapshot(filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	snap := mons
+	snap.Assets = append(append([]ir.Asset(nil), mons.Assets...), dash.Assets...)
+	dir := t.TempDir()
+	in := filepath.Join(dir, "snap.json")
+	out := filepath.Join(dir, "out")
+	write := func(s ir.Snapshot) {
+		data, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(in, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run := func() string {
+		root := NewRoot()
+		var stdout bytes.Buffer
+		root.SetOut(&stdout)
+		root.SetArgs([]string{"translate", "-i", in, "-o", out})
+		if err := root.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		return stdout.String()
+	}
+	write(snap)
+	run()
+	perses, _ := filepath.Glob(filepath.Join(out, "perses", "*.json"))
+	grafana, _ := filepath.Glob(filepath.Join(out, "grafana", "*.json"))
+	if len(perses) < 2 || len(perses) != len(grafana) {
+		t.Fatalf("first run: %d perses, %d grafana files", len(perses), len(grafana))
+	}
+	keep := filepath.Join(out, "perses", "hand-made.json")
+	if err := os.WriteFile(keep, []byte("{}"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	// Retire every monitor and the first dashboard, as prune would.
+	retiredDash := ""
+	for i := range snap.Assets {
+		a := &snap.Assets[i]
+		if a.Kind == ir.KindMonitor || (a.Kind == ir.KindDashboard && retiredDash == "") {
+			if a.Kind == ir.KindDashboard {
+				retiredDash = a.ID
+			}
+			a.Grade = ir.GradeRetire
+		}
+	}
+	write(snap)
+	stdout := run()
+	if _, err := os.Stat(filepath.Join(out, filepath.FromSlash(rulesFile))); !os.IsNotExist(err) {
+		t.Errorf("rule file still there after every monitor was retired: %v", err)
+	}
+	after, _ := filepath.Glob(filepath.Join(out, "perses", "*.json"))
+	if len(after) != len(perses) { // one fewer generated, plus hand-made.json
+		t.Errorf("perses files: %d before, %d after (want one removed, hand-made kept)", len(perses), len(after))
+	}
+	if _, err := os.Stat(keep); err != nil {
+		t.Errorf("a file translate did not write was removed: %v", err)
+	}
+	if g, _ := filepath.Glob(filepath.Join(out, "grafana", "*.json")); len(g) != len(grafana)-1 {
+		t.Errorf("grafana files: %d before, %d after", len(grafana), len(g))
+	}
+	if !strings.Contains(stdout, "Removed 3 file(s)") {
+		t.Errorf("summary does not report the removals (retired %s):\n%s", retiredDash, stdout)
 	}
 }

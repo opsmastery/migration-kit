@@ -245,8 +245,17 @@ func alertsRun(ctx context.Context, f alertsFlags, out io.Writer, getenv func(st
 	return nil
 }
 
+// priorLookback is how far before the window compareAlert looks for each
+// monitor group's last state, so a group already in alert at the start of
+// the window counts as firing.
+const priorLookback = 7 * 24 * time.Hour
+
 func compareAlert(ctx context.Context, dd *backend.Datadog, prom backend.Querier, r promtest.Rule, id int64, w parity.Window, step time.Duration) (parity.Result, string) {
 	events, err := dd.MonitorEvents(ctx, id, w.Start, w.End)
+	if err != nil {
+		return parity.Result{Status: parity.StatusUnproven}, err.Error()
+	}
+	before, err := dd.MonitorEvents(ctx, id, w.Start.Add(-priorLookback), w.Start.Add(-time.Millisecond))
 	if err != nil {
 		return parity.Result{Status: parity.StatusUnproven}, err.Error()
 	}
@@ -254,10 +263,46 @@ func compareAlert(ctx context.Context, dd *backend.Datadog, prom backend.Querier
 	if r.Labels["severity"] == "warning" {
 		statuses = append(statuses, "warn")
 	}
-	old := parity.FiringsFromEvents(events, w.Start, w.End, statuses...)
 	series, err := prom.QueryRange(ctx, r.Expr, w.Start, w.End, step)
 	if err != nil {
 		return parity.Result{Status: parity.StatusUnproven}, err.Error()
 	}
-	return parity.CompareFirings(old, parity.FiringsFromRule(series, w.Start, w.End, step, r.For), parity.DefaultRule), ""
+	prior := parity.LastStatus(before)
+	byGroup := parity.GroupEvents(events)
+	grouped := false
+	for k := range byGroup {
+		grouped = grouped || k != "{}"
+	}
+	for k := range prior {
+		grouped = grouped || k != "{}"
+	}
+	var res parity.Result
+	if grouped {
+		// A multi alert: each Datadog group is compared with the rule's
+		// series for the same label set, never with another group's.
+		old := map[string][]parity.Interval{}
+		for k, evs := range byGroup {
+			if fs := parity.FiringsFromHistory(evs, prior[k], w.Start, w.End, statuses...); len(fs) > 0 {
+				old[k] = fs
+			}
+		}
+		for k, st := range prior {
+			if _, seen := byGroup[k]; !seen {
+				if fs := parity.FiringsFromHistory(nil, st, w.Start, w.End, statuses...); len(fs) > 0 {
+					old[k] = fs
+				}
+			}
+		}
+		res = parity.CompareGroups(old, parity.FiringsByLabels(series, w.Start, w.End, step, r.For), parity.DefaultRule)
+	} else {
+		old := parity.FiringsFromHistory(byGroup["{}"], prior["{}"], w.Start, w.End, statuses...)
+		res = parity.CompareFirings(old, parity.FiringsFromRule(series, w.Start, w.End, step, r.For), parity.DefaultRule)
+	}
+	if len(events) == 0 && len(before) == 0 && res.New > 0 {
+		// No state change in the window or the lookback: the monitor's
+		// state is unknown, so the open side's firings prove nothing.
+		res.Status = parity.StatusUnproven
+		return res, fmt.Sprintf("no monitor events in the window or the %s before it: the old side's state is unknown", priorLookback)
+	}
+	return res, ""
 }

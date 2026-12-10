@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/opsmastery/migration-kit/internal/parity/backend"
+	"github.com/opsmastery/migration-kit/internal/target/prometheus"
 )
 
 // fakeQ answers a query with the series of the first rule whose key is a
@@ -140,6 +141,49 @@ func TestCanarySend(t *testing.T) {
 	for _, s := range []string{`"name":"opsmk_canary"`, `"stringValue":"r1"`, `"stringValue":"2"`, `"stringValue":"opsmk-lab"`} {
 		if !strings.Contains(string(b), s) {
 			t.Errorf("payload lacks %s: %s", s, b)
+		}
+	}
+}
+
+// recQ records queries and answers like fakeQ.
+type recQ struct {
+	fakeQ
+	seen *[]string
+}
+
+func (r recQ) QueryRange(ctx context.Context, q string, s, e time.Time, st time.Duration) ([]backend.Series, error) {
+	*r.seen = append(*r.seen, q)
+	return r.fakeQ.QueryRange(ctx, q, s, e, st)
+}
+
+// An enqueue failure counts even when the exporter has no send-failure
+// series (a + b in PromQL would drop it).
+func TestCheckCountersEnqueueOnly(t *testing.T) {
+	e := func(name string, v float64) backend.Series { return val(map[string]string{"exporter": name}, v) }
+	q := fakeQ{rules: []fakeRule{
+		{"otelcol_receiver_accepted", []backend.Series{val(nil, 1000)}},
+		{"enqueue_failed", []backend.Series{e("otlphttp/open", 7)}},
+		{"otelcol_exporter_sent", []backend.Series{e("otlphttp/open", 1000)}},
+	}}
+	if c := CheckCounters(context.Background(), q, nil, win, DefaultIngestRule); c.Status != StatusFail || !strings.Contains(c.Summary, "7 points") {
+		t.Errorf("enqueue failure: %+v", c)
+	}
+}
+
+// The other side is counted within the same selector as the reference.
+func TestCheckTopSeriesUsesMatchOnBothSides(t *testing.T) {
+	n := func(name string, v float64) backend.Series { return val(map[string]string{"__name__": name}, v) }
+	ref := fakeQ{rules: []fakeRule{{"topk", []backend.Series{n("gen", 5)}}}}
+	var seen []string
+	other := recQ{fakeQ{rules: []fakeRule{{"count by", []backend.Series{n("gen", 5)}}}}, &seen}
+	match := `{service_namespace="opsmk-lab"}`
+	CheckTopSeries(context.Background(), ref, other, match, win, DefaultIngestRule)
+	if len(seen) != 1 || !strings.Contains(seen[0], match) {
+		t.Errorf("other-side query %v does not apply %s", seen, match)
+	}
+	if len(seen) == 1 {
+		if _, err := prometheus.ParsePromQL(seen[0]); err != nil {
+			t.Errorf("other-side query does not parse: %v", err)
 		}
 	}
 }

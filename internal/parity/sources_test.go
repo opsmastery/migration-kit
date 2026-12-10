@@ -116,3 +116,70 @@ func equalIntervals(a, b []Interval) bool {
 	}
 	return true
 }
+
+// for: applies to each alert instance: two hosts each active for 3 minutes
+// in a row never make a 5-minute firing between them.
+func TestForAppliesPerInstance(t *testing.T) {
+	a := activeSeries(map[string]string{"host": "a"}, span(10, 12)...)
+	b := activeSeries(map[string]string{"host": "b"}, span(13, 15)...)
+	if got := FiringsFromRule([]backend.Series{a, b}, p0, at(60), time.Minute, 5*time.Minute); len(got) != 0 {
+		t.Errorf("got %v, want no firing", got)
+	}
+	// Overlapping instance firings merge into one rule-level firing.
+	c := activeSeries(map[string]string{"host": "c", "__name__": "x"}, span(20, 30)...)
+	d := activeSeries(map[string]string{"host": "d"}, span(25, 35)...)
+	got := FiringsFromRule([]backend.Series{c, d}, p0, at(60), time.Minute, 0)
+	if want := []Interval{{at(20), at(36)}}; !equalIntervals(got, want) {
+		t.Errorf("merged %v, want %v", got, want)
+	}
+	by := FiringsByLabels([]backend.Series{c}, p0, at(60), time.Minute, 0)
+	if _, ok := by[`{host="c"}`]; !ok {
+		t.Errorf("instance key keeps __name__: %v", by)
+	}
+}
+
+// A firing for host a is never matched by one for host b.
+func TestCompareGroups(t *testing.T) {
+	old := map[string][]Interval{`{host="a"}`: {{at(10), at(20)}}}
+	nw := map[string][]Interval{`{host="b"}`: {{at(10), at(20)}}}
+	r := CompareGroups(old, nw, DefaultRule)
+	if r.Status != StatusFail || r.Missed != 1 || r.Extra != 1 {
+		t.Errorf("different hosts: %+v", r)
+	}
+	if len(r.MissingGroups) != 1 || len(r.ExtraGroups) != 1 {
+		t.Errorf("groups: missing %v extra %v", r.MissingGroups, r.ExtraGroups)
+	}
+	nw = map[string][]Interval{`{host="a"}`: {{at(12), at(20)}}}
+	if r := CompareGroups(old, nw, DefaultRule); r.Status != StatusPass || r.Matched != 1 {
+		t.Errorf("same host: %+v", r)
+	}
+}
+
+func TestGroupKey(t *testing.T) {
+	for in, want := range map[string]string{
+		"":                       "{}",
+		"host:a":                 `{host="a"}`,
+		"k8s-pod:p1,env:prod":    `{env="prod",k8s_pod="p1"}`,
+		"availability-zone:us-1": `{availability_zone="us-1"}`,
+	} {
+		if got := GroupKey(in); got != want {
+			t.Errorf("GroupKey(%q) = %s, want %s", in, got, want)
+		}
+	}
+}
+
+// A monitor already in alert before the window, with no events inside it,
+// fired for the whole window; one that was ok did not fire.
+func TestFiringsFromHistory(t *testing.T) {
+	if got := FiringsFromHistory(nil, "error", p0, at(60)); !equalIntervals(got, []Interval{{p0, at(60)}}) {
+		t.Errorf("prior error: %v", got)
+	}
+	if got := FiringsFromHistory(nil, "ok", p0, at(60)); len(got) != 0 {
+		t.Errorf("prior ok: %v", got)
+	}
+	ev := []backend.MonitorEvent{{T: at(5), Status: "ok"}, {T: at(30), Status: "error"}}
+	got := FiringsFromHistory(ev, "error", p0, at(60))
+	if want := []Interval{{p0, at(5)}, {at(30), at(60)}}; !equalIntervals(got, want) {
+		t.Errorf("history: %v, want %v", got, want)
+	}
+}

@@ -103,10 +103,14 @@ func substituteDatadog(q string, defaults map[string]string) string {
 	return strings.ReplaceAll(q, "{}", "{*}")
 }
 
+var promStringEscaper = strings.NewReplacer(`\`, `\\`, `"`, `\"`)
+
 func substitutePromQL(q string, defaults map[string]string) string {
 	return varRef.ReplaceAllStringFunc(q, func(m string) string {
 		if d := defaults[m[1:]]; d != "" && d != "*" {
-			return regexp.QuoteMeta(d)
+			// A regex inside a quoted PromQL string: escape the regex,
+			// then the string literal (\. must be written \\.).
+			return promStringEscaper.Replace(regexp.QuoteMeta(d))
 		}
 		return ".*"
 	})
@@ -167,7 +171,9 @@ func panelsRun(ctx context.Context, f panelsFlags, out io.Writer, getenv func(st
 	rep := PanelsReport{SchemaVersion: ParitySchema, Window: w, Panels: []PanelReport{}}
 	var statuses []parity.Check
 	for _, a := range snap.Assets {
-		if a.Kind != ir.KindDashboard || (len(only) > 0 && !only[a.Origin.ID]) {
+		// Dashboards marked retire by opsmk prune are not migrated, so
+		// there is nothing on the open side to compare.
+		if a.Kind != ir.KindDashboard || a.Grade == ir.GradeRetire || (len(only) > 0 && !only[a.Origin.ID]) {
 			continue
 		}
 		tr, err := prometheus.TranslateDashboard(a, prometheus.Options{Names: namer, Step: f.step})
@@ -197,7 +203,7 @@ func panelsRun(ctx context.Context, f panelsFlags, out io.Writer, getenv func(st
 						case err2 != nil:
 							pr.Error, pr.Result.Status = err2.Error(), parity.StatusUnproven
 						default:
-							pr.Result = parity.ComparePanel(old, nw, rule)
+							pr.Result = parity.ComparePanel(promLabelNames(old), nw, rule)
 						}
 					}
 					statuses = append(statuses, parity.Check{Status: pr.Result.Status})
@@ -257,4 +263,18 @@ func namerFor(set *mapping.Set, vendor, strategy string) (prometheus.NameMapper,
 		}
 	}
 	return set.Namer(vendor, mapping.Strategy(strategy), prometheus.SanitisingMapper{})
+}
+
+// promLabelNames renames Datadog series labels as the translator names
+// them (k8s-pod becomes k8s_pod), so both sides pair by the same keys.
+func promLabelNames(ss []backend.Series) []backend.Series {
+	out := make([]backend.Series, len(ss))
+	for i, s := range ss {
+		l := make(map[string]string, len(s.Labels))
+		for k, v := range s.Labels {
+			l[prometheus.LabelName(k)] = v
+		}
+		out[i] = backend.Series{Labels: l, Points: s.Points}
+	}
+	return out
 }
