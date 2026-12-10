@@ -85,8 +85,8 @@ func checkRun(dir string, p gitops.Policy, format string, out io.Writer) error {
 		if !res.OK {
 			verdict = "FAIL"
 		}
-		fmt.Fprintf(&b, "opsmk check %s: %s (%d assets, %d rules, %d dashboard files, %d parity results; %d errors, %d warnings)\n",
-			dir, verdict, res.Assets, res.Rules, res.Dashboards, res.ParityFiles, errs, warns)
+		fmt.Fprintf(&b, "opsmk check %s: %s (%d assets, %d rules, %d dashboard files, %d SLO files, %d parity results; %d errors, %d warnings)\n",
+			dir, verdict, res.Assets, res.Rules, res.Dashboards, res.SLOs, res.ParityFiles, errs, warns)
 		if _, err := io.WriteString(out, b.String()); err != nil {
 			return err
 		}

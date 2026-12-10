@@ -1,0 +1,16 @@
+name: "A numerator with no safe PromQL translation makes the SLO manual"
+source:
+  slo:
+    name: "Top hosts"
+    type: metric
+    tags: ["service:api"]
+    query:
+      numerator: "top(sum:api.ok{*} by {host}.as_count(), 5, 'mean', 'desc')"
+      denominator: "sum:api.total{*}.as_count()"
+    thresholds:
+      - {target: 99, timeframe: 7d}
+# top() has no PromQL translation (UNSUPPORTED_FUNCTION blocks it); the
+# denominator translated first, so its notes are kept.
+expected:
+  grade: manual
+  notes: [COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_NAME_UNMAPPED, SLO_QUERY_UNTRANSLATED, UNSUPPORTED_FUNCTION]

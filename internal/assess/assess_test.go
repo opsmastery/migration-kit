@@ -71,7 +71,8 @@ func TestSyntheticEstate(t *testing.T) {
 }
 
 // With the estate's usage export, idle assets are retired and left out of
-// the translation counts and the estimate; SLOs count as rebuild work.
+// the translation counts and the estimate; a manual SLO (here one with no
+// query) counts as rebuild work.
 func TestRetireWithUsage(t *testing.T) {
 	snap := ir.Snapshot{SchemaVersion: ir.SchemaVersion, Vendor: "datadog", ExtractedAt: time.Unix(0, 0)}
 	snap.Assets = load(t, "dashboards-snapshot.json").Assets[:5] // the estate dashboards
@@ -97,17 +98,37 @@ func TestRetireWithUsage(t *testing.T) {
 	if dash.Total != 5 || dash.Retire != 1 || dash.Approximate+dash.Manual != 4 {
 		t.Errorf("dashboards = %+v", dash)
 	}
-	if slo := a.Kinds[1]; slo.Kind != ir.KindSLO || slo.NotTranslated != 1 {
+	if slo := a.Kinds[1]; slo.Kind != ir.KindSLO || slo.Manual != 1 || slo.NotTranslated != 0 {
 		t.Errorf("slo = %+v", slo)
 	}
 	found := false
 	for _, l := range a.Effort {
-		found = found || (strings.HasPrefix(l.What, "Rebuild SLOs") && l.Count == 1)
+		found = found || (l.What == "Rebuild manual SLOs" && l.Count == 1)
 	}
 	if !found {
 		t.Errorf("effort = %+v", a.Effort)
 	}
 	if _, err := Run(snap, Options{Usage: u}); err == nil {
 		t.Error("usage without a reference time accepted")
+	}
+}
+
+// A snapshot of SLOs alone is translated: approximate SLOs are review
+// work, manual ones rebuild work.
+func TestSLOsOnly(t *testing.T) {
+	snap := load(t, "slos-snapshot.json")
+	a, err := Run(snap, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Kinds) != 1 || a.Kinds[0].Approximate != 22 || a.Kinds[0].Manual != 1 || a.Kinds[0].NotTranslated != 0 {
+		t.Fatalf("kinds = %+v", a.Kinds)
+	}
+	lines := map[string]int{}
+	for _, l := range a.Effort {
+		lines[l.What] = l.Count
+	}
+	if lines["Review approximate SLOs"] != 22 || lines["Rebuild manual SLOs"] != 1 {
+		t.Errorf("effort = %+v", a.Effort)
 	}
 }

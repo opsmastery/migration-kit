@@ -26,6 +26,7 @@ const (
 	RulesDir   = "prometheus"
 	PersesDir  = "perses"
 	GrafanaDir = "grafana"
+	OpenSLODir = "openslo"
 	ParityDir  = "parity"
 )
 
@@ -59,6 +60,7 @@ type Result struct {
 	Assets        int       `json:"assets"`
 	Rules         int       `json:"rules"`
 	Dashboards    int       `json:"dashboards"`
+	SLOs          int       `json:"slos"`
 	ParityFiles   int       `json:"parityFiles"`
 	Findings      []Finding `json:"findings"`
 }
@@ -90,6 +92,7 @@ func Check(root string, p Policy) (Result, error) {
 	if ok {
 		rules := c.rules(rep)
 		c.dashboards(rep)
+		c.slos(rep)
 		c.parity(rep, rules, p)
 		c.policy(rep, p)
 	}
@@ -251,6 +254,79 @@ func (c *checker) dashboards(rep report.Fidelity) {
 					c.add(SevError, rel, "not a Grafana dashboard (no uid or panels)")
 				}
 			}
+		}
+	}
+}
+
+// slos checks that every OpenSLO file the report lists exists, and that
+// each file in openslo/ is an OpenSLO v1 SLO whose queries parse as PromQL.
+// (oslo validate is the full schema check; see make slo-check.)
+func (c *checker) slos(rep report.Fidelity) {
+	for _, r := range rep.Rows {
+		if r.Kind != string(ir.KindSLO) || r.Grade == ir.GradeRetire {
+			continue
+		}
+		for _, p := range strings.Split(r.Translation, ",") {
+			if p = strings.TrimSpace(p); p == "" {
+				continue
+			}
+			if _, ok := c.read(p); !ok {
+				c.add(SevError, p, "missing: the report lists it for SLO %s", r.ID)
+			}
+		}
+	}
+	files, _ := filepath.Glob(filepath.Join(c.root, OpenSLODir, "*.y*ml"))
+	for _, f := range files {
+		rel := filepath.ToSlash(mustRel(c.root, f))
+		data, err := os.ReadFile(f)
+		if err != nil {
+			c.add(SevError, rel, "unreadable: %v", err)
+			continue
+		}
+		type query struct {
+			MetricSource struct {
+				Type string            `yaml:"type"`
+				Spec map[string]string `yaml:"spec"`
+			} `yaml:"metricSource"`
+		}
+		var d struct {
+			APIVersion string `yaml:"apiVersion"`
+			Kind       string `yaml:"kind"`
+			Spec       struct {
+				Indicator struct {
+					Spec struct {
+						RatioMetric struct {
+							Good  *query `yaml:"good"`
+							Bad   *query `yaml:"bad"`
+							Total *query `yaml:"total"`
+						} `yaml:"ratioMetric"`
+					} `yaml:"spec"`
+				} `yaml:"indicator"`
+			} `yaml:"spec"`
+		}
+		if err := yaml.Unmarshal(data, &d); err != nil {
+			c.add(SevError, rel, "does not parse: %v", err)
+			continue
+		}
+		c.res.SLOs++
+		if d.APIVersion != "openslo/v1" || d.Kind != "SLO" {
+			c.add(SevError, rel, "not an OpenSLO v1 SLO (apiVersion %q, kind %q)", d.APIVersion, d.Kind)
+			continue
+		}
+		rm := d.Spec.Indicator.Spec.RatioMetric
+		for _, part := range []struct {
+			name string
+			q    *query
+		}{{"good", rm.Good}, {"bad", rm.Bad}, {"total", rm.Total}} {
+			if part.q == nil || part.q.MetricSource.Type != "Prometheus" {
+				continue
+			}
+			if _, err := prometheus.ParsePromQL(part.q.MetricSource.Spec["query"]); err != nil {
+				c.add(SevError, rel, "the %s query does not parse as PromQL: %v", part.name, err)
+			}
+		}
+		if rm.Total == nil || (rm.Good == nil) == (rm.Bad == nil) {
+			c.add(SevError, rel, "the ratio metric needs a total and exactly one of good or bad")
 		}
 	}
 }
