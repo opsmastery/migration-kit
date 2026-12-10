@@ -32,8 +32,8 @@ The usage export is a CSV with "asset_id,last_used" or "kind,id,last_used[,sourc
 columns (an audit-trail export). An asset with no row is never retired: no
 evidence, no retirement. An empty last_used means no use was seen.
 
-TVT's usage graph covers signals in open backends, not vendor dashboards and
-monitors, so it is not an input here yet.`,
+For Datadog, "tvt usage --source datadog" (Telemetry Value Tracker) writes this
+file: monitor state changes, and dashboard and SLO views from Audit Trail.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return pruneRun(f, cmd.OutOrStdout())
