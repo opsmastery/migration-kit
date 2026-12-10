@@ -220,8 +220,12 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		if len(shown) > 5 {
 			shown, more = shown[:5], ", ..."
 		}
-		return fmt.Errorf("%s holds %d file(s) that opsmk would replace but did not record writing (%s%s); move them, or pass --force to replace them",
-			f.out, len(foreign), strings.Join(shown, ", "), more)
+		hint := ""
+		if len(recorded) == 0 {
+			hint = fmt.Sprintf(" It has no %s, which records the files opsmk wrote: if an older opsmk wrote this folder, or the file was not committed, check the files are opsmk's and pass --force once.", manifestFile)
+		}
+		return fmt.Errorf("%s holds %d file(s) that opsmk would replace but did not record writing (%s%s); move them, or pass --force to replace them.%s",
+			f.out, len(foreign), strings.Join(shown, ", "), more, hint)
 	}
 	written := make([]string, 0, len(files))
 	// On failure, record what this run renamed or wrote, with the earlier
@@ -505,6 +509,11 @@ func removeStale(out string, written []string, noRules bool) ([]string, error) {
 		prev = append(prev, rulesFile)
 	}
 	var removed []string
+	var errs []error
+	// A stale file that cannot be removed stays recorded, so a later run
+	// still owns it; the manifest is written either way, so the files this
+	// run wrote are recorded too.
+	keep := append([]string(nil), written...)
 	seen := map[string]bool{}
 	for _, p := range prev {
 		if now[p] || seen[p] || !ownedPath(p) {
@@ -514,16 +523,24 @@ func removeStale(out string, written []string, noRules bool) ([]string, error) {
 		if sameAsWritten(out, p, written) {
 			continue // the same file under a new letter case
 		}
+		// Never remove through a symlinked folder: it could point outside out.
+		if err := noSymlink(out, p); err != nil {
+			errs = append(errs, fmt.Errorf("remove stale %s: %w", p, err))
+			keep = append(keep, p)
+			continue
+		}
 		err := os.Remove(filepath.Join(out, filepath.FromSlash(p)))
 		switch {
 		case err == nil:
 			removed = append(removed, p)
 		case !errors.Is(err, os.ErrNotExist):
-			return nil, fmt.Errorf("remove stale %s: %w", p, err)
+			errs = append(errs, fmt.Errorf("remove stale %s: %w", p, err))
+			keep = append(keep, p)
 		}
 	}
 	sort.Strings(removed)
-	return removed, writeManifest(out, written)
+	errs = append(errs, writeManifest(out, keep))
+	return removed, errors.Join(errs...)
 }
 
 // writeManifest records paths (sorted, without duplicates) as the files
