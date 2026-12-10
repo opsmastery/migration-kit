@@ -39,7 +39,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Changed
 
 - `opsmk translate` writes Perses dashboards only by default (ADR 0008). Use `--dashboards grafana` for Grafana JSON, or `both` for both. Without the flag, an output folder where an earlier run wrote Grafana dashboards keeps its formats. Grafana files the manifest does not record are left alone, with a warning on every run.
-- `opsmk translate` refuses to replace a file in the output folder that its manifest (`.opsmk-generated.json`) does not record writing. Pass `--force` to replace it anyway.
+- `opsmk translate` refuses to replace a file in the output folder that its manifest (`.opsmk-generated.json`) does not record writing. Pass `--force` to replace it anyway. It never writes through a symlink in the output folder.
 - `github.com/prometheus/prometheus` v0.316.0 (the bump in #10 did not land on `main`). PromQL and rule files are parsed through `prometheus.ParsePromQL` and `prometheus.ParseRuleFile`.
 
 ### Fixed

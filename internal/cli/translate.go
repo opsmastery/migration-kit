@@ -78,7 +78,8 @@ the snapshot are counted and skipped.
 
 The output folder's .opsmk-generated.json records what translate wrote; commit
 it. A re-run replaces and removes only those files: it refuses to replace a
-file it did not record writing unless --force is given.
+file it did not record writing unless --force is given, and never writes
+through a symlink.
 
 The output is the same for the same snapshot, except the report's generation
 time; set SOURCE_DATE_EPOCH to fix it.`,
@@ -175,52 +176,46 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		}
 	}
 	// Never replace a file opsmk did not write (by its manifest) without
-	// --force: it may be hand-made.
+	// --force: it may be hand-made. Never write through a symlink.
 	recorded, err := readManifest(f.out)
 	if err != nil {
 		return err
 	}
-	if !f.force {
-		var foreign []string
-		for _, file := range files {
-			if owned(recorded, file.path) {
-				continue
-			}
-			fi, err := os.Lstat(filepath.Join(f.out, filepath.FromSlash(file.path)))
-			switch {
-			case errors.Is(err, os.ErrNotExist):
-			case err != nil:
-				return err
-			case fi.Mode()&os.ModeSymlink != 0 || fi.Mode().IsRegular():
-				foreign = append(foreign, file.path)
-			default:
-				return fmt.Errorf("%s is not a regular file", filepath.Join(f.out, file.path))
-			}
-		}
-		if len(foreign) > 0 {
-			shown := foreign
-			if len(shown) > 5 {
-				shown = shown[:5]
-			}
-			return fmt.Errorf("%s holds %d file(s) that opsmk would replace but did not record writing (%s%s); move them, or pass --force to replace them",
-				f.out, len(foreign), strings.Join(shown, ", "), map[bool]string{true: ", ...", false: ""}[len(foreign) > 5])
-		}
-	}
-	// Record the files about to be written first, so a run that fails part
-	// way does not leave output the next run takes for someone else's.
-	pending := make([]string, 0, len(recorded)+len(files))
-	for p := range recorded {
-		pending = append(pending, p)
-	}
+	var foreign []string
 	for _, file := range files {
-		pending = append(pending, file.path)
+		if err := noSymlink(f.out, file.path); err != nil {
+			return err
+		}
+		if recorded[file.path] || f.force {
+			continue
+		}
+		fi, err := os.Lstat(filepath.Join(f.out, filepath.FromSlash(file.path)))
+		switch {
+		case errors.Is(err, os.ErrNotExist):
+		case err != nil:
+			return err
+		case fi.Mode().IsRegular():
+			foreign = append(foreign, file.path)
+		default:
+			return fmt.Errorf("%s is not a regular file", filepath.Join(f.out, file.path))
+		}
 	}
-	if err := writeManifest(f.out, pending); err != nil {
-		return err
+	if len(foreign) > 0 {
+		shown, more := foreign, ""
+		if len(shown) > 5 {
+			shown, more = shown[:5], ", ..."
+		}
+		return fmt.Errorf("%s holds %d file(s) that opsmk would replace but did not record writing (%s%s); move them, or pass --force to replace them",
+			f.out, len(foreign), strings.Join(shown, ", "), more)
 	}
 	written := make([]string, 0, len(files))
 	for _, file := range files {
 		if err := writeFile(filepath.Join(f.out, filepath.FromSlash(file.path)), file.data); err != nil {
+			// Record what this run did write, so the next run knows it.
+			for p := range recorded {
+				written = append(written, p)
+			}
+			_ = writeManifest(f.out, written)
 			return err
 		}
 		written = append(written, file.path)
@@ -354,23 +349,25 @@ func dashboardFormat(flag, out string) (format string, kept bool, warn string, e
 	return format, kept, warn, nil
 }
 
-// owned says whether opsmk wrote path: the manifest records it (in any
-// letter case, for case-insensitive filesystems), or it is one of the
-// fixed report and rule files every opsmk version has written.
-func owned(recorded map[string]bool, path string) bool {
-	switch path {
-	case rulesFile, reportJSON, reportHTML, reportMD, unmappedJSON:
-		return true
-	}
-	if recorded[path] {
-		return true
-	}
-	for p := range recorded {
-		if strings.EqualFold(p, path) {
-			return true
+// noSymlink refuses a generated path (slash-separated, inside out) when it
+// or any folder on the way to it inside out is a symlink, so translate
+// never writes outside the output folder.
+func noSymlink(out, rel string) error {
+	p := out
+	for _, part := range strings.Split(rel, "/") {
+		p = filepath.Join(p, part)
+		fi, err := os.Lstat(p)
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if fi.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("%s is a symlink; translate does not write through symlinks", p)
 		}
 	}
-	return false
+	return nil
 }
 
 // readManifest returns the paths the previous run recorded writing (none

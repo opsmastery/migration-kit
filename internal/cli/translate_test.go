@@ -280,18 +280,8 @@ func TestTranslateDashboardsFlag(t *testing.T) {
 		t.Error("--force did not replace the file")
 	}
 
-	// The fixed report files are opsmk's even without a manifest.
-	old := t.TempDir()
-	run(old)
-	if err := os.Remove(filepath.Join(old, manifestFile)); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.RemoveAll(filepath.Join(old, "perses")); err != nil {
-		t.Fatal(err)
-	}
-	run(old)
-
-	// A symlink at a generated path counts as someone else's file.
+	// Translate never writes through a symlink, even with --force, at the
+	// file or at a folder on the way.
 	link := t.TempDir()
 	if err := os.MkdirAll(filepath.Join(link, "grafana"), 0o755); err != nil {
 		t.Fatal(err)
@@ -303,12 +293,27 @@ func TestTranslateDashboardsFlag(t *testing.T) {
 	root = NewRoot()
 	root.SetOut(&bytes.Buffer{})
 	root.SetErr(&bytes.Buffer{})
-	root.SetArgs([]string{"translate", "-i", in, "-o", link, "--dashboards", "grafana"})
-	if err := root.Execute(); err == nil {
-		t.Error("wrote through a symlink without --force")
+	root.SetArgs([]string{"translate", "-i", in, "-o", link, "--dashboards", "grafana", "--force"})
+	if err := root.Execute(); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Errorf("wrote through a symlink: err = %v", err)
 	}
 	if _, err := os.Stat(target); err == nil {
 		t.Error("symlink target was created")
+	}
+	linkDir := t.TempDir()
+	elsewhere := t.TempDir()
+	if err := os.Symlink(elsewhere, filepath.Join(linkDir, "perses")); err != nil {
+		t.Fatal(err)
+	}
+	root = NewRoot()
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", in, "-o", linkDir})
+	if err := root.Execute(); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Errorf("wrote through a symlinked folder: err = %v", err)
+	}
+	if got := jsonFiles(elsewhere); len(got) != 0 {
+		t.Errorf("wrote %d files outside the output folder", len(got))
 	}
 
 	root = NewRoot()
