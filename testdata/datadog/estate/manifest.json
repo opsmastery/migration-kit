@@ -1,0 +1,12 @@
+{
+  "counts": {
+    "dashboards": 5,
+    "events": 20,
+    "monitors": 22,
+    "slos": 3
+  },
+  "extracted_at": "2026-12-04T12:00:00Z",
+  "omk_version": "v0.0.0-fixture",
+  "site": "datadoghq.com",
+  "source": "datadog"
+}

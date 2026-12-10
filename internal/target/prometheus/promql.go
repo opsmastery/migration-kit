@@ -6,6 +6,7 @@ package prometheus
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -43,7 +44,13 @@ const (
 	NoteNoDataNotTranslated    = "NO_DATA_ALERT_NOT_TRANSLATED"
 	NoteUnexpectedQueryCount   = "UNEXPECTED_QUERY_COUNT"
 	NoteUnverified             = "TRANSLATION_UNVERIFIED"
+	NoteTemplateVarsLiteral    = "TEMPLATE_VARIABLES_LITERAL"
+	NoteTemplateVariable       = "TEMPLATE_VARIABLE"
 )
+
+// templateVarRE matches a whole tag value that is a dashboard template
+// variable, such as $env.
+var templateVarRE = regexp.MustCompile(`^\$[A-Za-z_][A-Za-z0-9_]*$`)
 
 // NameMapper maps a Datadog metric name to a Prometheus metric name.
 // mapped is false when no mapping was found and the name was only sanitised.
@@ -443,7 +450,15 @@ func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
 			return nil, t.unsupported(NoteUnsupportedCombination, "Tags on %q collide after sanitising to label %q.", metric.Name, ln)
 		}
 		seen[ln] = true
-		matchers = append(matchers, labels.MustNewMatcher(labels.MatchEqual, ln, metric.Labels[k]))
+		v := metric.Labels[k]
+		if templateVarRE.MatchString(v) {
+			// A dashboard template variable: the dashboard tool substitutes
+			// it, possibly with several values or the all value ".*".
+			t.note(NoteTemplateVariable, "Tag %s:%s is a dashboard template variable; it was written as the regex matcher %s=~%q, which the dashboard tool fills in.", k, v, ln, v)
+			matchers = append(matchers, labels.MustNewMatcher(labels.MatchRegexp, ln, v))
+			continue
+		}
+		matchers = append(matchers, labels.MustNewMatcher(labels.MatchEqual, ln, v))
 	}
 	vs := &parser.VectorSelector{Name: name, LabelMatchers: matchers, OriginalOffset: m.offset}
 

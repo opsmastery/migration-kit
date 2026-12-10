@@ -1,36 +1,86 @@
 // Package datadog reads dashboards, monitors and SLOs from Datadog.
+//
+// The reader is read-only: it only sends GET requests to documented API v1
+// endpoints. Response shapes follow the Datadog API reference
+// (docs.datadoghq.com/api/latest), checked on 2026-12-09:
+//
+//   - GET /api/v1/monitor returns a bare JSON array; paged with page and
+//     page_size; monitor ids are integers.
+//   - GET /api/v1/dashboard returns {"dashboards": [...]} summaries without
+//     widgets; paged with count and start. Widget queries need the
+//     per-dashboard endpoint, which is planned with the M2 dashboard reader.
+//   - GET /api/v1/slo returns {"data": [...]}; paged with limit and offset.
+//
+// Rate limits: a 429 response is retried after X-RateLimit-Reset seconds
+// (relative, per Datadog's rate-limit docs), up to a bounded number of times.
 package datadog
 
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/opsmastery/migration-kit/internal/ir"
 )
 
-// Client is a Datadog API client for reading observability assets.
+// DefaultSite is the Datadog site used when none is given.
+const DefaultSite = "datadoghq.com"
+
+const (
+	monitorPageSize   = 100
+	dashboardPageSize = 100
+	sloPageSize       = 100
+
+	// maxRetries is how many times one request is retried after a 429.
+	maxRetries = 5
+	// maxWait caps a single rate-limit wait, whatever the header says.
+	maxWait = 60 * time.Second
+	// maxErrorBody bounds how much of an error response is quoted.
+	maxErrorBody = 512
+)
+
+// Client is a read-only Datadog API client.
 type Client struct {
 	apiKey     string
 	appKey     string
 	baseURL    string
 	httpClient *http.Client
+	// sleep waits between rate-limited retries; tests replace it.
+	sleep func(context.Context, time.Duration) error
 }
 
-// NewClient creates a new Datadog client.
+// NewClient creates a client for the default site (datadoghq.com).
 func NewClient(apiKey, appKey string) *Client {
+	c, _ := NewClientForSite(apiKey, appKey, DefaultSite)
+	return c
+}
+
+// NewClientForSite creates a client for a Datadog site such as
+// "datadoghq.eu" or "us5.datadoghq.com" (the value of DD_SITE).
+func NewClientForSite(apiKey, appKey, site string) (*Client, error) {
+	site = strings.TrimSpace(site)
+	if site == "" {
+		site = DefaultSite
+	}
+	if strings.ContainsAny(site, "/:@?# ") {
+		return nil, fmt.Errorf("datadog: invalid site %q (want a host name such as datadoghq.eu)", site)
+	}
 	return &Client{
 		apiKey:     apiKey,
 		appKey:     appKey,
-		baseURL:    "https://api.datadoghq.com",
+		baseURL:    "https://api." + site,
 		httpClient: &http.Client{Timeout: 30 * time.Second},
-	}
+	}, nil
 }
 
-// Snapshot reads all dashboards, monitors and SLOs from Datadog.
+// Snapshot reads all monitors, dashboards and SLOs from Datadog.
 func (c *Client) Snapshot(ctx context.Context) (*ir.Snapshot, error) {
 	snapshot := &ir.Snapshot{
 		SchemaVersion: ir.SchemaVersion,
@@ -39,27 +89,27 @@ func (c *Client) Snapshot(ctx context.Context) (*ir.Snapshot, error) {
 		Assets:        []ir.Asset{},
 	}
 
-	// Extract monitors
 	monitors, err := c.listMonitors(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list monitors: %w", err)
 	}
-
 	for _, monitor := range monitors {
 		asset, err := c.monitorToAsset(ctx, monitor)
 		if err != nil {
-			return nil, fmt.Errorf("failed to convert monitor %s: %w", monitor.ID, err)
+			return nil, fmt.Errorf("failed to convert monitor %d: %w", monitor.ID, err)
 		}
 		snapshot.Assets = append(snapshot.Assets, *asset)
 	}
 
-	// Extract dashboards
 	dashboards, err := c.listDashboards(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list dashboards: %w", err)
 	}
-
-	for _, dashboard := range dashboards {
+	for _, summary := range dashboards {
+		dashboard, err := c.dashboardDetail(ctx, summary.ID)
+		if err != nil {
+			return nil, fmt.Errorf("failed to read dashboard %s: %w", summary.ID, err)
+		}
 		asset, err := c.dashboardToAsset(ctx, dashboard)
 		if err != nil {
 			return nil, fmt.Errorf("failed to convert dashboard %s: %w", dashboard.ID, err)
@@ -67,12 +117,10 @@ func (c *Client) Snapshot(ctx context.Context) (*ir.Snapshot, error) {
 		snapshot.Assets = append(snapshot.Assets, *asset)
 	}
 
-	// Extract SLOs
 	slos, err := c.listSLOs(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("failed to list SLOs: %w", err)
 	}
-
 	for _, slo := range slos {
 		asset, err := c.sloToAsset(ctx, slo)
 		if err != nil {
@@ -84,194 +132,204 @@ func (c *Client) Snapshot(ctx context.Context) (*ir.Snapshot, error) {
 	return snapshot, nil
 }
 
-// listMonitors fetches all monitors from Datadog.
+// listMonitors pages through GET /api/v1/monitor until a short page.
 func (c *Client) listMonitors(ctx context.Context) ([]Monitor, error) {
 	var monitors []Monitor
-	page := 0
-	limit := 100
-
-	for {
-		req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/api/v1/monitor?count=%d&page=%d", c.baseURL, limit, page), nil)
-		if err != nil {
+	for page := 0; ; page++ {
+		q := url.Values{"page": {strconv.Itoa(page)}, "page_size": {strconv.Itoa(monitorPageSize)}}
+		var batch []Monitor
+		if err := c.getJSON(ctx, "/api/v1/monitor", q, &batch); err != nil {
 			return nil, err
 		}
-
-		req.Header.Set("DD-API-KEY", c.apiKey)
-		req.Header.Set("DD-APPLICATION-KEY", c.appKey)
-
-		resp, err := c.httpClient.Do(req)
-		if err != nil {
-			return nil, err
+		monitors = append(monitors, batch...)
+		if len(batch) < monitorPageSize {
+			return monitors, nil
 		}
-		body, err := io.ReadAll(resp.Body)
-		_ = resp.Body.Close()
-		if err != nil {
-			return nil, err
-		}
-
-		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("datadog API error: %s: %s", resp.Status, string(body))
-		}
-
-		var result struct {
-			Monitors []Monitor `json:"monitors"`
-		}
-
-		if err := json.Unmarshal(body, &result); err != nil {
-			return nil, err
-		}
-
-		monitors = append(monitors, result.Monitors...)
-
-		// If we got less than the limit, we're done
-		if len(result.Monitors) < limit {
-			break
-		}
-
-		page++
 	}
-
-	return monitors, nil
 }
 
-// listDashboards fetches all dashboards from Datadog.
+// listDashboards pages through GET /api/v1/dashboard until a short page.
 func (c *Client) listDashboards(ctx context.Context) ([]Dashboard, error) {
 	var dashboards []Dashboard
-	page := 0
-	limit := 100
-
-	for {
-		req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/api/v1/dashboard?count=%d&page=%d", c.baseURL, limit, page), nil)
-		if err != nil {
-			return nil, err
-		}
-
-		req.Header.Set("DD-API-KEY", c.apiKey)
-		req.Header.Set("DD-APPLICATION-KEY", c.appKey)
-
-		resp, err := c.httpClient.Do(req)
-		if err != nil {
-			return nil, err
-		}
-		body, err := io.ReadAll(resp.Body)
-		_ = resp.Body.Close()
-		if err != nil {
-			return nil, err
-		}
-
-		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("datadog API error: %s: %s", resp.Status, string(body))
-		}
-
+	for start := 0; ; start += dashboardPageSize {
+		q := url.Values{"count": {strconv.Itoa(dashboardPageSize)}, "start": {strconv.Itoa(start)}}
 		var result struct {
 			Dashboards []Dashboard `json:"dashboards"`
 		}
-
-		if err := json.Unmarshal(body, &result); err != nil {
+		if err := c.getJSON(ctx, "/api/v1/dashboard", q, &result); err != nil {
 			return nil, err
 		}
-
 		dashboards = append(dashboards, result.Dashboards...)
-
-		// If we got less than the limit, we're done
-		if len(result.Dashboards) < limit {
-			break
+		if len(result.Dashboards) < dashboardPageSize {
+			return dashboards, nil
 		}
-
-		page++
 	}
-
-	return dashboards, nil
 }
 
-// listSLOs fetches all SLOs from Datadog.
+// listSLOs pages through GET /api/v1/slo until a short page.
 func (c *Client) listSLOs(ctx context.Context) ([]SLO, error) {
 	var slos []SLO
-	page := 0
-	limit := 100
-
-	for {
-		req, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("%s/api/v1/slo?count=%d&page=%d", c.baseURL, limit, page), nil)
-		if err != nil {
+	for offset := 0; ; offset += sloPageSize {
+		q := url.Values{"limit": {strconv.Itoa(sloPageSize)}, "offset": {strconv.Itoa(offset)}}
+		var result struct {
+			Data []SLO `json:"data"`
+		}
+		if err := c.getJSON(ctx, "/api/v1/slo", q, &result); err != nil {
 			return nil, err
 		}
+		slos = append(slos, result.Data...)
+		if len(result.Data) < sloPageSize {
+			return slos, nil
+		}
+	}
+}
 
+// APIError is a non-success response from the Datadog API.
+type APIError struct {
+	Status int
+	Path   string
+	Body   string // truncated
+}
+
+func (e *APIError) Error() string {
+	return fmt.Sprintf("datadog API error: %s: %d %s: %s", e.Path, e.Status, http.StatusText(e.Status), e.Body)
+}
+
+// getJSON sends one GET and decodes the JSON body into v. A 429 is retried
+// after the wait the rate-limit headers ask for.
+func (c *Client) getJSON(ctx context.Context, path string, query url.Values, v any) error {
+	u := c.baseURL + path
+	if len(query) > 0 {
+		u += "?" + query.Encode()
+	}
+	for attempt := 0; ; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
+		if err != nil {
+			return err
+		}
 		req.Header.Set("DD-API-KEY", c.apiKey)
 		req.Header.Set("DD-APPLICATION-KEY", c.appKey)
+		req.Header.Set("Accept", "application/json")
 
 		resp, err := c.httpClient.Do(req)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		body, err := io.ReadAll(resp.Body)
 		_ = resp.Body.Close()
 		if err != nil {
-			return nil, err
+			return err
 		}
 
-		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("datadog API error: %s: %s", resp.Status, string(body))
+		switch {
+		case resp.StatusCode == http.StatusOK:
+			if err := json.Unmarshal(body, v); err != nil {
+				return fmt.Errorf("datadog: decoding %s: %w", path, err)
+			}
+			return nil
+		case resp.StatusCode == http.StatusTooManyRequests && attempt < maxRetries:
+			if err := c.wait(ctx, rateLimitWait(resp.Header)); err != nil {
+				return err
+			}
+		default:
+			return &APIError{Status: resp.StatusCode, Path: path, Body: truncate(string(body), maxErrorBody)}
 		}
-
-		var result struct {
-			SLOs []SLO `json:"slos"`
-		}
-
-		if err := json.Unmarshal(body, &result); err != nil {
-			return nil, err
-		}
-
-		slos = append(slos, result.SLOs...)
-
-		// If we got less than the limit, we're done
-		if len(result.SLOs) < limit {
-			break
-		}
-
-		page++
 	}
-
-	return slos, nil
 }
 
-// Monitor represents a Datadog monitor.
+func (c *Client) wait(ctx context.Context, d time.Duration) error {
+	if c.sleep != nil {
+		return c.sleep(ctx, d)
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+// rateLimitWait reads X-RateLimit-Reset (seconds until the limit resets).
+// A missing or bad header waits one second; the wait is capped at maxWait.
+func rateLimitWait(h http.Header) time.Duration {
+	secs, err := strconv.Atoi(strings.TrimSpace(h.Get("X-RateLimit-Reset")))
+	if err != nil || secs < 1 {
+		return time.Second
+	}
+	if d := time.Duration(secs) * time.Second; d < maxWait {
+		return d
+	}
+	return maxWait
+}
+
+func truncate(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	return s[:n] + "…"
+}
+
+// IsRateLimited reports whether err is a 429 that outlasted the retries.
+func IsRateLimited(err error) bool {
+	var apiErr *APIError
+	return errors.As(err, &apiErr) && apiErr.Status == http.StatusTooManyRequests
+}
+
+// Monitor is the part of a Datadog monitor the reader uses.
 type Monitor struct {
-	ID      string `json:"id"`
-	Name    string `json:"name"`
-	Type    string `json:"type"`
-	Query   string `json:"query"`
-	Options *struct {
-		Thresholds *struct {
-			Warning  float64 `json:"warning,omitempty"`
-			Critical float64 `json:"critical"`
-		} `json:"thresholds,omitempty"`
-		NotifyNoData    bool `json:"notify_no_data,omitempty"`
-		NoDataTimeframe *int `json:"no_data_timeframe,omitempty"`
-	} `json:"options,omitempty"`
-	Deleted string `json:"deleted,omitempty"`
+	ID      int64           `json:"id"`
+	Name    string          `json:"name"`
+	Type    string          `json:"type"`
+	Query   string          `json:"query"`
+	Tags    []string        `json:"tags,omitempty"`
+	Options *MonitorOptions `json:"options,omitempty"`
 }
 
-// Dashboard represents a Datadog dashboard.
+// MonitorOptions holds the monitor options the writer reads. Thresholds
+// are pointers because every threshold is optional.
+type MonitorOptions struct {
+	Thresholds      *Thresholds `json:"thresholds,omitempty"`
+	NotifyNoData    bool        `json:"notify_no_data,omitempty"`
+	NoDataTimeframe *int        `json:"no_data_timeframe,omitempty"`
+}
+
+// Thresholds are a monitor's static thresholds.
+type Thresholds struct {
+	Critical         *float64 `json:"critical,omitempty"`
+	CriticalRecovery *float64 `json:"critical_recovery,omitempty"`
+	Warning          *float64 `json:"warning,omitempty"`
+	WarningRecovery  *float64 `json:"warning_recovery,omitempty"`
+}
+
+// Dashboard is a Datadog dashboard. GET /api/v1/dashboard lists summaries
+// without widgets; the reader then fetches GET /api/v1/dashboard/{id} for
+// the widgets and template variables.
 type Dashboard struct {
-	ID       string `json:"id"`
-	Name     string `json:"name"`
-	ReadOnly bool   `json:"readonly"`
-	Widgets  []struct {
-		Type  string `json:"type"`
-		Query string `json:"query,omitempty"`
-	} `json:"widgets,omitempty"`
+	ID                string             `json:"id"`
+	Name              string             `json:"title"`
+	Description       string             `json:"description,omitempty"`
+	ReadOnly          bool               `json:"is_read_only"`
+	LayoutType        string             `json:"layout_type,omitempty"`
+	TemplateVariables []TemplateVariable `json:"template_variables,omitempty"`
+	Widgets           []Widget           `json:"widgets,omitempty"`
 }
 
-// SLO represents a Datadog SLO.
+// SLO is the part of a Datadog SLO the reader uses.
 type SLO struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Indicator *struct {
-		Type  string `json:"type"`
-		Query string `json:"query,omitempty"`
-	} `json:"indicator,omitempty"`
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	// Type is metric, monitor or time_slice.
+	Type string `json:"type"`
+	// Query is set for metric SLOs.
+	Query *struct {
+		Numerator   string `json:"numerator"`
+		Denominator string `json:"denominator"`
+	} `json:"query,omitempty"`
+	Tags       []string `json:"tags,omitempty"`
 	Thresholds []struct {
-		Value      float64 `json:"value"`
-		TimeWindow string  `json:"time_window"`
+		Target    float64 `json:"target"`
+		Timeframe string  `json:"timeframe"`
 	} `json:"thresholds,omitempty"`
 }

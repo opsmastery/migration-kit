@@ -1,0 +1,115 @@
+{
+  "created_at": "2025-03-01T00:00:00Z",
+  "id": "otd-biz-005",
+  "layout_type": "ordered",
+  "modified_at": "2026-03-01T00:00:00Z",
+  "title": "OTel Demo: Business KPIs",
+  "widgets": [
+    {
+      "definition": {
+        "requests": [
+          {
+            "display_type": "line",
+            "q": "anomalies(sum:app.checkout.orders{env:prod}.as_count(), 'agile', 2)"
+          }
+        ],
+        "title": "Orders (with anomaly bands)",
+        "type": "timeseries"
+      },
+      "id": 1030
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "display_type": "line",
+            "q": "forecast(sum:app.checkout.orders{env:prod}.as_count(), 'linear', 1)"
+          }
+        ],
+        "title": "Orders forecast",
+        "type": "timeseries"
+      },
+      "id": 1031
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "aggregator": "sum",
+            "q": "sum:app.checkout.orders{env:prod}.as_count().rollup(sum, 86400)"
+          }
+        ],
+        "title": "Orders today",
+        "type": "query_value"
+      },
+      "id": 1032
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "display_type": "line",
+            "q": "sum:app.checkout.orders{env:prod}.as_count(), week_before(sum:app.checkout.orders{env:prod}.as_count())"
+          }
+        ],
+        "title": "Orders vs last week",
+        "type": "timeseries"
+      },
+      "id": 1033
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "display_type": "line",
+            "q": "ewma_10(sum:app.ad.requests{*} by {ad_type}.as_rate())"
+          }
+        ],
+        "title": "Smoothed ad requests",
+        "type": "timeseries"
+      },
+      "id": 1034
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "query": {
+              "data_source": "rum",
+              "query_string": "@type:view"
+            },
+            "request_type": "funnel"
+          }
+        ],
+        "title": "Checkout funnel",
+        "type": "funnel"
+      },
+      "id": 1035
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "query": {
+              "data_source": "service_map",
+              "service": "frontend"
+            },
+            "request_type": "topology"
+          }
+        ],
+        "title": "Service map",
+        "type": "topology_map"
+      },
+      "id": 1036
+    },
+    {
+      "definition": {
+        "alert_id": "300001",
+        "precision": 1,
+        "title": "CPU alert value",
+        "type": "alert_value"
+      },
+      "id": 1037
+    }
+  ]
+}

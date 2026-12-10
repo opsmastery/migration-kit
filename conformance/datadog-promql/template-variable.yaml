@@ -1,0 +1,7 @@
+name: "Dashboard template variable in the scope"
+source:
+  query: "avg(last_5m):avg:system.load.1{service:checkout,env:$env} by {host} > 4"
+expected:
+  expr: "avg_over_time((avg by (host) (system_load_1{env=~\"$env\",service=\"checkout\"}))[5m:1m]) > 4"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TEMPLATE_VARIABLE, TIME_AGG_SUBQUERY]

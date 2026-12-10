@@ -1,0 +1,23 @@
+{
+  "created": "2025-03-01T00:00:00Z",
+  "id": 300022,
+  "message": "Queue depth {{value}}. @slack-data",
+  "modified": "2026-01-15T00:00:00Z",
+  "name": "Accounting queue backlog",
+  "options": {
+    "notify_no_data": false,
+    "thresholds": {
+      "critical": 500,
+      "warning": 200
+    }
+  },
+  "overall_state": "OK",
+  "overall_state_modified": "2026-11-28T00:00:00Z",
+  "priority": null,
+  "query": "avg(last_5m):sum:app.accounting.queue.depth{service:accounting}.rollup(max, 60) > 500",
+  "tags": [
+    "team:data",
+    "service:accounting"
+  ],
+  "type": "query alert"
+}

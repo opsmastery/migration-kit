@@ -1,0 +1,177 @@
+{
+  "created_at": "2025-03-01T00:00:00Z",
+  "id": "otd-log-003",
+  "layout_type": "ordered",
+  "modified_at": "2026-08-01T00:00:00Z",
+  "title": "OTel Demo: Logs and traces",
+  "widgets": [
+    {
+      "definition": {
+        "columns": [
+          "host",
+          "service"
+        ],
+        "indexes": [
+          "*"
+        ],
+        "query": "service:checkout status:error",
+        "title": "Checkout errors",
+        "type": "log_stream"
+      },
+      "id": 1016,
+      "layout": {
+        "height": 3,
+        "width": 12,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "formulas": [
+              {
+                "formula": "a"
+              }
+            ],
+            "queries": [
+              {
+                "compute": {
+                  "aggregation": "count"
+                },
+                "data_source": "logs",
+                "group_by": [
+                  {
+                    "facet": "service"
+                  }
+                ],
+                "indexes": [
+                  "*"
+                ],
+                "name": "a",
+                "search": {
+                  "query": "status:error"
+                }
+              }
+            ],
+            "response_format": "timeseries"
+          }
+        ],
+        "title": "Errors by service",
+        "type": "timeseries"
+      },
+      "id": 1017,
+      "layout": {
+        "height": 2,
+        "width": 6,
+        "x": 0,
+        "y": 3
+      }
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "formulas": [
+              {
+                "formula": "a"
+              }
+            ],
+            "queries": [
+              {
+                "compute": {
+                  "aggregation": "pc95",
+                  "metric": "@duration"
+                },
+                "data_source": "logs",
+                "indexes": [
+                  "*"
+                ],
+                "name": "a",
+                "search": {
+                  "query": "service:payment"
+                }
+              }
+            ],
+            "response_format": "scalar"
+          }
+        ],
+        "title": "Payment p95 duration (logs)",
+        "type": "query_value"
+      },
+      "id": 1018,
+      "layout": {
+        "height": 2,
+        "width": 3,
+        "x": 6,
+        "y": 3
+      }
+    },
+    {
+      "definition": {
+        "requests": [
+          {
+            "formulas": [
+              {
+                "formula": "a"
+              }
+            ],
+            "queries": [
+              {
+                "compute": {
+                  "aggregation": "count"
+                },
+                "data_source": "spans",
+                "name": "a",
+                "search": {
+                  "query": "service:frontend @duration:>1s"
+                }
+              }
+            ],
+            "response_format": "scalar"
+          }
+        ],
+        "title": "Slow spans (indexed)",
+        "type": "query_value"
+      },
+      "id": 1019,
+      "layout": {
+        "height": 2,
+        "width": 3,
+        "x": 9,
+        "y": 3
+      }
+    },
+    {
+      "definition": {
+        "event_size": "s",
+        "query": "sources:github tags:service:frontend",
+        "title": "Deploy events",
+        "type": "event_stream"
+      },
+      "id": 1020,
+      "layout": {
+        "height": 2,
+        "width": 6,
+        "x": 0,
+        "y": 5
+      }
+    },
+    {
+      "definition": {
+        "query": "tag:team:platform",
+        "summary_type": "monitors",
+        "title": "Monitor status",
+        "type": "manage_status"
+      },
+      "id": 1021,
+      "layout": {
+        "height": 2,
+        "width": 6,
+        "x": 6,
+        "y": 5
+      }
+    }
+  ]
+}

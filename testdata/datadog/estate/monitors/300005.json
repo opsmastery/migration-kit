@@ -1,0 +1,21 @@
+{
+  "created": "2025-03-01T00:00:00Z",
+  "id": 300005,
+  "message": "Orders look abnormal. @slack-checkout",
+  "modified": "2026-01-15T00:00:00Z",
+  "name": "Order volume anomaly",
+  "options": {
+    "notify_no_data": false,
+    "thresholds": {
+      "critical": 1
+    }
+  },
+  "overall_state": "No Data",
+  "overall_state_modified": "2026-07-01T00:00:00Z",
+  "priority": null,
+  "query": "avg(last_4h):anomalies(sum:app.checkout.orders{env:prod}.as_count(), 'agile', 2, direction='below') >= 1",
+  "tags": [
+    "team:checkout"
+  ],
+  "type": "query alert"
+}

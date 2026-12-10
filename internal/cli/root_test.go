@@ -1,6 +1,9 @@
 package cli
 
-import "testing"
+import (
+	"strings"
+	"testing"
+)
 
 func TestCommandTree(t *testing.T) {
 	root := NewRoot()
@@ -21,9 +24,10 @@ func TestCommandTree(t *testing.T) {
 
 func TestStubsFailClearly(t *testing.T) {
 	root := NewRoot()
-	root.SetArgs([]string{"translate"})
-	if err := root.Execute(); err == nil {
-		t.Error("an unbuilt command must return an error, not succeed silently")
+	root.SetArgs([]string{"mcp"})
+	err := root.Execute()
+	if err == nil || !strings.Contains(err.Error(), "M5") {
+		t.Errorf("an unbuilt command must return an error naming its milestone, got %v", err)
 	}
 }
 

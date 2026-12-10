@@ -27,3 +27,6 @@ packs.local/
 .DS_Store
 .idea/
 .vscode/
+
+# Tool cache for scripts/lint-dashboards.sh
+.cache/

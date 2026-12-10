@@ -24,25 +24,48 @@ Rule for every milestone: it ends with a demo and a gate that a script can check
 
 ## M1: Extract and translate Datadog monitors (week 3 to 5)
 
-| Task | Tier | Gate |
+Status 2026-12-09: **all tasks built; awaiting review.** `make ci` passes. The mapping pack is on `feature/mapping-pack`; everything else is on `feature/m1-complete`, which is built on it. Neither is merged.
+
+| Task | Tier | Gate | Status |
+|---|---|---|---|
+| Datadog reader: monitors, read-only, pagination, rate limits | B | recorded-fixture tests | Done. Corrected to the documented API shapes (monitor list is a bare array with integer ids; SLOs under `data`); 429 retried after `X-RateLimit-Reset`; `DD_SITE` supported |
+| Datadog query parser to syntax tree (metric, scope, aggregators, functions, formulas) | A | parses the corpus, rejects unknown syntax loudly | Done (PR #5) |
+| PromQL writer from the tree, with grades | A | conformance corpus: expected rule per monitor | Done (PR #6); now also returns each asset's expression |
+| Metric-name mapping pack format and first pack | B | pack round-trips; unknown names flagged | Done: format, loader, `Unmapped`, Datadog host pack (28 entries) |
+| Fixture generation (synthetic monitors, 200+) | C | corpus validates against IR | Done: 240 monitors in `testdata/datadog/`, read through the paging reader into a snapshot that validates |
+| Table-driven tests per function mapping | C | coverage of every mapped function | Done: one case per mapping-table entry, plus a test that fails when a mapping has no case |
+| Report writer: fidelity table with notes | B | golden-file test | Done: JSON, offline HTML and pull-request Markdown, golden files for each |
+| `opsmk translate`: snapshot to rules and reports (added) | B | runs on the corpus; same input, same bytes | Done: rules, fidelity report and unmapped-metrics list; built-in packs embedded |
+
+**Demo:** `make build && bin/opsmk translate -i testdata/datadog/snapshot.json -o /tmp/opsmk-out`. On the synthetic corpus: 240 monitors, 213 approximate, 27 manual (89% automatic), 0 exact (exact needs fixture evaluation, M3). The counts are pinned in `conformance/datadog_corpus_test.go`.
+
+**Live check (2026-12-09), a lab Datadog account:** the integration tests pass, and `extract` then `translate` worked end to end on 7 monitors: 6 approximate, 1 manual (86% automatic). The account has no dashboards or SLOs, so those reader paths are still untested live. The run found one bug, now fixed with a conformance case: monitor names with template variables (`{{host.name}}`) made the rule file invalid.
+
+### Carried forward from M1
+
+These do not block the M1 gate, but each one limits real-world results:
+
+| Item | Tier | Why it matters |
 |---|---|---|
-| Datadog reader: monitors, read-only, pagination, rate limits | B | recorded-fixture tests |
-| Datadog query parser to syntax tree (metric, scope, aggregators, functions, formulas) | A | parses the corpus, rejects unknown syntax loudly |
-| PromQL writer from the tree, with grades | A | conformance corpus: expected rule per monitor |
-| Metric-name mapping pack format and first pack | B | pack round-trips; unknown names flagged |
-| Fixture generation (synthetic monitors, 200+) | C | corpus validates against IR |
-| Table-driven tests per function mapping | C | coverage of every mapped function |
-| Report writer: fidelity table with notes | B | golden-file test |
+| Writer applies mapping transforms: scale (thresholds), `where` splits, label renames, type changes | A, design first | No host-pack entry is `Simple()` today (the pack-wide `host` to `host.name` rename alone rules them out), so the packs only produce the to-do list; no names are rewritten yet |
+| Query-aware "simple": ignore a rename when the query doesn't use that tag | A | Would let many entries map before the full transform work |
+| Negated tag filters (`{!env:dev}`) in the parser | A | Common in real monitors; manual today |
+| Keyword arguments (`interval="60m"`) and `next_*` windows in the parser | A | Seen live in a `forecast()` monitor: it fails as a parse error instead of being graded manual for the unsupported function |
+| More mapping packs: APM `trace.*` to span metrics, common integrations | B | App metrics are the bulk of unmapped names |
+| `promtool check rules` on generated rules in CI | C | Spec acceptance criterion; today rules are checked with `rulefmt` and the PromQL parser only (promtool is not installed on the dev machine either) |
+| Record the pack format's `sources:` list (the original brief said `source:`) | C | Keep `mappings/README.md` and the brief consistent |
 
 ## M2: Dashboards and assess (week 6 to 7)
 
 | Task | Tier | Gate |
 |---|---|---|
-| Datadog dashboard reader | B | fixtures |
-| Perses writer (verify Go SDK path first) | A | output validates with `percli lint` |
-| Grafana writer (hub format) | B | imports into the lab Grafana |
-| `opsmk assess` report (counts, grades, effort estimate) | B | runs on synthetic estate in under 1 minute |
-| Template-variable and unit mapping | B | corpus cases |
+| Datadog dashboard reader | B | fixtures (done: 45-dashboard corpus, golden snapshot) |
+| Perses writer (verify Go SDK path first) | A | output validates with `percli lint` (done: `make dashboards-lint`, 45 dashboards, pinned plugin schemas; written without the Go SDK, which needs new modules) |
+| Grafana writer (hub format) | B | imports into the lab Grafana (done: `scripts/grafana-import.sh`, 45 of 45; all 158 panel queries accepted by the lab Prometheus) |
+| `opsmk assess` report (counts, grades, effort estimate) | B | runs on synthetic estate in under 1 minute (done: 285 assets in 0.6 s) |
+| Template-variable and unit mapping | B | corpus cases (done) |
+
+Design: [design/dashboards.md](design/dashboards.md). Status 2026-12-09: all gates met.
 
 ## M3: Parity engine (week 8 to 10)
 
@@ -78,6 +101,47 @@ Security review (A), docs and guides (B, with C for examples), signed releases, 
 ## M7: Control-plane hooks (later)
 
 `serve` mode and the agent protocol from ADR 0004. Product work for the hosted side lives outside this repository.
+
+## Release candidate (RC) checklist
+
+The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog monitors and dashboards to Prometheus rules and Perses, with grades, pruning and alert parity, tested on the lab. Status 2026-12-09.
+
+**M1: monitors**
+- [x] `opsmk extract` for Datadog, read-only, matching the documented API
+- [x] `opsmk translate` for monitors, with fidelity report and unmapped-metric list
+- [x] Synthetic corpus (240 monitors) and function-mapping coverage
+- [x] Live check against a lab Datadog account (monitors only; it has no dashboards or SLOs)
+- [x] Prototype estate imported (`testdata/datadog/estate`) and lab seeder built (`lab/ddseed`)
+- [ ] Seed the lab account (for example 150 assets) and rerun the live check, including dashboards and SLOs
+- [ ] Merge `feature/mapping-pack` and `feature/m1-complete`
+- [ ] Writer applies mapping transforms (see "Carried forward from M1")
+- [ ] `promtool check rules` in CI
+
+**M2: dashboards and assess**
+- [x] Dashboard reader fetches each dashboard's widgets (the list endpoint has none)
+- [x] Dashboard queries parsed and graded per widget
+- [x] Perses writer, valid under `percli lint` (default target in the spec)
+- [x] Grafana writer, imported into the lab Grafana
+- [x] Template-variable and unit mapping
+- [x] `opsmk assess`
+- [ ] Decide the spec's open question: Perses or Grafana JSON as the default target
+
+**M3: prune and parity**
+- [ ] `opsmk prune` CLI over the existing usage logic, CSV and TVT input
+- [ ] Ingest parity step 0: canaries, counters, top-N series diff
+- [ ] `opsmk parity alerts`: vendor firing history and Prometheus range queries into the existing comparison, with an HTML and JSON parity report
+- [ ] `promtool test rules` cases for alerts that never fired
+- [ ] Fixture evaluation in the conformance suite, so `exact` can be earned
+
+**Other spec criteria**
+- [ ] SLOs to OpenSLO: the spec lists them in the MVP, this plan in M5; decide which
+- [ ] M0 failure-injection test for the branching Collector (config exists, test not found)
+- [ ] Lab gate: 70% of the lab estate exact or approximate; then one pilot estate
+
+**Release hardening (from M6)**
+- [ ] Security review of the reader, the CLI file handling and report escaping
+- [ ] First release run of `.goreleaser.yaml` (cosign, SBOM) and a release workflow
+- [ ] Guides in `docs/guides`, README quickstart, name and trademark re-check
 
 ## Working agreements
 

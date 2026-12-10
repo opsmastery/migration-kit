@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
 
 	"github.com/opsmastery/migration-kit/internal/ir"
 	"github.com/opsmastery/migration-kit/internal/lang"
@@ -16,11 +17,13 @@ const (
 	noteNotMetric     = "QUERY_NOT_METRIC"
 	noteParseError    = "QUERY_PARSE_ERROR"
 	noteParsedPartial = "QUERY_PARSED_UNVERIFIED"
+	noteSLOType       = "SLO_TYPE_NOT_METRIC"
 )
 
 // monitorToAsset converts a Datadog monitor to an IR asset.
 func (c *Client) monitorToAsset(_ context.Context, monitor Monitor) (*ir.Asset, error) {
-	asset := newAsset(ir.KindMonitor, monitor.ID, monitor.Name, "https://app.datadoghq.com/monitors/%s")
+	asset := newAsset(ir.KindMonitor, strconv.FormatInt(monitor.ID, 10), monitor.Name, "https://app.datadoghq.com/monitors/%s")
+	asset.Origin.Tags = append([]string(nil), monitor.Tags...)
 	addQuery(asset, monitor.Query, monitorSignal(monitor.Type))
 	gradeQueries(asset)
 	return asset, setRaw(asset, monitor)
@@ -29,20 +32,27 @@ func (c *Client) monitorToAsset(_ context.Context, monitor Monitor) (*ir.Asset, 
 // dashboardToAsset converts a Datadog dashboard to an IR asset.
 func (c *Client) dashboardToAsset(_ context.Context, dashboard Dashboard) (*ir.Asset, error) {
 	asset := newAsset(ir.KindDashboard, dashboard.ID, dashboard.Name, "https://app.datadoghq.com/dashboard/%s")
-	for _, widget := range dashboard.Widgets {
-		addQuery(asset, widget.Query, widgetSignal(widget.Type))
+	asset.Panels, asset.Variables, asset.Queries = dashboardPanels(dashboard)
+	if asset.Queries == nil {
+		asset.Queries = []ir.Query{}
 	}
-	gradeQueries(asset)
+	gradeDashboard(asset)
 	return asset, setRaw(asset, dashboard)
 }
 
 // sloToAsset converts a Datadog SLO to an IR asset.
 func (c *Client) sloToAsset(_ context.Context, slo SLO) (*ir.Asset, error) {
 	asset := newAsset(ir.KindSLO, slo.ID, slo.Name, "https://app.datadoghq.com/slo/%s")
-	if slo.Indicator != nil {
-		addQuery(asset, slo.Indicator.Query, sloSignal(slo.Indicator.Type))
+	asset.Origin.Tags = append([]string(nil), slo.Tags...)
+	if slo.Type == "metric" && slo.Query != nil {
+		// A metric SLO is good events over total events: two metric queries.
+		addQuery(asset, slo.Query.Numerator, ir.SignalMetrics)
+		addQuery(asset, slo.Query.Denominator, ir.SignalMetrics)
 	}
 	gradeQueries(asset)
+	if slo.Type == "monitor" || slo.Type == "time_slice" {
+		addNote(asset, noteSLOType, fmt.Sprintf("A %s SLO has no metric query to translate; it is rebuilt by hand (OpenSLO translation is planned).", slo.Type))
+	}
 	return asset, setRaw(asset, slo)
 }
 
@@ -131,39 +141,4 @@ func monitorSignal(monitorType string) ir.Signal {
 		return ir.SignalTraces
 	}
 	return ""
-}
-
-// widgetSignal maps a dashboard widget type to the signal its query reads.
-func widgetSignal(widgetType string) ir.Signal {
-	switch widgetType {
-	case "metric", "query_value", "timeseries", "toplist":
-		return ir.SignalMetrics
-	case "log_stream":
-		return ir.SignalLogs
-	}
-	return ""
-}
-
-// sloSignal maps an SLO indicator type to the signal its query reads.
-func sloSignal(indicatorType string) ir.Signal {
-	switch indicatorType {
-	case "metric", "monitor":
-		return ir.SignalMetrics
-	case "log":
-		return ir.SignalLogs
-	}
-	return ""
-}
-
-// Test functions for the Datadog client
-func (c *Client) TestListMonitors(ctx context.Context) ([]Monitor, error) {
-	return c.listMonitors(ctx)
-}
-
-func (c *Client) TestListDashboards(ctx context.Context) ([]Dashboard, error) {
-	return c.listDashboards(ctx)
-}
-
-func (c *Client) TestListSLOs(ctx context.Context) ([]SLO, error) {
-	return c.listSLOs(ctx)
 }

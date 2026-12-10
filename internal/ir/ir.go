@@ -120,16 +120,100 @@ type Query struct {
 	Expr     *Expr  `json:"expr,omitempty"`
 }
 
+// PanelType is the kind of a dashboard panel, independent of any vendor.
+type PanelType string
+
+// Panel types. See docs/design/dashboards.md.
+const (
+	PanelTimeseries   PanelType = "timeseries"
+	PanelStat         PanelType = "stat"
+	PanelTable        PanelType = "table"
+	PanelToplist      PanelType = "toplist"
+	PanelHeatmap      PanelType = "heatmap"
+	PanelDistribution PanelType = "distribution"
+	PanelText         PanelType = "text"
+	PanelGroup        PanelType = "group"
+	PanelUnsupported  PanelType = "unsupported"
+)
+
+// PanelQuery is one named query of a panel. Formulas refer to it by Name.
+type PanelQuery struct {
+	Name  string `json:"name"`
+	Query Query  `json:"query"`
+}
+
+// Layout is a panel's position in the vendor's grid. GridWidth is the
+// number of columns of that grid, so writers can rescale.
+type Layout struct {
+	X         int `json:"x"`
+	Y         int `json:"y"`
+	Width     int `json:"width"`
+	Height    int `json:"height"`
+	GridWidth int `json:"gridWidth"`
+}
+
+// Panel is one visual element of a dashboard.
+type Panel struct {
+	Title    string       `json:"title,omitempty"`
+	Type     PanelType    `json:"type"`
+	Source   string       `json:"source,omitempty"` // the vendor's widget type
+	Queries  []PanelQuery `json:"queries,omitempty"`
+	Formulas []string     `json:"formulas,omitempty"` // empty: show every query
+	Unit     string       `json:"unit,omitempty"`
+	Text     string       `json:"text,omitempty"`
+	Layout   *Layout      `json:"layout,omitempty"`
+	Panels   []Panel      `json:"panels,omitempty"` // children of a group
+	Grade    Grade        `json:"grade,omitempty"`
+	Notes    []Note       `json:"notes,omitempty"`
+}
+
+// Variable is a dashboard template variable. Label is the label (tag) it
+// filters on.
+type Variable struct {
+	Name    string   `json:"name"`
+	Label   string   `json:"label,omitempty"`
+	Default string   `json:"default,omitempty"`
+	Values  []string `json:"values,omitempty"`
+}
+
 // Asset is one dashboard, monitor, SLO or notification route.
 type Asset struct {
-	ID      string          `json:"id"`
-	Kind    AssetKind       `json:"kind"`
-	Title   string          `json:"title,omitempty"`
-	Origin  Origin          `json:"origin"`
-	Queries []Query         `json:"queries,omitempty"`
-	Grade   Grade           `json:"grade,omitempty"`
-	Notes   []Note          `json:"notes,omitempty"`
-	Raw     json.RawMessage `json:"raw,omitempty"`
+	ID        string          `json:"id"`
+	Kind      AssetKind       `json:"kind"`
+	Title     string          `json:"title,omitempty"`
+	Origin    Origin          `json:"origin"`
+	Queries   []Query         `json:"queries,omitempty"`
+	Panels    []Panel         `json:"panels,omitempty"`
+	Variables []Variable      `json:"variables,omitempty"`
+	Grade     Grade           `json:"grade,omitempty"`
+	Notes     []Note          `json:"notes,omitempty"`
+	Raw       json.RawMessage `json:"raw,omitempty"`
+}
+
+// validatePanels checks panel types, grades and formula references.
+func validatePanels(assetID string, panels []Panel, path string) error {
+	for i, p := range panels {
+		where := fmt.Sprintf("%s%d", path, i+1)
+		switch p.Type {
+		case PanelTimeseries, PanelStat, PanelTable, PanelToplist, PanelHeatmap, PanelDistribution, PanelText, PanelGroup, PanelUnsupported:
+		default:
+			return fmt.Errorf("ir: asset %s: panel %s: unknown type %q", assetID, where, p.Type)
+		}
+		if p.Grade != "" && !p.Grade.Valid() {
+			return fmt.Errorf("ir: asset %s: panel %s: unknown grade %q", assetID, where, p.Grade)
+		}
+		names := map[string]bool{}
+		for _, q := range p.Queries {
+			if q.Name == "" || names[q.Name] {
+				return fmt.Errorf("ir: asset %s: panel %s: query names must be set and unique", assetID, where)
+			}
+			names[q.Name] = true
+		}
+		if err := validatePanels(assetID, p.Panels, where+"."); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // Validate checks structure only, so it also accepts freshly extracted,
@@ -147,7 +231,10 @@ func (a Asset) Validate() error {
 	if a.Grade != "" && !a.Grade.Valid() {
 		return fmt.Errorf("ir: asset %s: unknown grade %q", a.ID, a.Grade)
 	}
-	return nil
+	if len(a.Panels) > 0 && a.Kind != KindDashboard {
+		return fmt.Errorf("ir: asset %s: only dashboards have panels", a.ID)
+	}
+	return validatePanels(a.ID, a.Panels, "")
 }
 
 // ValidateGraded checks a translated asset. It enforces "never translate

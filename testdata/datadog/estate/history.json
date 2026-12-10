@@ -1,0 +1,274 @@
+{
+  "events": [
+    {
+      "alert_type": "warning",
+      "date_happened": 1795298400,
+      "id": 9000000,
+      "monitor_groups": [
+        "host:web-1"
+      ],
+      "monitor_id": 300001,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300001"
+      ],
+      "title": "[Warn on {host:web-1}] High CPU on {{host.name}}"
+    },
+    {
+      "alert_type": "error",
+      "date_happened": 1795298700,
+      "id": 9000001,
+      "monitor_groups": [
+        "host:web-1"
+      ],
+      "monitor_id": 300001,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300001"
+      ],
+      "title": "[Triggered on {host:web-1}] High CPU on {{host.name}}"
+    },
+    {
+      "alert_type": "success",
+      "date_happened": 1795300200,
+      "id": 9000002,
+      "monitor_groups": [
+        "host:web-1"
+      ],
+      "monitor_id": 300001,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300001"
+      ],
+      "title": "[Recovered on {host:web-1}] High CPU on {{host.name}}"
+    },
+    {
+      "alert_type": "error",
+      "date_happened": 1795363200,
+      "id": 9000007,
+      "monitor_id": 300002,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300002"
+      ],
+      "title": "[No Data] Low usable memory"
+    },
+    {
+      "alert_type": "error",
+      "date_happened": 1795377600,
+      "id": 9000008,
+      "monitor_id": 300003,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300003"
+      ],
+      "title": "[Triggered] Frontend error rate above 5%"
+    },
+    {
+      "alert_type": "success",
+      "date_happened": 1795378320,
+      "id": 9000009,
+      "monitor_id": 300003,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300003"
+      ],
+      "title": "[Recovered] Frontend error rate above 5%"
+    },
+    {
+      "alert_type": "error",
+      "date_happened": 1795478400,
+      "id": 9000012,
+      "monitor_id": 300004,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300004"
+      ],
+      "title": "[Triggered] Checkout p95 latency"
+    },
+    {
+      "alert_type": "success",
+      "date_happened": 1795479000,
+      "id": 9000013,
+      "monitor_id": 300004,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300004"
+      ],
+      "title": "[Recovered] Checkout p95 latency"
+    },
+    {
+      "alert_type": "error",
+      "date_happened": 1795525200,
+      "id": 9000014,
+      "monitor_id": 300008,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300008"
+      ],
+      "title": "[Triggered] Kafka consumer lag jump"
+    },
+    {
+      "alert_type": "success",
+      "date_happened": 1795525500,
+      "id": 9000015,
+      "monitor_id": 300008,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300008"
+      ],
+      "title": "[Recovered] Kafka consumer lag jump"
+    },
+    {
+      "alert_type": "error",
+      "date_happened": 1795618800,
+      "id": 9000003,
+      "monitor_groups": [
+        "host:web-2"
+      ],
+      "monitor_id": 300001,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300001"
+      ],
+      "title": "[Triggered on {host:web-2}] High CPU on {{host.name}}"
+    },
+    {
+      "alert_type": "success",
+      "date_happened": 1795620000,
+      "id": 9000004,
+      "monitor_groups": [
+        "host:web-2"
+      ],
+      "monitor_id": 300001,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300001"
+      ],
+      "title": "[Recovered on {host:web-2}] High CPU on {{host.name}}"
+    },
+    {
+      "alert_type": "error",
+      "date_happened": 1795726800,
+      "id": 9000016,
+      "monitor_groups": [
+        "service:checkout"
+      ],
+      "monitor_id": 300012,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300012"
+      ],
+      "title": "[Triggered on {service:checkout}] Checkout error logs"
+    },
+    {
+      "alert_type": "success",
+      "date_happened": 1795727700,
+      "id": 9000017,
+      "monitor_groups": [
+        "service:checkout"
+      ],
+      "monitor_id": 300012,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300012"
+      ],
+      "title": "[Recovered on {service:checkout}] Checkout error logs"
+    },
+    {
+      "alert_type": "error",
+      "date_happened": 1795851000,
+      "id": 9000010,
+      "monitor_id": 300003,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300003"
+      ],
+      "title": "[Triggered] Frontend error rate above 5%"
+    },
+    {
+      "alert_type": "success",
+      "date_happened": 1795851600,
+      "id": 9000011,
+      "monitor_id": 300003,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300003"
+      ],
+      "title": "[Recovered] Frontend error rate above 5%"
+    },
+    {
+      "alert_type": "error",
+      "date_happened": 1795946400,
+      "id": 9000018,
+      "monitor_id": 300022,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300022"
+      ],
+      "title": "[Triggered] Accounting queue backlog"
+    },
+    {
+      "alert_type": "success",
+      "date_happened": 1795948200,
+      "id": 9000019,
+      "monitor_id": 300022,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300022"
+      ],
+      "title": "[Recovered] Accounting queue backlog"
+    },
+    {
+      "alert_type": "warning",
+      "date_happened": 1796004000,
+      "id": 9000005,
+      "monitor_groups": [
+        "host:web-1"
+      ],
+      "monitor_id": 300001,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300001"
+      ],
+      "title": "[Warn on {host:web-1}] High CPU on {{host.name}}"
+    },
+    {
+      "alert_type": "success",
+      "date_happened": 1796004900,
+      "id": 9000006,
+      "monitor_groups": [
+        "host:web-1"
+      ],
+      "monitor_id": 300001,
+      "source_type_name": "Monitor Alert",
+      "tags": [
+        "monitor",
+        "monitor_id:300001"
+      ],
+      "title": "[Recovered on {host:web-1}] High CPU on {{host.name}}"
+    }
+  ],
+  "from": "2026-11-20T12:00:00Z",
+  "request": "GET /api/v1/events?sources=alert&unaggregated=true",
+  "to": "2026-12-04T12:00:00Z"
+}

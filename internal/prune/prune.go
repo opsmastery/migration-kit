@@ -34,18 +34,50 @@ func parseTime(s string) (time.Time, error) {
 
 // ReadUsageCSV reads rows of "asset_id,last_used" with a header line. An empty
 // last_used means no use was observed. When an id repeats, the latest time wins.
-func ReadUsageCSV(r io.Reader) (Usage, error) {
+func ReadUsageCSV(r io.Reader) (Usage, error) { return ReadUsage(r, "") }
+
+// ReadUsage reads a usage export in either layout:
+//
+//	asset_id,last_used               ids as opsmk writes them (datadog-dashboard-abc)
+//	kind,id,last_used[,source]       vendor ids, as audit-trail exports list them
+//
+// The second layout needs vendor to build opsmk asset ids
+// ("<vendor>-<kind>-<id>"). Extra columns are ignored. An empty last_used
+// means no use was observed; when an id repeats, the latest time wins.
+func ReadUsage(r io.Reader, vendor string) (Usage, error) {
 	cr := csv.NewReader(r)
-	cr.FieldsPerRecord = 2
+	cr.FieldsPerRecord = -1
 	head, err := cr.Read()
 	if err != nil {
 		return nil, fmt.Errorf("prune: reading header: %w", err)
 	}
-	if strings.TrimSpace(head[0]) != "asset_id" || strings.TrimSpace(head[1]) != "last_used" {
-		return nil, errors.New(`prune: header must be "asset_id,last_used"`)
+	col := map[string]int{}
+	for i, h := range head {
+		col[strings.ToLower(strings.TrimSpace(h))] = i
+	}
+	_, hasAsset := col["asset_id"]
+	_, hasKind := col["kind"]
+	_, hasID := col["id"]
+	_, hasLast := col["last_used"]
+	switch {
+	case !hasLast:
+		return nil, errors.New(`prune: header needs a "last_used" column`)
+	case hasAsset:
+	case hasKind && hasID:
+		if vendor == "" {
+			return nil, errors.New("prune: a kind,id usage file needs the snapshot's vendor")
+		}
+	default:
+		return nil, errors.New(`prune: header must be "asset_id,last_used" or "kind,id,last_used"`)
+	}
+	need := col["last_used"]
+	for _, c := range []string{"asset_id", "kind", "id"} {
+		if i, ok := col[c]; ok && i > need {
+			need = i
+		}
 	}
 	u := Usage{}
-	for {
+	for line := 2; ; line++ {
 		rec, err := cr.Read()
 		if errors.Is(err, io.EOF) {
 			return u, nil
@@ -53,12 +85,29 @@ func ReadUsageCSV(r io.Reader) (Usage, error) {
 		if err != nil {
 			return nil, fmt.Errorf("prune: %w", err)
 		}
-		id := strings.TrimSpace(rec[0])
+		if len(rec) <= need {
+			return nil, fmt.Errorf("prune: line %d has %d fields, want at least %d", line, len(rec), need+1)
+		}
+		get := func(name string) string {
+			i := col[name]
+			if i >= len(rec) {
+				return ""
+			}
+			return strings.TrimSpace(rec[i])
+		}
+		id := get("asset_id")
+		if !hasAsset {
+			kind, vid := get("kind"), get("id")
+			if kind == "" || vid == "" {
+				return nil, fmt.Errorf("prune: line %d: empty kind or id", line)
+			}
+			id = vendor + "-" + kind + "-" + vid
+		}
 		if id == "" {
 			return nil, errors.New("prune: row with empty asset_id")
 		}
 		var t time.Time
-		if s := strings.TrimSpace(rec[1]); s != "" {
+		if s := get("last_used"); s != "" {
 			if t, err = parseTime(s); err != nil {
 				return nil, err
 			}

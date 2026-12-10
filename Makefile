@@ -1,6 +1,6 @@
 # Makefile for Observability Migration Kit
 
-.PHONY: all build test vet lint guard spec-check ci clean integration-test datadog-test demo check-go ci-check
+.PHONY: all build test vet lint guard spec-check ci clean dashboards-lint integration-test datadog-test demo check-go ci-check
 
 # Default target
 all: ci
@@ -31,6 +31,23 @@ vet:
 # Run lint
 lint:
 	golangci-lint run ./...
+
+# Translate the dashboard corpus and lint the Perses output with percli and
+# the pinned plugin schemas (needs network on first run; not part of ci)
+dashboards-lint:
+	rm -rf .cache/dashboards-out
+	SOURCE_DATE_EPOCH=0 go run ./cmd/opsmk translate -i testdata/datadog/dashboards-snapshot.json -o .cache/dashboards-out
+	bash scripts/lint-dashboards.sh .cache/dashboards-out
+
+# Lab stack (see lab/README.md); LAB_ENV picks the env file
+lab-up:
+	bash lab/lab.sh up
+
+lab-down:
+	bash lab/lab.sh down
+
+lab-verify:
+	bash lab/lab.sh verify
 
 # Clean build artifacts
 clean:

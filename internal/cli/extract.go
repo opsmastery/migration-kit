@@ -21,7 +21,9 @@ func extractCmd() *cobra.Command {
 It is read-only and requires customer-authorized credentials.
 
 Credentials are read from the environment, never from flags:
-  datadog: DATADOG_API_KEY and DATADOG_APP_KEY`,
+  datadog: DATADOG_API_KEY and DATADOG_APP_KEY, and optionally DD_SITE
+           (or DATADOG_SITE) for a site other than datadoghq.com,
+           for example datadoghq.eu or us5.datadoghq.com`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return extractRun(cmd.Context(), sourceName, output, cmd.OutOrStdout())
@@ -51,7 +53,15 @@ func extractDatadog(ctx context.Context, output string, out io.Writer) error {
 		return fmt.Errorf("DATADOG_APP_KEY environment variable is required")
 	}
 
-	snapshot, err := datadog.NewClient(apiKey, appKey).Snapshot(ctx)
+	site := os.Getenv("DD_SITE")
+	if site == "" {
+		site = os.Getenv("DATADOG_SITE")
+	}
+	client, err := datadog.NewClientForSite(apiKey, appKey, site)
+	if err != nil {
+		return err
+	}
+	snapshot, err := client.Snapshot(ctx)
 	if err != nil {
 		return fmt.Errorf("extract from Datadog: %w", err)
 	}

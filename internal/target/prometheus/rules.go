@@ -31,13 +31,16 @@ type Result struct {
 	Assets []ir.Asset
 	// Manual holds the assets graded manual; they have no rule.
 	Manual []ir.Asset
+	// Exprs maps the ID of each translated asset to its critical rule's
+	// PromQL expression. Manual assets have no entry.
+	Exprs map[string]string
 }
 
 // WriteRules translates Datadog monitor assets into one Prometheus alerting
 // rule group. Monitors that cannot be translated safely get no rule; they are
 // listed as comments at the top of the file and returned in Result.Manual.
 func WriteRules(assets []ir.Asset, opts Options) (Result, error) {
-	var res Result
+	res := Result{Exprs: map[string]string{}}
 	group := ruleGroup{Name: GroupName, Rules: []rule{}}
 	for _, a := range assets {
 		if a.Kind != ir.KindMonitor {
@@ -53,6 +56,9 @@ func WriteRules(assets []ir.Asset, opts Options) (Result, error) {
 		res.Assets = append(res.Assets, out)
 		if out.Grade == ir.GradeManual {
 			res.Manual = append(res.Manual, out)
+		}
+		if len(rules) > 0 {
+			res.Exprs[out.ID] = rules[0].Expr
 		}
 		group.Rules = append(group.Rules, rules...)
 	}
@@ -127,6 +133,10 @@ func writeMonitor(a ir.Asset, opts Options) (ir.Asset, []rule, error) {
 		t.note(NoteNoDataNotTranslated, "The monitor alerts on missing data; no absent() rule was written, so missing data will not alert.")
 	}
 
+	if strings.Contains(a.Title, "{{") {
+		t.note(NoteTemplateVarsLiteral, "The monitor name uses Datadog template variables; they are kept as literal text in the alert summary, not filled in per series.")
+	}
+
 	writerGrade := t.grade()
 	out.Notes = append(out.Notes, t.notes...)
 	out.Grade = writerGrade
@@ -163,7 +173,7 @@ func writeMonitor(a ir.Asset, opts Options) (ir.Asset, []rule, error) {
 				"opsmk_grade":     string(out.Grade),
 			},
 			Annotations: map[string]string{
-				"summary":     a.Title,
+				"summary":     escapeTemplate(a.Title),
 				"opsmk_notes": strings.Join(noteCodes(out.Notes), ","),
 			},
 		})
@@ -292,10 +302,20 @@ func render(f ruleFile, manual []ir.Asset) ([]byte, error) {
 	return buf.Bytes(), nil
 }
 
+// templateEscaper makes text literal inside a Prometheus annotation, which is
+// a Go text/template: "{{" and "}}" become template actions that print them.
+// strings.Replacer does not rescan its output, so the actions stay intact.
+var templateEscaper = strings.NewReplacer("{{", `{{"{{"}}`, "}}", `{{"}}"}}`)
+
+func escapeTemplate(s string) string { return templateEscaper.Replace(s) }
+
 // oneLine keeps comment text on a single line.
 func oneLine(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
+
+// ParsePromQL parses a PromQL expression with the default function set.
+func ParsePromQL(expr string) (parser.Expr, error) { return promParser.ParseExpr(expr) }
 
 // ParseRuleFile parses and validates a Prometheus rule file with the
 // default PromQL function set and legacy name validation.

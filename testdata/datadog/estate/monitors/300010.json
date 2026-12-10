@@ -1,0 +1,22 @@
+{
+  "created": "2025-03-01T00:00:00Z",
+  "id": 300010,
+  "message": "{{device.name}} on {{host.name}} is {{value}} full. @ops@example.com",
+  "modified": "2026-01-15T00:00:00Z",
+  "name": "Disk almost full",
+  "options": {
+    "notify_no_data": false,
+    "thresholds": {
+      "critical": 0.9,
+      "warning": 0.8
+    }
+  },
+  "overall_state": "OK",
+  "overall_state_modified": "2026-11-28T00:00:00Z",
+  "priority": null,
+  "query": "max(last_5m):max:system.disk.in_use{env:prod} by {host,device} > 0.9",
+  "tags": [
+    "team:platform"
+  ],
+  "type": "metric alert"
+}

@@ -1,0 +1,21 @@
+{
+  "created": "2025-03-01T00:00:00Z",
+  "id": 300021,
+  "message": "",
+  "modified": "2026-01-15T00:00:00Z",
+  "name": "Checkout SLO burn",
+  "options": {
+    "notify_no_data": false,
+    "thresholds": {
+      "critical": 14.4
+    }
+  },
+  "overall_state": "OK",
+  "overall_state_modified": "2026-11-28T00:00:00Z",
+  "priority": null,
+  "query": "burn_rate(\"a1b2c3d4e5f60718293a4b5c6d7e8f90\").over(\"30d\").long_window(\"1h\").short_window(\"5m\") > 14.4",
+  "tags": [
+    "team:checkout"
+  ],
+  "type": "slo alert"
+}

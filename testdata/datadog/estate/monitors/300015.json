@@ -1,0 +1,21 @@
+{
+  "created": "2025-03-01T00:00:00Z",
+  "id": 300015,
+  "message": "",
+  "modified": "2026-01-15T00:00:00Z",
+  "name": "Slow page loads",
+  "options": {
+    "notify_no_data": false,
+    "thresholds": {
+      "critical": 50
+    }
+  },
+  "overall_state": "OK",
+  "overall_state_modified": "2026-11-28T00:00:00Z",
+  "priority": null,
+  "query": "rum(\"@type:view @view.loading_time:>3s\").rollup(\"count\").last(\"5m\") > 50",
+  "tags": [
+    "team:web"
+  ],
+  "type": "rum alert"
+}

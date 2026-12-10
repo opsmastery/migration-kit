@@ -1,0 +1,24 @@
+{
+  "created": "2025-03-01T00:00:00Z",
+  "id": 300011,
+  "message": "@slack-platform-alerts",
+  "modified": "2026-01-15T00:00:00Z",
+  "name": "Pod restart loop",
+  "options": {
+    "notify_no_data": false,
+    "silenced": {
+      "pod_name:loadgen": null
+    },
+    "thresholds": {
+      "critical": 5
+    }
+  },
+  "overall_state": "Warn",
+  "overall_state_modified": "2026-12-02T03:00:00Z",
+  "priority": null,
+  "query": "max(last_10m):sum:kubernetes.containers.restarts{kube_namespace:otel-demo} by {pod_name} > 5",
+  "tags": [
+    "team:platform"
+  ],
+  "type": "query alert"
+}

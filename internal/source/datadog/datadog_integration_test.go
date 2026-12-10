@@ -22,7 +22,10 @@ func TestIntegrationClientSnapshot(t *testing.T) {
 		t.Skip("DATADOG_API_KEY and DATADOG_APP_KEY environment variables required for integration test")
 	}
 
-	client := NewClient(apiKey, appKey)
+	client, err := NewClientForSite(apiKey, appKey, os.Getenv("DD_SITE"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
 
 	snapshot, err := client.Snapshot(ctx)
@@ -40,17 +43,19 @@ func TestIntegrationClientSnapshot(t *testing.T) {
 	} else {
 		t.Logf("Successfully extracted %d assets from Datadog", len(snapshot.Assets))
 
-		// Validate some basic asset structure
-		for _, asset := range snapshot.Assets {
-			if err := asset.Validate(); err != nil {
-				t.Errorf("Invalid asset %s: %v", asset.ID, err)
-			}
-
-			// All assets should have at least one query or be retired
-			if asset.Grade == "" {
-				t.Errorf("Asset %s has no grade", asset.ID)
-			}
+		if err := snapshot.Validate(); err != nil {
+			t.Errorf("snapshot does not validate: %v", err)
 		}
+		// Every asset must be graded and explained (never translate silently).
+		counts := map[string]int{}
+		for _, asset := range snapshot.Assets {
+			if err := asset.ValidateGraded(); err != nil {
+				t.Errorf("asset %s: %v", asset.ID, err)
+			}
+			counts[string(asset.Kind)+"/"+string(asset.Grade)]++
+		}
+		// Counts and note codes only: no names, queries or values are logged.
+		t.Logf("assets by kind/grade: %v", counts)
 	}
 }
 
@@ -68,7 +73,7 @@ func TestIntegrationMonitorToAsset(t *testing.T) {
 
 	// Test with a simple monitor structure
 	monitor := Monitor{
-		ID:    "test-monitor",
+		ID:    4242,
 		Name:  "Integration Test Monitor",
 		Type:  "metric alert",
 		Query: "avg(last_1h):sum:system.cpu.user{host:host1} > 80",
@@ -79,8 +84,8 @@ func TestIntegrationMonitorToAsset(t *testing.T) {
 		t.Fatalf("monitorToAsset failed: %v", err)
 	}
 
-	if asset.ID != "datadog-monitor-test-monitor" {
-		t.Errorf("Expected ID 'datadog-monitor-test-monitor', got '%s'", asset.ID)
+	if asset.ID != "datadog-monitor-4242" {
+		t.Errorf("Expected ID 'datadog-monitor-4242', got '%s'", asset.ID)
 	}
 
 	if asset.Kind != ir.KindMonitor {

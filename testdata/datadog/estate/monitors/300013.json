@@ -1,0 +1,21 @@
+{
+  "created": "2025-03-01T00:00:00Z",
+  "id": 300013,
+  "message": "@pagerduty-payments",
+  "modified": "2026-01-15T00:00:00Z",
+  "name": "Payment timeouts",
+  "options": {
+    "notify_no_data": true,
+    "thresholds": {
+      "critical": 10
+    }
+  },
+  "overall_state": "OK",
+  "overall_state_modified": "2026-11-28T00:00:00Z",
+  "priority": null,
+  "query": "logs(\"service:payment \\\"timeout\\\"\").index(\"main\").rollup(\"count\").last(\"15m\") > 10",
+  "tags": [
+    "team:payments"
+  ],
+  "type": "log alert"
+}

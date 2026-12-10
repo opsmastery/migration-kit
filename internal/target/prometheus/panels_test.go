@@ -1,0 +1,72 @@
+package prometheus
+
+import (
+	"testing"
+
+	"github.com/opsmastery/migration-kit/internal/ir"
+	"github.com/opsmastery/migration-kit/internal/lang"
+)
+
+func pq(t *testing.T, name, text string) ir.PanelQuery {
+	t.Helper()
+	e, err := lang.ParseDatadogQuery(text)
+	if err != nil {
+		t.Fatalf("%s: %v", text, err)
+	}
+	return ir.PanelQuery{Name: name, Query: ir.Query{Language: "datadog-query", Text: text, Signal: ir.SignalMetrics, Expr: e}}
+}
+
+func TestTranslatePanel(t *testing.T) {
+	// Classic multi-query panel: one target per query.
+	r := TranslatePanel(ir.Panel{Type: ir.PanelTimeseries, Grade: ir.GradeApproximate, Queries: []ir.PanelQuery{
+		pq(t, "q1", "avg:system.load.1{env:$env} by {host}"),
+		pq(t, "q2", "sum:http.requests{*}.as_rate()"),
+	}}, Options{})
+	if r.Grade != ir.GradeApproximate || len(r.Targets) != 2 {
+		t.Fatalf("%+v", r)
+	}
+	if want := `avg by (host) (system_load_1{env=~"$env"})`; r.Targets[0].Expr != want {
+		t.Errorf("q1 = %s, want %s", r.Targets[0].Expr, want)
+	}
+	if !hasCode(r.Notes, NoteTemplateVariable) {
+		t.Errorf("notes %v lack %s", r.Notes, NoteTemplateVariable)
+	}
+
+	// Formula panel: one target per formula, queries hidden.
+	r = TranslatePanel(ir.Panel{Type: ir.PanelTimeseries, Grade: ir.GradeApproximate, Queries: []ir.PanelQuery{
+		pq(t, "a", "sum:errors{*}.as_count()"), pq(t, "b", "sum:hits{*}.as_count()"),
+	}, Formulas: []string{"100 * a / b"}}, Options{})
+	if r.Grade != ir.GradeApproximate || len(r.Targets) != 1 || r.Targets[0].Ref != "f1" {
+		t.Fatalf("%+v", r)
+	}
+	if want := `100 * sum(increase(errors[1m])) / sum(increase(hits[1m]))`; r.Targets[0].Expr != want {
+		t.Errorf("formula = %s, want %s", r.Targets[0].Expr, want)
+	}
+
+	// A query the writer cannot translate makes the panel manual with a note.
+	r = TranslatePanel(ir.Panel{Type: ir.PanelTimeseries, Grade: ir.GradeApproximate, Queries: []ir.PanelQuery{
+		pq(t, "q1", "anomalies(sum:orders{*}, 'basic', 2)"),
+	}}, Options{})
+	if r.Grade != ir.GradeManual || len(r.Targets) != 0 || !hasCode(r.Notes, NotePanelQueryFailed) {
+		t.Errorf("anomalies: %+v", r)
+	}
+
+	if r := TranslatePanel(ir.Panel{Type: ir.PanelText, Text: "hi"}, Options{}); r.Grade != ir.GradeExact {
+		t.Errorf("text: %+v", r)
+	}
+	if r := TranslatePanel(ir.Panel{Type: ir.PanelUnsupported, Source: "iframe"}, Options{}); r.Grade != ir.GradeManual || len(r.Notes) == 0 {
+		t.Errorf("unsupported: %+v", r)
+	}
+	if r := TranslatePanel(ir.Panel{Type: ir.PanelTimeseries, Grade: ir.GradeApproximate, Queries: []ir.PanelQuery{pq(t, "a", "sum:x{*}")}, Formulas: []string{"a + c"}}, Options{}); r.Grade != ir.GradeManual {
+		t.Errorf("bad formula: %+v", r)
+	}
+}
+
+func hasCode(ns []ir.Note, code string) bool {
+	for _, n := range ns {
+		if n.Code == code {
+			return true
+		}
+	}
+	return false
+}
