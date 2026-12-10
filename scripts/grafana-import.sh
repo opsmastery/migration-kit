@@ -11,13 +11,20 @@ url="${GRAFANA:-http://127.0.0.1:13000}"
 auth="${GRAFANA_AUTH:-admin:admin}"
 folder="opsmk-import-check"
 
+shopt -s nullglob
+dashboards=("$out"/grafana/*.json)
+if [ ${#dashboards[@]} -eq 0 ]; then
+  echo "grafana-import: no $out/grafana/*.json; run opsmk translate with --dashboards grafana or both" >&2
+  exit 1
+fi
+
 api() { curl -fsS -u "$auth" -H 'Content-Type: application/json' "$@"; }
 
 # One folder for the check, so the dashboards are easy to find and remove.
 api -X POST "$url/api/folders" -d "{\"uid\":\"$folder\",\"title\":\"opsmk import check\"}" >/dev/null 2>&1 || true
 
 n=0 fail=0
-for f in "$out"/grafana/*.json; do
+for f in "${dashboards[@]}"; do
   uid=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["uid"])' "$f")
   body=$(python3 -c 'import json,sys; print(json.dumps({"dashboard": json.load(open(sys.argv[1])), "folderUid": sys.argv[2], "overwrite": True}))' "$f" "$folder")
   if ! resp=$(api -X POST "$url/api/dashboards/db" -d "$body" 2>&1); then

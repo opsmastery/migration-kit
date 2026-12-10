@@ -187,35 +187,58 @@ func TestTranslateRemovesRetiredOutputs(t *testing.T) {
 	}
 }
 
-// The default writes Perses only; going back from "both" removes the
-// Grafana files the earlier run wrote.
+// The default writes Perses only. A folder an earlier run filled with
+// Grafana dashboards keeps its formats unless --dashboards says otherwise,
+// so upgrading does not delete them; an explicit format removes the other.
 func TestTranslateDashboardsFlag(t *testing.T) {
-	out := t.TempDir()
 	in := filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json")
-	run := func(args ...string) {
+	run := func(out string, args ...string) string {
 		root := NewRoot()
-		root.SetOut(&bytes.Buffer{})
+		var stdout bytes.Buffer
+		root.SetOut(&stdout)
+		root.SetErr(&bytes.Buffer{})
 		root.SetArgs(append([]string{"translate", "-i", in, "-o", out}, args...))
 		if err := root.Execute(); err != nil {
 			t.Fatal(err)
 		}
+		return stdout.String()
 	}
-	count := func(dir string) int {
+	count := func(out, dir string) int {
 		files, _ := filepath.Glob(filepath.Join(out, dir, "*.json"))
 		return len(files)
 	}
-	run("--dashboards", "both")
-	if count("perses") == 0 || count("grafana") != count("perses") {
-		t.Fatalf("both: %d perses, %d grafana", count("perses"), count("grafana"))
+
+	fresh := t.TempDir()
+	run(fresh)
+	if count(fresh, "perses") == 0 || count(fresh, "grafana") != 0 {
+		t.Errorf("default: %d perses, %d grafana", count(fresh, "perses"), count(fresh, "grafana"))
 	}
-	run()
-	if count("perses") == 0 || count("grafana") != 0 {
-		t.Errorf("default after both: %d perses, %d grafana", count("perses"), count("grafana"))
+
+	both := t.TempDir()
+	run(both, "--dashboards", "both")
+	n := count(both, "perses")
+	if n == 0 || count(both, "grafana") != n {
+		t.Fatalf("both: %d perses, %d grafana", n, count(both, "grafana"))
 	}
+	if msg := run(both); !strings.Contains(msg, "Dashboards: both") || count(both, "grafana") != n {
+		t.Errorf("default after both: %d grafana files, output %q", count(both, "grafana"), msg)
+	}
+	run(both, "--dashboards", "perses")
+	if count(both, "perses") != n || count(both, "grafana") != 0 {
+		t.Errorf("perses after both: %d perses, %d grafana", count(both, "perses"), count(both, "grafana"))
+	}
+
+	grafanaOnly := t.TempDir()
+	run(grafanaOnly, "--dashboards", "grafana")
+	run(grafanaOnly)
+	if count(grafanaOnly, "perses") != 0 || count(grafanaOnly, "grafana") == 0 {
+		t.Errorf("default after grafana: %d perses, %d grafana", count(grafanaOnly, "perses"), count(grafanaOnly, "grafana"))
+	}
+
 	root := NewRoot()
 	root.SetOut(&bytes.Buffer{})
 	root.SetErr(&bytes.Buffer{})
-	root.SetArgs([]string{"translate", "-i", in, "-o", out, "--dashboards", "pdf"})
+	root.SetArgs([]string{"translate", "-i", in, "-o", t.TempDir(), "--dashboards", "pdf"})
 	if err := root.Execute(); err == nil {
 		t.Error("--dashboards pdf was accepted")
 	}

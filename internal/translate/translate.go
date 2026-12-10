@@ -172,15 +172,21 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 		if err != nil {
 			return Output{}, fmt.Errorf("translate: %w", err)
 		}
-		// The Perses rendering also names the files of both formats.
-		p, err := perses.Render(tr, perses.Options{Project: opts.PersesProject})
-		if err != nil {
-			return Output{}, fmt.Errorf("translate: %w", err)
+		// Both formats use the Perses resource name for their file, so a
+		// dashboard's files match, and only the formats asked for render.
+		name := perses.Name(tr.Asset)
+		if prev, dup := files[name]; dup {
+			return Output{}, fmt.Errorf("translate: dashboards %s and %s map to the same file name %s", prev, a.ID, name)
 		}
+		files[name] = a.ID
 		d := Dashboard{Asset: tr.Asset}
 		var written []string
 		if writePerses {
-			d.Perses, d.PersesFile = p.JSON, "perses/"+p.Name+".json"
+			p, err := perses.Render(tr, perses.Options{Project: opts.PersesProject})
+			if err != nil {
+				return Output{}, fmt.Errorf("translate: %w", err)
+			}
+			d.Perses, d.PersesFile = p.JSON, "perses/"+name+".json"
 			written = append(written, d.PersesFile)
 		}
 		if writeGrafana {
@@ -188,13 +194,9 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 			if err != nil {
 				return Output{}, fmt.Errorf("translate: %w", err)
 			}
-			d.Grafana, d.GrafanaFile = g.JSON, "grafana/"+p.Name+".json"
+			d.Grafana, d.GrafanaFile = g.JSON, "grafana/"+name+".json"
 			written = append(written, d.GrafanaFile)
 		}
-		if prev, dup := files[p.Name]; dup {
-			return Output{}, fmt.Errorf("translate: dashboards %s and %s map to the same file name %s", prev, a.ID, p.Name)
-		}
-		files[p.Name] = a.ID
 		dashOut = append(dashOut, d)
 		assets = append(assets, tr.Asset)
 		translations[a.ID] = strings.Join(written, ", ")

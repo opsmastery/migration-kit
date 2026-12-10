@@ -13,5 +13,5 @@ The spec left one question open: should translated dashboards default to Perses 
 ## Consequences
 
 - A migration repo holds one dashboard format unless it asks for two. `opsmk check` validates whichever of `perses/` and `grafana/` is present.
-- Re-running translate with a different format removes the files of the format no longer written, as it removes any other stale output it generated.
+- Without `--dashboards`, a folder that an earlier run filled with Grafana dashboards keeps the formats it holds, and translate says so. Upgrading opsmk therefore never deletes a migration repo's Grafana dashboards. An explicit `--dashboards` that drops a format removes that format's files, as translate removes any other stale output it generated.
 - Grafana users add `--dashboards grafana`. Perses can also import Grafana JSON, so a team can change its mind later without re-extracting.

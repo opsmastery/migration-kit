@@ -90,7 +90,7 @@ time; set SOURCE_DATE_EPOCH to fix it.`,
 	fl.StringVar(&f.strategy, "strategy", string(mapping.UnderscoreEscapingWithSuffixes),
 		"the backend's OTLP translation strategy (otlp.translation_strategy): UnderscoreEscapingWithSuffixes, UnderscoreEscapingWithoutSuffixes, NoUTF8EscapingWithSuffixes or NoTranslation")
 	fl.DurationVar(&f.step, "step", time.Minute, "PromQL subquery step and default range")
-	fl.StringVar(&f.dashboards, "dashboards", translate.DashboardsPerses, "dashboard format to write: perses, grafana or both")
+	fl.StringVar(&f.dashboards, "dashboards", "", "dashboard format to write: perses, grafana or both (default perses, or the formats the output folder already holds)")
 	cmd.MarkFlagsMutuallyExclusive("mappings", "no-mappings")
 	return cmd
 }
@@ -109,11 +109,18 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		return err
 	}
 
+	dashboards, kept, err := dashboardFormat(f.dashboards, f.out)
+	if err != nil {
+		return err
+	}
+	if kept {
+		_, _ = fmt.Fprintf(stdout, "Dashboards: %s, the format(s) %s already holds; pass --dashboards to change it.\n", dashboards, f.out)
+	}
 	out, err := translate.Run(snap, translate.Options{
 		Mappings:    set,
 		Strategy:    mapping.Strategy(f.strategy),
 		Step:        f.step,
-		Dashboards:  f.dashboards,
+		Dashboards:  dashboards,
 		GeneratedAt: generatedAt,
 		ToolVersion: version,
 	})
@@ -250,6 +257,39 @@ func writeFile(path string, data []byte) error {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil
+}
+
+// dashboardFormat resolves --dashboards. Without it, a folder that an
+// earlier run filled with Grafana dashboards keeps the formats it holds, so
+// upgrading opsmk does not delete them; otherwise Perses (ADR 0008). kept
+// says the format came from the folder.
+func dashboardFormat(flag, out string) (format string, kept bool, err error) {
+	if flag != "" {
+		return flag, false, nil
+	}
+	data, err := os.ReadFile(filepath.Join(out, manifestFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return translate.DashboardsPerses, false, nil
+	}
+	if err != nil {
+		return "", false, err
+	}
+	var prev []string
+	if err := json.Unmarshal(data, &prev); err != nil {
+		return "", false, fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
+	}
+	var hasPerses, hasGrafana bool
+	for _, p := range prev {
+		hasPerses = hasPerses || strings.HasPrefix(p, "perses/")
+		hasGrafana = hasGrafana || strings.HasPrefix(p, "grafana/")
+	}
+	switch {
+	case hasGrafana && hasPerses:
+		return translate.DashboardsBoth, true, nil
+	case hasGrafana:
+		return translate.DashboardsGrafana, true, nil
+	}
+	return translate.DashboardsPerses, false, nil
 }
 
 // generatedDirs are the output folders translate writes into; a manifest
