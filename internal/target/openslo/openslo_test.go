@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 
@@ -195,5 +196,48 @@ func TestName(t *testing.T) {
 	}
 	if got := dnsName(strings.Repeat("x", 70) + "-"); len(got) > 63 || strings.HasSuffix(got, "-") {
 		t.Errorf("dnsName too long or trailing dash: %q", got)
+	}
+}
+
+// Long and non-ASCII titles stay within OpenSLO's 63-character display
+// name, keep the window, and stay valid UTF-8 (not !!binary).
+func TestLongTitles(t *testing.T) {
+	raw := `{"type":"metric","tags":["service:api"],"thresholds":[{"target":99,"timeframe":"7d"},{"target":99,"timeframe":"30d"}]}`
+	for _, title := range []string{
+		"[payments] checkout API request success rate for EU customers and partners",
+		strings.Repeat("日本語のサービス", 20),
+		strings.Repeat("a", 116) + "é" + strings.Repeat("b", 10),
+	} {
+		a := slo(t, "abc", "sum:req.ok{service:api}.as_count()", "sum:req.total{service:api}.as_count()", raw)
+		a.Title = title
+		res, err := Translate(a, prometheus.Options{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := map[string]bool{}
+		for _, f := range res.Files {
+			var d doc
+			if err := yaml.Unmarshal(f.YAML, &d); err != nil {
+				t.Fatal(err)
+			}
+			dn := d.Metadata.DisplayName
+			if n := len([]rune(dn)); n > 63 || !utf8.ValidString(dn) || strings.Contains(string(f.YAML), "!!binary") {
+				t.Errorf("display name %q (%d characters)", dn, n)
+			}
+			if seen[dn] {
+				t.Errorf("windows share display name %q", dn)
+			}
+			seen[dn] = true
+		}
+		oslo(t, res.Files)
+	}
+}
+
+// A long id is cut, never the window, so an SLO's windows keep apart.
+func TestNameKeepsWindow(t *testing.T) {
+	a := ir.Asset{Origin: ir.Origin{Vendor: "datadog", ID: strings.Repeat("f", 80)}}
+	n7, n30 := Name(a, "7d"), Name(a, "30d")
+	if n7 == n30 || len(n7) > 63 || len(n30) > 63 || !strings.HasSuffix(n7, "-7d") || !strings.HasSuffix(n30, "-30d") {
+		t.Errorf("names %q and %q", n7, n30)
 	}
 }

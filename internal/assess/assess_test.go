@@ -112,3 +112,23 @@ func TestRetireWithUsage(t *testing.T) {
 		t.Error("usage without a reference time accepted")
 	}
 }
+
+// A snapshot of SLOs alone is translated: approximate SLOs are review
+// work, manual ones rebuild work.
+func TestSLOsOnly(t *testing.T) {
+	snap := load(t, "slos-snapshot.json")
+	a, err := Run(snap, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Kinds) != 1 || a.Kinds[0].Approximate != 22 || a.Kinds[0].Manual != 1 || a.Kinds[0].NotTranslated != 0 {
+		t.Fatalf("kinds = %+v", a.Kinds)
+	}
+	lines := map[string]int{}
+	for _, l := range a.Effort {
+		lines[l.What] = l.Count
+	}
+	if lines["Review approximate SLOs"] != 22 || lines["Rebuild manual SLOs"] != 1 {
+		t.Errorf("effort = %+v", a.Effort)
+	}
+}

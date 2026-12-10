@@ -292,3 +292,23 @@ func TestRunSLOs(t *testing.T) {
 		t.Error("SLO metrics are missing from the unmapped list")
 	}
 }
+
+// Two SLOs whose ids differ only in case or punctuation would write the
+// same file; that is an error, not a silent overwrite.
+func TestRunSLOFileCollision(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "datadog", "slos-snapshot.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snap ir.Snapshot
+	if err := json.Unmarshal(data, &snap); err != nil {
+		t.Fatal(err)
+	}
+	a, b := snap.Assets[3], snap.Assets[3]
+	a.ID, a.Origin.ID = "datadog-slo-Foo_Bar", "Foo_Bar"
+	b.ID, b.Origin.ID = "datadog-slo-foo-bar", "foo-bar"
+	snap.Assets = []ir.Asset{a, b}
+	if _, err := Run(snap, Options{GeneratedAt: fixed}); err == nil || !strings.Contains(err.Error(), "same file") {
+		t.Errorf("err = %v", err)
+	}
+}

@@ -293,7 +293,7 @@ func Run(snap ir.Snapshot, opts Options) (Assessment, error) {
 
 func hasTranslatable(s ir.Snapshot) bool {
 	for _, a := range s.Assets {
-		if a.Kind == ir.KindMonitor || a.Kind == ir.KindDashboard {
+		if a.Kind == ir.KindMonitor || a.Kind == ir.KindDashboard || a.Kind == ir.KindSLO {
 			return true
 		}
 	}

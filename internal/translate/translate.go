@@ -217,6 +217,7 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 	}
 
 	var sloOut []SLOFile
+	sloFiles := map[string]string{}
 	for _, a := range slos {
 		tr, err := openslo.Translate(a, popts)
 		if err != nil {
@@ -225,6 +226,10 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 		var written []string
 		for _, f := range tr.Files {
 			p := "openslo/" + f.Name + ".yaml"
+			if prev, dup := sloFiles[p]; dup {
+				return Output{}, fmt.Errorf("translate: SLOs %s and %s map to the same file %s", prev, a.ID, p)
+			}
+			sloFiles[p] = a.ID
 			sloOut = append(sloOut, SLOFile{AssetID: a.ID, File: p, YAML: f.YAML})
 			written = append(written, p)
 		}

@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"unicode/utf8"
 
 	"gopkg.in/yaml.v3"
 
@@ -233,9 +234,12 @@ func addUnique(a *ir.Asset, notes []ir.Note) {
 	}
 }
 
-// Name is the resource and file name of an SLO's document for timeframe.
+// Name is the resource and file name of an SLO's document for timeframe:
+// at most 63 characters, always ending in the timeframe (the id part is
+// cut instead), so an SLO's windows never share a name.
 func Name(a ir.Asset, timeframe string) string {
-	return dnsName("opsmk-" + a.Origin.Vendor + "-" + a.Origin.ID + "-" + timeframe)
+	suffix := "-" + dnsName(timeframe)
+	return dnsName(truncate(dnsName("opsmk-"+a.Origin.Vendor+"-"+a.Origin.ID), 63-len(suffix))) + suffix
 }
 
 // dnsName lowercases s and writes anything other than a-z, 0-9 and '-' as
@@ -339,9 +343,9 @@ func sloDoc(a ir.Asset, timeframe, service, field, goodOrBad, total string, targ
 	return doc{
 		APIVersion: "openslo/v1",
 		Kind:       "SLO",
-		Metadata:   metadata{Name: name, DisplayName: short(title + " (" + timeframe + ")")},
+		Metadata:   metadata{Name: name, DisplayName: displayName(title, timeframe)},
 		Spec: spec{
-			Description:     fmt.Sprintf("Translated by opsmk from %s SLO %s (%s). Review it with the fidelity report.", a.Origin.Vendor, a.Origin.ID, a.Origin.URL),
+			Description:     fmt.Sprintf("%s. Translated by opsmk from %s SLO %s (%s). Review it with the fidelity report.", clip(title, 300), a.Origin.Vendor, a.Origin.ID, a.Origin.URL),
 			Service:         dnsName(service),
 			Indicator:       indicator{Metadata: metadata{Name: name}, Spec: indicatorSpec{RatioMetric: rm}},
 			TimeWindow:      []timeWindow{{Duration: timeframe, IsRolling: true}},
@@ -370,11 +374,39 @@ func marshal(d doc) ([]byte, error) {
 	return b.Bytes(), nil
 }
 
+// maxDisplayName is OpenSLO's limit on metadata.displayName (the Go SDK
+// that oslo uses enforces it).
+const maxDisplayName = 63
+
+// displayName is the title with the timeframe, within maxDisplayName
+// characters: the title is cut, never the timeframe.
+func displayName(title, timeframe string) string {
+	suffix := " (" + timeframe + ")"
+	title = strings.Join(strings.Fields(title), " ")
+	room := maxDisplayName - utf8.RuneCountInString(suffix)
+	if utf8.RuneCountInString(title) > room {
+		title = string([]rune(title)[:room-3]) + "..."
+	}
+	return title + suffix
+}
+
+// truncate cuts s to at most n bytes (s is ASCII here).
+func truncate(s string, n int) string {
+	if len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
 // short keeps text to one line of at most 120 characters.
-func short(s string) string {
+func short(s string) string { return clip(s, 120) }
+
+// clip keeps text to one line of at most n characters, cut on a character
+// boundary. (OpenSLO limits description to 1050.)
+func clip(s string, n int) string {
 	s = strings.Join(strings.Fields(s), " ")
-	if len(s) > 120 {
-		s = s[:117] + "..."
+	if r := []rune(s); len(r) > n {
+		s = string(r[:n-3]) + "..."
 	}
 	return s
 }
