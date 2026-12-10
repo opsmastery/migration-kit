@@ -177,6 +177,9 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 	}
 	// Never replace a file opsmk did not write (by its manifest) without
 	// --force: it may be hand-made. Never write through a symlink.
+	if err := noSymlink(f.out, manifestFile); err != nil {
+		return err
+	}
 	recorded, err := readManifest(f.out)
 	if err != nil {
 		return err
@@ -186,7 +189,7 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		if err := noSymlink(f.out, file.path); err != nil {
 			return err
 		}
-		if recorded[file.path] || f.force {
+		if f.force || recorded[file.path] || renamedCase(f.out, recorded, file.path) {
 			continue
 		}
 		fi, err := os.Lstat(filepath.Join(f.out, filepath.FromSlash(file.path)))
@@ -211,12 +214,13 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 	written := make([]string, 0, len(files))
 	for _, file := range files {
 		if err := writeFile(filepath.Join(f.out, filepath.FromSlash(file.path)), file.data); err != nil {
-			// Record what this run did write, so the next run knows it.
+			// Record what this run wrote, the failed file included (it may
+			// be partly written), so the next run knows them.
+			written = append(written, file.path)
 			for p := range recorded {
 				written = append(written, p)
 			}
-			_ = writeManifest(f.out, written)
-			return err
+			return errors.Join(err, writeManifest(f.out, written))
 		}
 		written = append(written, file.path)
 	}
@@ -349,6 +353,44 @@ func dashboardFormat(flag, out string) (format string, kept bool, warn string, e
 	return format, kept, warn, nil
 }
 
+// sameAsWritten says whether stale path p is, on disk, one of the files
+// this run wrote under another letter case (a case-insensitive
+// filesystem), so removing it would remove the new file.
+func sameAsWritten(out, p string, written []string) bool {
+	pi, err := os.Lstat(filepath.Join(out, filepath.FromSlash(p)))
+	if err != nil {
+		return false
+	}
+	for _, w := range written {
+		if !strings.EqualFold(w, p) {
+			continue
+		}
+		if wi, err := os.Lstat(filepath.Join(out, filepath.FromSlash(w))); err == nil && os.SameFile(pi, wi) {
+			return true
+		}
+	}
+	return false
+}
+
+// renamedCase says whether rel is a recorded file under another letter
+// case, on a case-insensitive filesystem: a recorded path that differs
+// only in case and is the same file on disk.
+func renamedCase(out string, recorded map[string]bool, rel string) bool {
+	fi, err := os.Lstat(filepath.Join(out, filepath.FromSlash(rel)))
+	if err != nil {
+		return false
+	}
+	for p := range recorded {
+		if p == rel || !strings.EqualFold(p, rel) {
+			continue
+		}
+		if pi, err := os.Lstat(filepath.Join(out, filepath.FromSlash(p))); err == nil && os.SameFile(fi, pi) {
+			return true
+		}
+	}
+	return false
+}
+
 // noSymlink refuses a generated path (slash-separated, inside out) when it
 // or any folder on the way to it inside out is a symlink, so translate
 // never writes outside the output folder.
@@ -438,6 +480,9 @@ func removeStale(out string, written []string, noRules bool) ([]string, error) {
 			continue
 		}
 		seen[p] = true
+		if sameAsWritten(out, p, written) {
+			continue // the same file under a new letter case
+		}
 		err := os.Remove(filepath.Join(out, filepath.FromSlash(p)))
 		switch {
 		case err == nil:

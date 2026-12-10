@@ -324,3 +324,67 @@ func TestTranslateDashboardsFlag(t *testing.T) {
 		t.Error("--dashboards pdf was accepted")
 	}
 }
+
+// On a case-insensitive filesystem, a dashboard whose file name changes
+// only in letter case is still opsmk's, and the stale entry does not
+// remove the new file. On a case-sensitive one the files differ, so
+// nothing special happens.
+func TestTranslateCaseRename(t *testing.T) {
+	out := t.TempDir()
+	probe := filepath.Join(out, "Probe")
+	if err := os.WriteFile(probe, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	_, err := os.Stat(filepath.Join(out, "probe"))
+	_ = os.Remove(probe)
+	if err != nil {
+		t.Skip("case-sensitive filesystem")
+	}
+	in := filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json")
+	run := func() error {
+		root := NewRoot()
+		root.SetOut(&bytes.Buffer{})
+		root.SetErr(&bytes.Buffer{})
+		root.SetArgs([]string{"translate", "-i", in, "-o", out})
+		return root.Execute()
+	}
+	if err := run(); err != nil {
+		t.Fatal(err)
+	}
+	// Pretend the previous run wrote the first dashboard in upper case.
+	names := jsonFiles(filepath.Join(out, "perses"))
+	upper := "perses/" + strings.ToUpper(names[0])
+	data, err := os.ReadFile(filepath.Join(out, manifestFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	data = bytes.Replace(data, []byte(`"perses/`+names[0]+`"`), []byte(`"`+upper+`"`), 1)
+	if err := os.WriteFile(filepath.Join(out, manifestFile), data, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := run(); err != nil {
+		t.Fatalf("case rename refused: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "perses", names[0])); err != nil {
+		t.Errorf("the renamed dashboard was removed: %v", err)
+	}
+}
+
+// A symlinked manifest is refused, so translate never writes through it.
+func TestTranslateManifestSymlink(t *testing.T) {
+	out := t.TempDir()
+	target := filepath.Join(t.TempDir(), "notes.json")
+	if err := os.Symlink(target, filepath.Join(out, manifestFile)); err != nil {
+		t.Fatal(err)
+	}
+	root := NewRoot()
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json"), "-o", out, "--force"})
+	if err := root.Execute(); err == nil || !strings.Contains(err.Error(), "symlink") {
+		t.Errorf("err = %v", err)
+	}
+	if _, err := os.Stat(target); err == nil {
+		t.Error("wrote through the symlinked manifest")
+	}
+}
