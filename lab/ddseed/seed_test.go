@@ -556,3 +556,19 @@ func TestGeneratedThresholdsMatchQuery(t *testing.T) {
 		t.Errorf("only %d monitors checked", checked)
 	}
 }
+
+// The seeder's write-capable key goes only to a Datadog site, and never
+// follows a redirect.
+func TestNewClientSite(t *testing.T) {
+	env := map[string]string{"DATADOG_API_KEY": "k", "DATADOG_SEED_APP_KEY": "a"}
+	get := func(k string) string { return env[k] }
+	env["DD_SITE"] = "evil.example"
+	if _, err := newClient(get); err == nil {
+		t.Error("a non-Datadog site was accepted")
+	}
+	env["DD_SITE"] = "datadoghq.eu"
+	c, err := newClient(get)
+	if err != nil || c.BaseURL != "https://api.datadoghq.eu" || c.HTTP.CheckRedirect == nil {
+		t.Errorf("client %+v, err %v", c, err)
+	}
+}

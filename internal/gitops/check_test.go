@@ -321,3 +321,34 @@ func TestListedPathOutsideRepo(t *testing.T) {
 		t.Errorf("no outside-path finding in:\n%s", got)
 	}
 }
+
+// A listed file that is a symlink out of the repository is not followed.
+func TestListedSymlinkOutsideRepo(t *testing.T) {
+	dir := repo(t)
+	files, _ := filepath.Glob(filepath.Join(dir, PersesDir, "*.json"))
+	if len(files) == 0 {
+		t.Fatal("no Perses files")
+	}
+	secret := filepath.Join(t.TempDir(), "secret.json")
+	if err := os.WriteFile(secret, []byte(`{"kind":"Dashboard"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(files[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(secret, files[0]); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Check(dir, Policy{MaxManual: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rel := filepath.ToSlash(mustRel(dir, files[0]))
+	found := false
+	for _, f := range r.Findings {
+		found = found || (f.Path == rel && f.Severity == SevError)
+	}
+	if !found {
+		t.Errorf("no error for the symlinked %s in:\n%s", rel, strings.Join(errorsOf(r), "\n"))
+	}
+}

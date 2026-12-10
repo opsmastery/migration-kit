@@ -381,7 +381,7 @@ func TestMarkdownMentionsAndLinks(t *testing.T) {
 	in := goldenInput()
 	for i := range in.Assets {
 		if in.Assets[i].Grade == "manual" || in.Assets[i].Grade == "approximate" {
-			in.Assets[i].Title = "Ping @acme/oncall and [click](https://example.invalid)"
+			in.Assets[i].Title = `Ping @acme/oncall, [click](https://example.invalid), \[again\](http://x.invalid) and www.example.invalid`
 			break
 		}
 	}
@@ -395,7 +395,7 @@ func TestMarkdownMentionsAndLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := b.String()
-	for _, banned := range []string{"@acme", "@everyone", "[click](", "<b>"} {
+	for _, banned := range []string{"@acme", "@everyone", "[click](", "<b>", "https://example", "http://x", "www.example", `\\[again\\]`} {
 		if strings.Contains(out, banned) {
 			t.Errorf("markdown contains %q", banned)
 		}

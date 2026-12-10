@@ -148,13 +148,16 @@ func clip(s string, n int) string {
 // mdCell makes text safe inside a Markdown table cell: pipes are escaped,
 // newlines become spaces, and HTML-significant characters are encoded so asset
 // titles cannot inject markup into a PR description. Brackets are escaped so
-// a title cannot form a link, and "@" is followed by a zero-width space so
+// a title cannot form a link, bare URLs are broken with a zero-width space
+// so GitHub does not autolink them, and "@" is followed by one so
 // "@user" or "@org/team" in a title notifies no one when the summary is
 // posted.
 var mdReplacer = strings.NewReplacer(
+	`\`, `\\`, // first, so a title's own backslash cannot cancel an escape
 	"|", `\|`, "\r\n", " ", "\n", " ", "\r", " ",
 	"&", "&amp;", "<", "&lt;", ">", "&gt;", "`", "'",
 	"[", `\[`, "]", `\]`, "@", "@\u200b",
+	"://", ":\u200b//", "www.", "www\u200b.", // no autolinks either
 )
 
 func mdCell(s string) string { return mdReplacer.Replace(s) }

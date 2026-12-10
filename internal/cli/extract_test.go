@@ -34,3 +34,28 @@ func TestWriteSnapshot(t *testing.T) {
 		t.Errorf("%d files left in the folder, want 1", len(entries))
 	}
 }
+
+// A symlinked output updates the link's target and keeps the link.
+func TestWriteSnapshotSymlink(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "shared", "snapshot.json")
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(target, []byte("{}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "snapshot.json")
+	if err := os.Symlink(target, link); err != nil {
+		t.Skip("symlinks not available:", err)
+	}
+	if err := writeSnapshot(link, map[string]int{"assets": 2}); err != nil {
+		t.Fatal(err)
+	}
+	if fi, err := os.Lstat(link); err != nil || fi.Mode()&os.ModeSymlink == 0 {
+		t.Errorf("the link was replaced: %v %v", fi, err)
+	}
+	if data, _ := os.ReadFile(target); !strings.Contains(string(data), `"assets": 2`) {
+		t.Errorf("target not updated: %s", data)
+	}
+}

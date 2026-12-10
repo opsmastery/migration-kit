@@ -80,6 +80,20 @@ func extractDatadog(ctx context.Context, output string, out io.Writer) error {
 // to a temporary file in the same folder renamed into place, so a failed
 // write never leaves a partial snapshot under the output name.
 func writeSnapshot(output string, snapshot any) error {
+	if fi, err := os.Lstat(output); err == nil {
+		switch {
+		case fi.Mode()&os.ModeSymlink != 0:
+			// Update the link's target, not replace the link.
+			target, err := filepath.EvalSymlinks(output)
+			if err != nil {
+				return fmt.Errorf("write snapshot: %w", err)
+			}
+			output = target
+		case !fi.Mode().IsRegular():
+			// A device or pipe (-o /dev/stdout): no folder to stage in.
+			return writeSnapshotDirect(output, snapshot)
+		}
+	}
 	f, err := os.CreateTemp(filepath.Dir(output), "."+filepath.Base(output)+".tmp-*")
 	if err != nil {
 		return fmt.Errorf("create output file: %w", err)
@@ -99,4 +113,18 @@ func writeSnapshot(output string, snapshot any) error {
 		return fmt.Errorf("write snapshot: %w", err)
 	}
 	return nil
+}
+
+func writeSnapshotDirect(output string, snapshot any) error {
+	f, err := os.OpenFile(output, os.O_WRONLY|os.O_TRUNC, 0)
+	if err != nil {
+		return fmt.Errorf("create output file: %w", err)
+	}
+	enc := json.NewEncoder(f)
+	enc.SetIndent("", "  ")
+	if err := enc.Encode(snapshot); err != nil {
+		_ = f.Close()
+		return fmt.Errorf("write snapshot: %w", err)
+	}
+	return f.Close()
 }

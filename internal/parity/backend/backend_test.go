@@ -189,3 +189,11 @@ func TestPrometheusRedirects(t *testing.T) {
 		t.Error("headers followed a redirect to another host")
 	}
 }
+
+func TestSameHostRefusesSchemeChange(t *testing.T) {
+	from, _ := http.NewRequest(http.MethodGet, "https://prom.example/api", nil)
+	to, _ := http.NewRequest(http.MethodGet, "http://prom.example/api", nil)
+	if sameHost(to, []*http.Request{from}) == nil {
+		t.Error("followed https to http")
+	}
+}
