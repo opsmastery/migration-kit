@@ -31,7 +31,7 @@ Credentials are read from the environment, never from flags:
 		},
 	}
 	cmd.Flags().StringVar(&sourceName, "source", "datadog", "source system to extract from (datadog)")
-	cmd.Flags().StringVarP(&output, "output", "o", "snapshot.json", "file to write the snapshot to")
+	cmd.Flags().StringVarP(&output, "output", "o", "snapshot.json", "file to write the snapshot to (- for standard output)")
 	return cmd
 }
 
@@ -80,19 +80,22 @@ func extractDatadog(ctx context.Context, output string, out io.Writer) error {
 // to a temporary file in the same folder renamed into place, so a failed
 // write never leaves a partial snapshot under the output name.
 func writeSnapshot(output string, snapshot any) error {
-	// A device or pipe (-o /dev/stdout, itself a symlink on macOS and
-	// Linux; os.Stat follows Linux's /proc magic links) is written
-	// directly, as there is no folder to stage in. Any other symlink is
-	// refused: following it would let a link planted in a shared folder
-	// overwrite, or create, a file of the user's anywhere.
-	if lfi, err := os.Lstat(output); err == nil {
-		fi, serr := os.Stat(output)
-		switch {
-		case serr == nil && !fi.Mode().IsRegular():
-			return writeSnapshotDirect(output, snapshot)
-		case lfi.Mode()&os.ModeSymlink != 0:
-			return fmt.Errorf("write snapshot: %s is a symlink; pass the path it points to", output)
-		}
+	// Standard output and error are written through the process's own
+	// descriptors, never opened by name, so redirection works whatever
+	// they point to.
+	switch output {
+	case "-", "/dev/stdout":
+		return encodeSnapshot(os.Stdout, snapshot)
+	case "/dev/stderr":
+		return encodeSnapshot(os.Stderr, snapshot)
+	}
+	// Anything else that exists must be a regular file: a symlink, FIFO
+	// or device, perhaps planted in a shared folder, is refused rather
+	// than followed. The write goes to a temporary file renamed over the
+	// name, and a rename replaces the entry itself, never writing through
+	// a link swapped in after this check.
+	if fi, err := os.Lstat(output); err == nil && !fi.Mode().IsRegular() {
+		return fmt.Errorf("write snapshot: %s is not a regular file (%s); pass a file path, or - for standard output", output, fi.Mode().Type())
 	}
 	f, err := os.CreateTemp(filepath.Dir(output), "."+filepath.Base(output)+".tmp-*")
 	if err != nil {
@@ -115,16 +118,11 @@ func writeSnapshot(output string, snapshot any) error {
 	return nil
 }
 
-func writeSnapshotDirect(output string, snapshot any) error {
-	f, err := os.OpenFile(output, os.O_WRONLY|os.O_TRUNC, 0)
-	if err != nil {
-		return fmt.Errorf("create output file: %w", err)
-	}
-	enc := json.NewEncoder(f)
+func encodeSnapshot(w io.Writer, snapshot any) error {
+	enc := json.NewEncoder(w)
 	enc.SetIndent("", "  ")
 	if err := enc.Encode(snapshot); err != nil {
-		_ = f.Close()
 		return fmt.Errorf("write snapshot: %w", err)
 	}
-	return f.Close()
+	return nil
 }

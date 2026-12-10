@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"io"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -47,7 +48,7 @@ func TestWriteSnapshotSymlink(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Skip("symlinks not available:", err)
 	}
-	if err := writeSnapshot(link, map[string]int{"assets": 2}); err == nil || !strings.Contains(err.Error(), "is a symlink") {
+	if err := writeSnapshot(link, map[string]int{"assets": 2}); err == nil || !strings.Contains(err.Error(), "not a regular file") {
 		t.Errorf("err = %v", err)
 	}
 	if data, _ := os.ReadFile(target); string(data) != "keep" {
@@ -64,7 +65,7 @@ func TestWriteSnapshotDanglingSymlink(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Skip("symlinks not available:", err)
 	}
-	if err := writeSnapshot(link, map[string]int{"assets": 3}); err == nil || !strings.Contains(err.Error(), "is a symlink") {
+	if err := writeSnapshot(link, map[string]int{"assets": 3}); err == nil || !strings.Contains(err.Error(), "not a regular file") {
 		t.Errorf("err = %v", err)
 	}
 	if _, err := os.Stat(target); err == nil {
@@ -72,20 +73,29 @@ func TestWriteSnapshotDanglingSymlink(t *testing.T) {
 	}
 }
 
-// A device behind a symlink (-o /dev/stdout) is written directly.
-func TestWriteSnapshotDevice(t *testing.T) {
+// A FIFO or device is refused (a planted one would receive the snapshot);
+// "-" writes to standard output.
+func TestWriteSnapshotNonRegular(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("no /dev/null")
 	}
-	dir := t.TempDir()
-	link := filepath.Join(dir, "out.json")
-	if err := os.Symlink(os.DevNull, link); err != nil {
+	if err := writeSnapshot(os.DevNull, map[string]int{"assets": 1}); err == nil || !strings.Contains(err.Error(), "not a regular file") {
+		t.Errorf("device: err = %v", err)
+	}
+	old := os.Stdout
+	r, w, err := os.Pipe()
+	if err != nil {
 		t.Fatal(err)
 	}
-	if err := writeSnapshot(link, map[string]int{"assets": 1}); err != nil {
-		t.Errorf("device through a symlink: %v", err)
+	os.Stdout = w
+	err = writeSnapshot("-", map[string]int{"assets": 4})
+	os.Stdout = old
+	_ = w.Close()
+	if err != nil {
+		t.Fatal(err)
 	}
-	if err := writeSnapshot(os.DevNull, map[string]int{"assets": 1}); err != nil {
-		t.Errorf("device: %v", err)
+	out, _ := io.ReadAll(r)
+	if !strings.Contains(string(out), `"assets": 4`) {
+		t.Errorf("stdout got %q", out)
 	}
 }
