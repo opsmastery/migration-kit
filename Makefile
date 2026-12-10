@@ -1,6 +1,6 @@
 # Makefile for Observability Migration Kit
 
-.PHONY: promtool-test all build test vet lint guard spec-check ci clean dashboards-lint integration-test datadog-test demo check-go ci-check
+.PHONY: collector-validate promtool-test all build test vet lint guard spec-check ci clean dashboards-lint integration-test datadog-test demo check-go ci-check
 
 # Default target
 all: ci
@@ -71,6 +71,10 @@ check-go:
 
 # Run all checks with go check
 ci-check: check-go ci
+
+# Gate for opsmk collector-config: otelcol validate on every combination (Docker).
+collector-validate:
+	./scripts/collector-validate.sh
 
 # Gate for the promtool test generator: generated tests pass promtool test rules.
 # PROMTOOL=/path/to/promtool make promtool-test

@@ -1,3 +1,26 @@
 # Examples
 
-Worked examples built from synthetic data: a small Datadog estate translated to Prometheus rules and Perses dashboards, and a sample parity report. Planned: M2 to M4.
+- [`github-actions/migration-check.yml`](github-actions/migration-check.yml): a workflow for a migration repo that runs `opsmk check` through this repository's GitHub Action ([`action.yml`](../action.yml)) on every pull request, then `promtool check rules` and the generated unproven-alert tests.
+
+## The migration repo
+
+`opsmk check` expects the folder `opsmk translate` writes, committed, plus parity results:
+
+```
+migration/
+  report/fidelity.json          grades and notes for every asset
+  prometheus/*.rules.yaml       alerting rules
+  perses/*.json                 dashboards
+  grafana/*.json
+  parity/ingest.json            opsmk parity ingest --json (step 0)
+  parity/alerts.json            opsmk parity alerts --json
+  parity/panels.json            opsmk parity panels --json
+  parity/unproven-alerts.test.yaml   opsmk parity alerts --tests parity
+```
+
+Try it on the synthetic corpus:
+
+```sh
+opsmk translate -i testdata/datadog/dashboards-snapshot.json -o /tmp/migration
+opsmk check /tmp/migration
+```

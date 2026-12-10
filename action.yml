@@ -1,0 +1,82 @@
+name: opsmk check
+description: Offline check of an observability migration repo (grades, rules, dashboards, parity evidence) with opsmk.
+author: OpsMastery Labs
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  path:
+    description: The migration repo folder (what opsmk translate writes, plus parity/).
+    default: "."
+  require-parity:
+    description: Make missing alert parity evidence an error ("true" or "false").
+    default: "false"
+  min-auto:
+    description: Minimum share of assets translated automatically, 0 to 1.
+    default: "0"
+  max-manual:
+    description: Maximum number of assets that need manual work; -1 for no limit.
+    default: "-1"
+  version:
+    description: opsmk version to install (a tag or commit). Defaults to the ref this action was used at.
+    default: ""
+  go-version:
+    description: Go version used to build opsmk.
+    default: "1.26"
+
+outputs:
+  ok:
+    description: '"true" when the check passed.'
+    value: ${{ steps.check.outputs.ok }}
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-go@v7
+      with:
+        go-version: ${{ inputs.go-version }}
+        cache: false
+
+    - name: Install opsmk
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version || github.action_ref }}
+      run: |
+        set -euo pipefail
+        if [ -z "$VERSION" ]; then VERSION=latest; fi
+        case "$VERSION" in
+          *[!A-Za-z0-9._/-]*) echo "::error::invalid opsmk version: $VERSION"; exit 1 ;;
+        esac
+        CGO_ENABLED=0 go install "github.com/opsmastery/migration-kit/cmd/opsmk@${VERSION}"
+        opsmk --version
+
+    - name: opsmk check
+      id: check
+      shell: bash
+      env:
+        CHECK_PATH: ${{ inputs.path }}
+        REQUIRE_PARITY: ${{ inputs.require-parity }}
+        MIN_AUTO: ${{ inputs.min-auto }}
+        MAX_MANUAL: ${{ inputs.max-manual }}
+      run: |
+        set -uo pipefail
+        args=(check "$CHECK_PATH" --min-auto "$MIN_AUTO" --max-manual "$MAX_MANUAL")
+        if [ "$REQUIRE_PARITY" = "true" ]; then args+=(--require-parity); fi
+        out=$(opsmk "${args[@]}" 2>&1); status=$?
+        echo "$out"
+        {
+          echo "### opsmk check"
+          echo '```'
+          echo "$out"
+          echo '```'
+        } >> "$GITHUB_STEP_SUMMARY"
+        # Findings as annotations on the files they name.
+        echo "$out" | while IFS= read -r line; do
+          case "$line" in
+            "error   "*) f=${line#error   }; echo "::error file=${CHECK_PATH%/}/${f%%:*}::${f#*: }" ;;
+            "warning "*) f=${line#warning }; echo "::warning file=${CHECK_PATH%/}/${f%%:*}::${f#*: }" ;;
+          esac
+        done
+        if [ $status -eq 0 ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "ok=false" >> "$GITHUB_OUTPUT"; fi
+        exit $status

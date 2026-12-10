@@ -1,0 +1,39 @@
+# Example workflow for a migration repo: put it in .github/workflows/ of the
+# repo that holds the opsmk translate output (report/, prometheus/, perses/,
+# grafana/) and the parity results (parity/).
+#
+# Every pull request is checked offline: no vendor credentials and no network
+# beyond installing opsmk. Rules are also checked with promtool, and the
+# unproven-alert tests run when present.
+name: migration-check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: opsmk check
+        uses: opsmastery/migration-kit@main # pin to a release tag or commit
+        with:
+          path: migration
+          require-parity: "true"
+          min-auto: "0.8"
+
+      - name: promtool check and test rules
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD/migration:/m" --entrypoint promtool \
+            docker.io/prom/prometheus:v3.8.0 check rules /m/prometheus/*.yaml
+          if ls migration/parity/*.test.yaml >/dev/null 2>&1; then
+            docker run --rm -v "$PWD/migration:/m" -w /m/parity --entrypoint promtool \
+              docker.io/prom/prometheus:v3.8.0 test rules unproven-alerts.test.yaml
+          fi

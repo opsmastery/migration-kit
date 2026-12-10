@@ -28,10 +28,17 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Parity (M3): `opsmk parity ingest` (step 0: canary, exporter counters, top-N series, rejection scan), `opsmk parity alerts` (Datadog monitor events against rule evaluation on the open backend; `--tests` writes `promtool test rules` cases for unproven alerts, `internal/parity/promtest`), `opsmk parity panels` (series comparison with documented tolerances). Query clients in `internal/parity/backend`.
 - Lab parity setup: a `prometheus-vendor` backend, parity overlays and env files, and `lab/scripts/parity-gate.sh`.
 - `opsmk prune`: marks idle assets retire in a new snapshot; `opsmk translate` reports retired assets for sign-off instead of translating them.
+- `opsmk collector-config` (M4): dual-write gateway config for Datadog, New Relic, Dynatrace or any OTLP backend, with delta conversion on the vendor branch (or cumulative on the open branch), persistent queues, Datadog trace metrics, and an optional load-balancing tier (`internal/collector`). `make collector-validate` runs `otelcol validate` on every combination.
+- `opsmk check` (M4): offline check of a migration repo: report consistency, rule grade labels, dashboard files, parity evidence and policy limits (`internal/gitops`). GitHub Action (`action.yml`) and an example workflow (`examples/github-actions/`).
 - `make lab-up`, `lab-down`, `lab-verify`, `promtool-test` targets.
+
+### Changed
+
+- `github.com/prometheus/prometheus` v0.316.0 (the bump in #10 did not land on `main`). PromQL and rule files are parsed through `prometheus.ParsePromQL` and `prometheus.ParseRuleFile`.
 
 ### Fixed
 
+- Mapping entries from a vendor count or rate are no longer "simple": a bare query on them needs `increase()` or `rate()` on the OTel counter, so the name stays unmapped and the unmapped list names the conversion (review on #11).
 - Datadog reader now matches the documented API: the monitor list is a bare array with integer ids, paged with `page` and `page_size`; dashboards are paged with `count` and `start` and titled by `title`; SLOs are listed under `data` and paged with `limit` and `offset`, and a metric SLO's numerator and denominator are read as two queries. Before this, real monitor responses would not have decoded and SLOs would have come back empty.
 - Datadog reader retries HTTP 429 after `X-RateLimit-Reset` seconds (capped at 60 s, at most 5 retries) and quotes at most 512 bytes of an error body.
 - Monitor names with Datadog template variables (such as `{{host.name}}`) no longer break the rule file: annotations escape template syntax, and the monitor gets a `TEMPLATE_VARIABLES_LITERAL` note. Found on the first run against a real account.
