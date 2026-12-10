@@ -1,0 +1,49 @@
+# Example workflow for a migration repo: put it in .github/workflows/ of the
+# repo that holds the opsmk translate output (report/, prometheus/, perses/,
+# grafana/) and the parity results (parity/).
+#
+# Every pull request is checked offline: no vendor credentials and no network
+# beyond installing opsmk. Rules are also checked with promtool, and the
+# unproven-alert tests run when present.
+name: migration-check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: opsmk check
+        uses: opsmastery/migration-kit@main # pin to a release tag or commit
+        with:
+          path: migration
+          require-parity: "true"
+          min-auto: "0.8"
+
+      - name: promtool check and test rules
+        run: |
+          set -euo pipefail
+          # The globs expand on the runner, and the workspace is mounted at
+          # the same path in the container, so promtool gets real files.
+          shopt -s nullglob
+          rules=("$PWD"/migration/prometheus/*.yaml)
+          tests=("$PWD"/migration/parity/*.test.yaml)
+          promtool() {
+            docker run --rm -v "$PWD:$PWD" -w "$1" --entrypoint promtool \
+              docker.io/prom/prometheus:v3.8.0 "${@:2}"
+          }
+          if [ ${#rules[@]} -gt 0 ]; then
+            promtool "$PWD" check rules "${rules[@]}"
+          fi
+          # Test files name their rule files relative to their own folder.
+          for t in "${tests[@]}"; do
+            promtool "$(dirname "$t")" test rules "$t"
+          done

@@ -1,6 +1,6 @@
 # Makefile for Observability Migration Kit
 
-.PHONY: promtool-check promtool-test all build test vet lint guard spec-check ci clean dashboards-lint integration-test datadog-test demo check-go ci-check
+.PHONY: promtool-check promtool-test collector-validate all build test vet lint guard spec-check ci clean dashboards-lint integration-test datadog-test demo check-go ci-check
 
 # Default target
 all: ci
@@ -82,6 +82,12 @@ promtool-check:
 	go run ./cmd/opsmk translate -i testdata/datadog/snapshot.json -o .cache/promtool-check >/dev/null && \
 	"$$p" check rules .cache/promtool-check/prometheus/*.yaml
 
+# Gate for opsmk collector-config: otelcol validate on every combination (Docker).
+collector-validate:
+	./scripts/collector-validate.sh
+
+# Gate for the promtool test generator: generated tests pass promtool test rules.
+# PROMTOOL=/path/to/promtool make promtool-test
 promtool-test:
 	@p="$(PROMTOOL)"; [ -n "$$p" ] || p="$$(scripts/install-promtool.sh)"; \
 	PROMTOOL="$$p" go test -count=1 -timeout 20m -run TestCorpus ./internal/parity/promtest
