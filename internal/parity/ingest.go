@@ -113,20 +113,30 @@ func CheckCounters(ctx context.Context, q backend.Querier, exporters []string, w
 	//
 	// A restart resets the counters, which this cannot see through: a
 	// gateway up for less than the window plus RestartMargin is reported.
+	//
+	// After a restart, a counter the new process has not yet created (an
+	// exporter's, before its first send) still returns the old process's
+	// last value through the lookback. So only samples taken after the
+	// current process started count: an older one counts as 0.
+	var since time.Time
 	if up, err := instant(ctx, q, `min(otelcol_process_uptime)`, w.End); err == nil {
-		if v, ok := last(up)["{}"]; ok && v < w.End.Sub(w.Start).Seconds()+RestartMargin.Seconds() {
+		v, ok := last(up)["{}"]
+		if ok {
+			since = w.End.Add(-time.Duration(v * float64(time.Second)))
+		}
+		if ok && v < w.End.Sub(w.Start).Seconds()+RestartMargin.Seconds() {
 			c.Status = StatusUnproven
 			c.Summary = fmt.Sprintf("the gateway has been up %.0fs, less than the window plus %s: it restarted, so its counters cannot be compared; rerun once it has run longer", v, RestartMargin)
 			return c
 		}
 	}
-	accBy, err := deltaBy(ctx, q, `sum(otelcol_receiver_accepted_metric_points)`, "", w)
+	accBy, err := deltaBy(ctx, q, "otelcol_receiver_accepted_metric_points", "", since, w)
 	if err != nil {
 		c.Status, c.Summary = StatusUnproven, err.Error()
 		return c
 	}
 	accepted := accBy[""]
-	sentBy, err := deltaBy(ctx, q, `sum by (exporter) (otelcol_exporter_sent_metric_points)`, "exporter", w)
+	sentBy, err := deltaBy(ctx, q, "otelcol_exporter_sent_metric_points", "exporter", since, w)
 	if err != nil {
 		c.Status, c.Summary = StatusUnproven, err.Error()
 		return c
@@ -192,10 +202,26 @@ func CheckCounters(ctx context.Context, q backend.Querier, exporters []string, w
 	return c
 }
 
-// deltaBy evaluates query (a sum of counters) at the window's start and
-// end and returns end minus start per value of label ("" for an ungrouped
-// sum). A group absent at the start counts from 0.
-func deltaBy(ctx context.Context, q backend.Querier, query, label string, w Window) (map[string]float64, error) {
+// sinceStart selects metric's series whose latest sample is newer than
+// since (the current process's start; zero for no limit), so a value the
+// lookback carries over from before a restart is left out.
+func sinceStart(metric string, since time.Time) string {
+	if since.IsZero() {
+		return metric
+	}
+	return fmt.Sprintf("(%s and timestamp(%s) > %d)", metric, metric, since.Unix())
+}
+
+// deltaBy sums metric (a counter), grouped by label ("" for one sum), at
+// the window's start and end and returns end minus start per group. Only
+// samples newer than since count; a group absent at the start counts
+// from 0.
+func deltaBy(ctx context.Context, q backend.Querier, metric, label string, since time.Time, w Window) (map[string]float64, error) {
+	sel := sinceStart(metric, since)
+	query := fmt.Sprintf("sum(%s)", sel)
+	if label != "" {
+		query = fmt.Sprintf("sum by (%s) (%s)", label, sel)
+	}
 	at := func(t time.Time) (map[string]float64, error) {
 		ss, err := instant(ctx, q, query, t)
 		if err != nil {

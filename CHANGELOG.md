@@ -42,6 +42,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `github.com/prometheus/prometheus` v0.316.0 (the bump in #10 did not land on `main`). PromQL and rule files are parsed through `prometheus.ParsePromQL` and `prometheus.ParseRuleFile`.
 
 ### Fixed
+- `opsmk parity ingest`: the exporter-counter check no longer takes a counter's value from before a gateway restart (carried over by the lookback until the new process first exports) as the window's start value.
 
 - `opsmk collector-config --load-balancer` generates matching transports on both tiers (`--tier-tls tls`, the default: TLS gateway receivers and CA-verifying load-balancer exporters; or `insecure`: plaintext on both). Before, TLS exporters faced a plaintext gateway.
 - `opsmk check` accepts ingest parity only when the summary and all four checks pass, and treats an alert entry without a valid status as no evidence. Finding messages are kept to one line.

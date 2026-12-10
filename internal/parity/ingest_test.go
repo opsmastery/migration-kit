@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"time"
 
 	"github.com/opsmastery/migration-kit/internal/parity/backend"
+	"github.com/opsmastery/migration-kit/internal/parity/promtest"
 	"github.com/opsmastery/migration-kit/internal/target/prometheus"
 )
 
@@ -263,5 +265,24 @@ func TestCheckCountersEndMinusStart(t *testing.T) {
 	q.end.rules[2].series = []backend.Series{e("otlphttp/open", 100), e("otlphttp/vendor", 1346)}
 	if c := CheckCounters(context.Background(), q, nil, win, DefaultIngestRule); c.Status != StatusUnproven {
 		t.Errorf("reset: %+v", c)
+	}
+}
+
+// After a restart at minute 3, the new process's counter is first scraped
+// at minute 6. The lookback still returns the old process's 900 through
+// minute 5; sinceStart leaves it out, so the start of a window there
+// counts from 0.
+func TestSinceStartDropsOldProcess(t *testing.T) {
+	series := []string{`sent{exporter="open"} 900 900 900 _ _ _ 150 300`}
+	expr := "sum by (exporter) (" + sinceStart("sent", time.Unix(3*60, 0)) + ")"
+	got, err := promtest.Active(expr, series, time.Minute, 8)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []int{6, 7}; fmt.Sprint(got[`{exporter="open"}`]) != fmt.Sprint(want) {
+		t.Errorf("minutes with a value: %v, want %v", got, want)
+	}
+	if got, _ := promtest.Active("sum by (exporter) (sent)", series, time.Minute, 8); len(got[`{exporter="open"}`]) != 8 {
+		t.Errorf("without the limit the old value should carry over: %v", got)
 	}
 }
