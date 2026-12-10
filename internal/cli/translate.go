@@ -259,7 +259,10 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 			written = append(written, file.path)
 		}
 	}
-	removed, err := removeStale(f.out, written, len(out.RuleFile) == 0)
+	removed, warnings, err := removeStale(f.out, written)
+	for _, w := range warnings {
+		_, _ = fmt.Fprintf(stdout, "Warning: %s\n", w)
+	}
 	if err != nil {
 		return err
 	}
@@ -492,7 +495,7 @@ var generatedDirs = []string{"prometheus/", "grafana/", "perses/", "report/"}
 // wrote itself are removed: a folder without a manifest (written by an
 // older opsmk) keeps its files, except the fixed rule-file path when this
 // run has no monitors.
-func removeStale(out string, written []string, noRules bool) ([]string, error) {
+func removeStale(out string, written []string) (removed, warnings []string, err error) {
 	now := map[string]bool{}
 	for _, p := range written {
 		now[p] = true
@@ -500,19 +503,22 @@ func removeStale(out string, written []string, noRules bool) ([]string, error) {
 	var prev []string
 	if data, err := os.ReadFile(filepath.Join(out, manifestFile)); err == nil {
 		if err := json.Unmarshal(data, &prev); err != nil {
-			return nil, fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
+			return nil, nil, fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return nil, err
+		return nil, nil, err
 	}
-	if noRules {
-		prev = append(prev, rulesFile)
+	// Removal goes through os.Root, which never leaves out: a symlinked
+	// folder cannot send it elsewhere, even if swapped in mid-run.
+	root, err := os.OpenRoot(out)
+	if err != nil {
+		return nil, nil, err
 	}
-	var removed []string
+	defer func() { _ = root.Close() }()
 	var errs []error
-	// A stale file that cannot be removed stays recorded, so a later run
-	// still owns it; the manifest is written either way, so the files this
-	// run wrote are recorded too.
+	// The manifest is written either way, so the files this run wrote are
+	// recorded. A stale file that could not be removed stays recorded, so
+	// a later run still owns it and tries again.
 	keep := append([]string(nil), written...)
 	seen := map[string]bool{}
 	for _, p := range prev {
@@ -523,24 +529,25 @@ func removeStale(out string, written []string, noRules bool) ([]string, error) {
 		if sameAsWritten(out, p, written) {
 			continue // the same file under a new letter case
 		}
-		// Never remove through a symlinked folder: it could point outside out.
-		if err := noSymlink(out, p); err != nil {
-			errs = append(errs, fmt.Errorf("remove stale %s: %w", p, err))
-			keep = append(keep, p)
+		if noSymlink(out, p) != nil {
+			// Under a symlinked folder: not opsmk's to remove. Dropped from
+			// the manifest, so it does not block later runs.
+			warnings = append(warnings, fmt.Sprintf("left %s in place: it is under a symlinked folder", p))
 			continue
 		}
-		err := os.Remove(filepath.Join(out, filepath.FromSlash(p)))
+		err := root.Remove(filepath.FromSlash(p))
 		switch {
 		case err == nil:
 			removed = append(removed, p)
-		case !errors.Is(err, os.ErrNotExist):
+		case errors.Is(err, os.ErrNotExist):
+		default:
 			errs = append(errs, fmt.Errorf("remove stale %s: %w", p, err))
 			keep = append(keep, p)
 		}
 	}
 	sort.Strings(removed)
 	errs = append(errs, writeManifest(out, keep))
-	return removed, errors.Join(errs...)
+	return removed, warnings, errors.Join(errs...)
 }
 
 // writeManifest records paths (sorted, without duplicates) as the files
