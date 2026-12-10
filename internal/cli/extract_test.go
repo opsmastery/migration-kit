@@ -59,3 +59,39 @@ func TestWriteSnapshotSymlink(t *testing.T) {
 		t.Errorf("target not updated: %s", data)
 	}
 }
+
+// A dangling symlink: the target is created and the link kept.
+func TestWriteSnapshotDanglingSymlink(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "shared"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "snapshot.json")
+	if err := os.Symlink(filepath.Join("shared", "snapshot.json"), link); err != nil {
+		t.Skip("symlinks not available:", err)
+	}
+	if err := writeSnapshot(link, map[string]int{"assets": 3}); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(filepath.Join(dir, "shared", "snapshot.json")); !strings.Contains(string(data), `"assets": 3`) {
+		t.Errorf("target not written: %s", data)
+	}
+}
+
+// A device behind a symlink (-o /dev/stdout) is written directly.
+func TestWriteSnapshotDevice(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("no /dev/null")
+	}
+	dir := t.TempDir()
+	link := filepath.Join(dir, "out.json")
+	if err := os.Symlink(os.DevNull, link); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeSnapshot(link, map[string]int{"assets": 1}); err != nil {
+		t.Errorf("device through a symlink: %v", err)
+	}
+	if err := writeSnapshot(os.DevNull, map[string]int{"assets": 1}); err != nil {
+		t.Errorf("device: %v", err)
+	}
+}

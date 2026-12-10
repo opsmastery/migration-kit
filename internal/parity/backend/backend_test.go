@@ -196,4 +196,7 @@ func TestSameHostRefusesSchemeChange(t *testing.T) {
 	if sameHost(to, []*http.Request{from}) == nil {
 		t.Error("followed https to http")
 	}
+	if err := sameHost(from, []*http.Request{to}); err != nil {
+		t.Errorf("http to https on the same host refused: %v", err)
+	}
 }
