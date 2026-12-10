@@ -573,6 +573,11 @@ func removeStale(out string, written []string, noRules bool) (removed, warnings 
 		}
 	}
 	sort.Strings(removed)
+	if len(errs) > 0 {
+		// Until the leftovers are gone, the manifest still lists them, and
+		// a run without --dashboards would infer their format again.
+		errs = append(errs, errors.New("fix the cause and rerun with the same --dashboards flag to finish removing them"))
+	}
 	errs = append(errs, writeManifest(out, keep))
 	return removed, warnings, errors.Join(errs...)
 }

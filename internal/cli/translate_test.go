@@ -535,7 +535,7 @@ func TestTranslateStaleRemoveFails(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(grafana, 0o755) })
-	if err := translateInto(t, out, "--dashboards", "perses"); err == nil || !strings.Contains(err.Error(), "remove stale") {
+	if err := translateInto(t, out, "--dashboards", "perses"); err == nil || !strings.Contains(err.Error(), "remove stale") || !strings.Contains(err.Error(), "same --dashboards flag") {
 		t.Fatalf("err = %v", err)
 	}
 	if manifestHas(t, out, "grafana/") != n || manifestHas(t, out, "perses/") == 0 {
