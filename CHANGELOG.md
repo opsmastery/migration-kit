@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- CI runs promtool on every pull request: generated rules pass `promtool check rules` (`make promtool-check`) and generated alert tests pass `promtool test rules` (`make promtool-test`), with promtool 3.16.0 installed and checksum-verified by `scripts/install-promtool.sh`.
 - Repository scaffold: canonical IR (`internal/ir`), grade roll-up and coverage (`internal/grade`), usage CSV and retire candidates (`internal/prune`), alert firing comparison (`internal/parity`), CLI skeleton (`opsmk`).
 - Guards: `scripts/no-business-guard.sh`, `scripts/check-spec-hash.sh`.
 - CI, release configuration, community files, architecture decision records.

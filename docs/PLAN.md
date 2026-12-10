@@ -52,7 +52,7 @@ These do not block the M1 gate, but each one limits real-world results:
 | Negated tag filters (`{!env:dev}`) in the parser | A | Common in real monitors; manual today |
 | Keyword arguments (`interval="60m"`) and `next_*` windows in the parser | A | Seen live in a `forecast()` monitor: it fails as a parse error instead of being graded manual for the unsupported function |
 | More mapping packs: APM `trace.*` to span metrics, common integrations | B | App metrics are the bulk of unmapped names |
-| `promtool check rules` on generated rules in CI | C | Spec acceptance criterion; today rules are checked with `rulefmt` and the PromQL parser only (promtool is not installed on the dev machine either) |
+| `promtool check rules` on generated rules in CI | C | Done: the `promtool` CI job runs `make promtool-check` and `make promtool-test` with promtool 3.16.0 (matching the module in `go.mod`), downloaded and checksum-verified by `scripts/install-promtool.sh` |
 | Record the pack format's `sources:` list (the original brief said `source:`) | C | Keep `mappings/README.md` and the brief consistent |
 
 ## M2: Dashboards and assess (week 6 to 7)
@@ -115,9 +115,9 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [x] Live check against a lab Datadog account (monitors only; it has no dashboards or SLOs)
 - [x] Prototype estate imported (`testdata/datadog/estate`) and lab seeder built (`lab/ddseed`)
 - [ ] Seed the lab account (for example 150 assets) and rerun the live check, including dashboards and SLOs
-- [ ] Merge `feature/mapping-pack` and `feature/m1-complete`
+- [x] Merge `feature/mapping-pack` and `feature/m1-complete` (#11 and #12; #13, M3, also merged)
 - [ ] Writer applies mapping transforms (see "Carried forward from M1")
-- [ ] `promtool check rules` in CI
+- [x] `promtool check rules` in CI (and `promtool test rules` on the generated tests)
 
 **M2: dashboards and assess**
 - [x] Dashboard reader fetches each dashboard's widgets (the list endpoint has none)

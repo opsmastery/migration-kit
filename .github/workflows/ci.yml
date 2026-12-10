@@ -31,3 +31,23 @@ jobs:
 
       - name: make ci
         run: make ci
+
+  promtool:
+    name: promtool check and test rules
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # promtool from the Prometheus release matching go.mod, checksum-verified.
+      - name: Install promtool
+        run: echo "PROMTOOL=$(scripts/install-promtool.sh)" >> "$GITHUB_ENV"
+
+      - name: Generated rules pass promtool check rules
+        run: make promtool-check
+
+      - name: Generated alert tests pass promtool test rules
+        run: make promtool-test
