@@ -51,6 +51,7 @@ type Client struct {
 	apiKey     string
 	appKey     string
 	baseURL    string
+	appURL     string // web UI base for asset links; empty means US1
 	httpClient *http.Client
 	// sleep waits between rate-limited retries; tests replace it.
 	sleep func(context.Context, time.Duration) error
@@ -76,8 +77,32 @@ func NewClientForSite(apiKey, appKey, site string) (*Client, error) {
 		apiKey:     apiKey,
 		appKey:     appKey,
 		baseURL:    "https://api." + site,
+		appURL:     AppURL(site),
 		httpClient: &http.Client{Timeout: 30 * time.Second},
 	}, nil
+}
+
+// AppURL is the web UI base URL for a Datadog site, used for links back to
+// the original assets. Regional sites are their own UI host
+// (us3.datadoghq.com, ap1.datadoghq.com); the others use an app. prefix
+// (app.datadoghq.com, app.datadoghq.eu, app.ddog-gov.com).
+func AppURL(site string) string {
+	site = strings.TrimSpace(site)
+	if site == "" {
+		site = DefaultSite
+	}
+	if strings.Count(site, ".") >= 2 {
+		return "https://" + site
+	}
+	return "https://app." + site
+}
+
+// app is the UI base for this client's asset links.
+func (c *Client) app() string {
+	if c.appURL == "" {
+		return AppURL(DefaultSite)
+	}
+	return c.appURL
 }
 
 // Snapshot reads all monitors, dashboards and SLOs from Datadog.

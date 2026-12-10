@@ -22,7 +22,7 @@ const (
 
 // monitorToAsset converts a Datadog monitor to an IR asset.
 func (c *Client) monitorToAsset(_ context.Context, monitor Monitor) (*ir.Asset, error) {
-	asset := newAsset(ir.KindMonitor, strconv.FormatInt(monitor.ID, 10), monitor.Name, "https://app.datadoghq.com/monitors/%s")
+	asset := newAsset(ir.KindMonitor, strconv.FormatInt(monitor.ID, 10), monitor.Name, c.app()+"/monitors/%s")
 	asset.Origin.Tags = append([]string(nil), monitor.Tags...)
 	addQuery(asset, monitor.Query, monitorSignal(monitor.Type))
 	gradeQueries(asset)
@@ -31,7 +31,7 @@ func (c *Client) monitorToAsset(_ context.Context, monitor Monitor) (*ir.Asset, 
 
 // dashboardToAsset converts a Datadog dashboard to an IR asset.
 func (c *Client) dashboardToAsset(_ context.Context, dashboard Dashboard) (*ir.Asset, error) {
-	asset := newAsset(ir.KindDashboard, dashboard.ID, dashboard.Name, "https://app.datadoghq.com/dashboard/%s")
+	asset := newAsset(ir.KindDashboard, dashboard.ID, dashboard.Name, c.app()+"/dashboard/%s")
 	asset.Panels, asset.Variables, asset.Queries = dashboardPanels(dashboard)
 	if asset.Queries == nil {
 		asset.Queries = []ir.Query{}
@@ -42,7 +42,7 @@ func (c *Client) dashboardToAsset(_ context.Context, dashboard Dashboard) (*ir.A
 
 // sloToAsset converts a Datadog SLO to an IR asset.
 func (c *Client) sloToAsset(_ context.Context, slo SLO) (*ir.Asset, error) {
-	asset := newAsset(ir.KindSLO, slo.ID, slo.Name, "https://app.datadoghq.com/slo/%s")
+	asset := newAsset(ir.KindSLO, slo.ID, slo.Name, c.app()+"/slo/%s")
 	asset.Origin.Tags = append([]string(nil), slo.Tags...)
 	if slo.Type == "metric" && slo.Query != nil {
 		// A metric SLO is good events over total events: two metric queries.

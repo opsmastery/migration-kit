@@ -217,3 +217,49 @@ func TestNewClientForSite(t *testing.T) {
 		}
 	}
 }
+
+func TestAppURL(t *testing.T) {
+	for site, want := range map[string]string{
+		"":                  "https://app.datadoghq.com",
+		"datadoghq.com":     "https://app.datadoghq.com",
+		"datadoghq.eu":      "https://app.datadoghq.eu",
+		"ddog-gov.com":      "https://app.ddog-gov.com",
+		"us3.datadoghq.com": "https://us3.datadoghq.com",
+		"us5.datadoghq.com": "https://us5.datadoghq.com",
+		"ap1.datadoghq.com": "https://ap1.datadoghq.com",
+	} {
+		if got := AppURL(site); got != want {
+			t.Errorf("AppURL(%q) = %q, want %q", site, got, want)
+		}
+	}
+}
+
+// Links back to the original assets point at the extracted site.
+func TestOriginLinksFollowSite(t *testing.T) {
+	c, err := NewClientForSite("k", "a", "datadoghq.eu")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	m, err := c.monitorToAsset(ctx, Monitor{ID: 42, Name: "m", Query: "avg(last_5m):avg:system.load.1{*} > 1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := c.dashboardToAsset(ctx, Dashboard{ID: "abc-def-ghi", Name: "d"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := c.sloToAsset(ctx, SLO{ID: "0123abcd", Name: "s", Type: "monitor"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for got, want := range map[string]string{
+		m.Origin.URL: "https://app.datadoghq.eu/monitors/42",
+		d.Origin.URL: "https://app.datadoghq.eu/dashboard/abc-def-ghi",
+		s.Origin.URL: "https://app.datadoghq.eu/slo/0123abcd",
+	} {
+		if got != want {
+			t.Errorf("origin URL %q, want %q", got, want)
+		}
+	}
+}

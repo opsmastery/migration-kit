@@ -19,14 +19,23 @@ if [[ ! -x "$cache/bin/percli" ]]; then
   echo "lint-dashboards: building percli $PERSES_VERSION"
   GOBIN="$cache/bin" go install "github.com/perses/perses/cmd/percli@$PERSES_VERSION"
 fi
+# A plugin is downloaded and extracted in a scratch directory outside the
+# plugin path and moved into the cache only when both succeed, so a failed
+# run never leaves a partial entry that later runs would skip.
+mkdir -p "$cache/tmp"
+work="$(mktemp -d "$cache/tmp/plugin.XXXXXX")"
+trap 'rm -rf "$work"' EXIT
 for p in $PLUGINS; do
   name="${p%%:*}" ver="${p##*:}"
   dir="$cache/plugins/$name-$ver"
   [[ -d "$dir" ]] && continue
   lower="$(echo "$name" | tr '[:upper:]' '[:lower:]')"
   echo "lint-dashboards: fetching plugin $name $ver"
-  mkdir -p "$dir"
-  curl -fsSL "https://github.com/perses/plugins/releases/download/$lower/v$ver/$name-$ver.tar.gz" | tar -xz -C "$dir"
+  rm -rf "$work/archive.tar.gz" "$work/plugin"
+  mkdir -p "$work/plugin"
+  curl -fsSL -o "$work/archive.tar.gz" "https://github.com/perses/plugins/releases/download/$lower/v$ver/$name-$ver.tar.gz"
+  tar -xzf "$work/archive.tar.gz" -C "$work/plugin"
+  mv "$work/plugin" "$dir"
 done
 
 "$cache/bin/percli" lint -d "$out/perses" --plugin.path "$cache/plugins"

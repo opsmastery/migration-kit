@@ -3,6 +3,7 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -237,10 +238,9 @@ func generatedPlan(monitors, dashboards, slos int) []Item {
 		if m.Priority != nil {
 			prio = *m.Priority
 		}
-		items = append(items, Item{
-			Key: key, Kind: KindMonitor, Name: m.Name, Deps: deps,
-			Body: monitorBody(key, m.Name, m.Type, query, m.Tags, m.Options, prio),
-		})
+		body := monitorBody(key, m.Name, m.Type, query, m.Tags, m.Options, prio)
+		apiThresholds(m.Type, query, body["options"].(map[string]any))
+		items = append(items, Item{Key: key, Kind: KindMonitor, Name: m.Name, Deps: deps, Body: body})
 	}
 	for i, d := range synth.Dashboards(dashboards) {
 		key := fmt.Sprintf("gen-dashboard-%04d", i)
@@ -488,4 +488,56 @@ func dedupe(s []string) []string {
 		}
 	}
 	return out
+}
+
+var trailingComparison = regexp.MustCompile(`(>=|<=|>|<)\s*(-?(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][-+]?[0-9]+)?)\s*$`)
+
+// apiThresholds makes a generated monitor's thresholds acceptable to the
+// monitor API. The synthetic corpus deliberately includes thresholds that
+// disagree with the query (the reader's THRESHOLD_MISMATCH case), and
+// shapes whose generic thresholds do not fit them; Datadog rejects both.
+// So critical is taken from the query's own comparison, warning is kept
+// only on the less severe side of it (mirrored when it is on the wrong
+// side), composites carry no thresholds, and anomaly monitors get the
+// threshold_windows they require. A query with no trailing comparison
+// (a service check) keeps its thresholds.
+func apiThresholds(typ, query string, opts map[string]any) {
+	if typ == "composite" {
+		delete(opts, "thresholds")
+		return
+	}
+	m := trailingComparison.FindStringSubmatch(query)
+	if m == nil {
+		return
+	}
+	crit, err := strconv.ParseFloat(m[2], 64)
+	if err != nil {
+		return
+	}
+	th := map[string]any{"critical": crit}
+	if old, ok := opts["thresholds"].(map[string]any); ok {
+		if w, ok := toFloat(old["warning"]); ok {
+			if d := math.Abs(crit - w); d > 0 {
+				if m[1] == ">" || m[1] == ">=" {
+					th["warning"] = crit - d
+				} else {
+					th["warning"] = crit + d
+				}
+			}
+		}
+	}
+	opts["thresholds"] = th
+	if strings.Contains(query, "anomalies(") {
+		opts["threshold_windows"] = map[string]any{"trigger_window": "last_15m", "recovery_window": "last_15m"}
+	}
+}
+
+func toFloat(v any) (float64, bool) {
+	switch x := v.(type) {
+	case float64:
+		return x, true
+	case int:
+		return float64(x), true
+	}
+	return 0, false
 }
