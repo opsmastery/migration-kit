@@ -183,11 +183,18 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 	if !f.force {
 		var foreign []string
 		for _, file := range files {
-			if recorded[file.path] {
+			if owned(recorded, file.path) {
 				continue
 			}
-			if _, err := os.Stat(filepath.Join(f.out, filepath.FromSlash(file.path))); err == nil {
+			fi, err := os.Lstat(filepath.Join(f.out, filepath.FromSlash(file.path)))
+			switch {
+			case errors.Is(err, os.ErrNotExist):
+			case err != nil:
+				return err
+			case fi.Mode()&os.ModeSymlink != 0 || fi.Mode().IsRegular():
 				foreign = append(foreign, file.path)
+			default:
+				return fmt.Errorf("%s is not a regular file", filepath.Join(f.out, file.path))
 			}
 		}
 		if len(foreign) > 0 {
@@ -198,6 +205,18 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 			return fmt.Errorf("%s holds %d file(s) that opsmk would replace but did not record writing (%s%s); move them, or pass --force to replace them",
 				f.out, len(foreign), strings.Join(shown, ", "), map[bool]string{true: ", ...", false: ""}[len(foreign) > 5])
 		}
+	}
+	// Record the files about to be written first, so a run that fails part
+	// way does not leave output the next run takes for someone else's.
+	pending := make([]string, 0, len(recorded)+len(files))
+	for p := range recorded {
+		pending = append(pending, p)
+	}
+	for _, file := range files {
+		pending = append(pending, file.path)
+	}
+	if err := writeManifest(f.out, pending); err != nil {
+		return err
 	}
 	written := make([]string, 0, len(files))
 	for _, file := range files {
@@ -335,6 +354,25 @@ func dashboardFormat(flag, out string) (format string, kept bool, warn string, e
 	return format, kept, warn, nil
 }
 
+// owned says whether opsmk wrote path: the manifest records it (in any
+// letter case, for case-insensitive filesystems), or it is one of the
+// fixed report and rule files every opsmk version has written.
+func owned(recorded map[string]bool, path string) bool {
+	switch path {
+	case rulesFile, reportJSON, reportHTML, reportMD, unmappedJSON:
+		return true
+	}
+	if recorded[path] {
+		return true
+	}
+	for p := range recorded {
+		if strings.EqualFold(p, path) {
+			return true
+		}
+	}
+	return false
+}
+
 // readManifest returns the paths the previous run recorded writing (none
 // when there is no manifest).
 func readManifest(out string) (map[string]bool, error) {
@@ -412,13 +450,26 @@ func removeStale(out string, written []string, noRules bool) ([]string, error) {
 		}
 	}
 	sort.Strings(removed)
-	list := append([]string(nil), written...)
+	return removed, writeManifest(out, written)
+}
+
+// writeManifest records paths (sorted, without duplicates) as the files
+// opsmk wrote into out.
+func writeManifest(out string, paths []string) error {
+	seen := map[string]bool{}
+	list := make([]string, 0, len(paths))
+	for _, p := range paths {
+		if !seen[p] {
+			seen[p] = true
+			list = append(list, p)
+		}
+	}
 	sort.Strings(list)
 	data, err := json.MarshalIndent(list, "", "  ")
 	if err != nil {
-		return nil, err
+		return err
 	}
-	return removed, writeFile(filepath.Join(out, manifestFile), append(data, '\n'))
+	return writeFile(filepath.Join(out, manifestFile), append(data, '\n'))
 }
 
 // ownedPath reports whether p is a clean relative path inside one of the

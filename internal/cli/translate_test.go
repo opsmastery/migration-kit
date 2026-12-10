@@ -280,6 +280,37 @@ func TestTranslateDashboardsFlag(t *testing.T) {
 		t.Error("--force did not replace the file")
 	}
 
+	// The fixed report files are opsmk's even without a manifest.
+	old := t.TempDir()
+	run(old)
+	if err := os.Remove(filepath.Join(old, manifestFile)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(filepath.Join(old, "perses")); err != nil {
+		t.Fatal(err)
+	}
+	run(old)
+
+	// A symlink at a generated path counts as someone else's file.
+	link := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(link, "grafana"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	target := filepath.Join(t.TempDir(), "elsewhere.json")
+	if err := os.Symlink(target, filepath.Join(link, "grafana", names[0])); err != nil {
+		t.Fatal(err)
+	}
+	root = NewRoot()
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", in, "-o", link, "--dashboards", "grafana"})
+	if err := root.Execute(); err == nil {
+		t.Error("wrote through a symlink without --force")
+	}
+	if _, err := os.Stat(target); err == nil {
+		t.Error("symlink target was created")
+	}
+
 	root = NewRoot()
 	root.SetOut(&bytes.Buffer{})
 	root.SetErr(&bytes.Buffer{})
