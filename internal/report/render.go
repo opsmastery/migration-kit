@@ -34,9 +34,9 @@ func (f Fidelity) WriteHTML(w io.Writer) error {
 func (f Fidelity) WriteMarkdown(w io.Writer) error {
 	var b strings.Builder
 	c := f.Coverage
-	fmt.Fprintf(&b, "## Fidelity report: %s", f.Vendor)
+	fmt.Fprintf(&b, "## Fidelity report: %s", mdCell(f.Vendor))
 	if f.Target != "" {
-		fmt.Fprintf(&b, " to %s", f.Target)
+		fmt.Fprintf(&b, " to %s", mdCell(f.Target))
 	}
 	b.WriteString("\n\n")
 	fmt.Fprintf(&b, "%d assets. Translated automatically (exact or approximate): **%s** of the assets not retired.\n\n",
@@ -147,10 +147,17 @@ func clip(s string, n int) string {
 
 // mdCell makes text safe inside a Markdown table cell: pipes are escaped,
 // newlines become spaces, and HTML-significant characters are encoded so asset
-// titles cannot inject markup into a PR description.
+// titles cannot inject markup into a PR description. Brackets are escaped so
+// a title cannot form a link, bare URLs are broken with a zero-width space
+// so GitHub does not autolink them, and "@" is followed by one so
+// "@user" or "@org/team" in a title notifies no one when the summary is
+// posted.
 var mdReplacer = strings.NewReplacer(
+	`\`, `\\`, // first, so a title's own backslash cannot cancel an escape
 	"|", `\|`, "\r\n", " ", "\n", " ", "\r", " ",
 	"&", "&amp;", "<", "&lt;", ">", "&gt;", "`", "'",
+	"[", `\[`, "]", `\]`, "@", "@\u200b",
+	"://", ":\u200b//", "www.", "www\u200b.", // no autolinks either
 )
 
 func mdCell(s string) string { return mdReplacer.Replace(s) }

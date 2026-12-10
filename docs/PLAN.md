@@ -159,7 +159,7 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [ ] One pilot estate
 
 **Release hardening (from M6)**
-- [ ] Security review of the reader, the CLI file handling and report escaping
+- [x] Security review of the reader, the CLI file handling and report escaping (2026-12-10; [findings and fixes](security-review.md))
 - [ ] First release run of `.goreleaser.yaml` (cosign, SBOM) and a release workflow
 - [x] Guides in `docs/guides`, README quickstart, name and trademark re-check (2026-12-10: `opsmk` is free in the package registries checked; the trademark notes are kept outside this repo)
 

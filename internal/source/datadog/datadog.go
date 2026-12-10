@@ -70,15 +70,15 @@ func NewClientForSite(apiKey, appKey, site string) (*Client, error) {
 	if site == "" {
 		site = DefaultSite
 	}
-	if strings.ContainsAny(site, "/:@?# ") {
-		return nil, fmt.Errorf("datadog: invalid site %q (want a host name such as datadoghq.eu)", site)
+	if err := checkSite(site); err != nil {
+		return nil, err
 	}
 	return &Client{
 		apiKey:     apiKey,
 		appKey:     appKey,
 		baseURL:    "https://api." + site,
 		appURL:     AppURL(site),
-		httpClient: &http.Client{Timeout: 30 * time.Second},
+		httpClient: &http.Client{Timeout: 30 * time.Second, CheckRedirect: NoRedirect},
 	}, nil
 }
 
@@ -160,7 +160,7 @@ func (c *Client) Snapshot(ctx context.Context) (*ir.Snapshot, error) {
 // listMonitors pages through GET /api/v1/monitor until a short page.
 func (c *Client) listMonitors(ctx context.Context) ([]Monitor, error) {
 	var monitors []Monitor
-	for page := 0; ; page++ {
+	for page := 0; page < maxPages; page++ {
 		q := url.Values{"page": {strconv.Itoa(page)}, "page_size": {strconv.Itoa(monitorPageSize)}}
 		var batch []Monitor
 		if err := c.getJSON(ctx, "/api/v1/monitor", q, &batch); err != nil {
@@ -171,12 +171,13 @@ func (c *Client) listMonitors(ctx context.Context) ([]Monitor, error) {
 			return monitors, nil
 		}
 	}
+	return nil, errTooManyPages("/api/v1/monitor")
 }
 
 // listDashboards pages through GET /api/v1/dashboard until a short page.
 func (c *Client) listDashboards(ctx context.Context) ([]Dashboard, error) {
 	var dashboards []Dashboard
-	for start := 0; ; start += dashboardPageSize {
+	for start := 0; start < maxPages*dashboardPageSize; start += dashboardPageSize {
 		q := url.Values{"count": {strconv.Itoa(dashboardPageSize)}, "start": {strconv.Itoa(start)}}
 		var result struct {
 			Dashboards []Dashboard `json:"dashboards"`
@@ -189,12 +190,13 @@ func (c *Client) listDashboards(ctx context.Context) ([]Dashboard, error) {
 			return dashboards, nil
 		}
 	}
+	return nil, errTooManyPages("/api/v1/dashboard")
 }
 
 // listSLOs pages through GET /api/v1/slo until a short page.
 func (c *Client) listSLOs(ctx context.Context) ([]SLO, error) {
 	var slos []SLO
-	for offset := 0; ; offset += sloPageSize {
+	for offset := 0; offset < maxPages*sloPageSize; offset += sloPageSize {
 		q := url.Values{"limit": {strconv.Itoa(sloPageSize)}, "offset": {strconv.Itoa(offset)}}
 		var result struct {
 			Data []SLO `json:"data"`
@@ -207,6 +209,17 @@ func (c *Client) listSLOs(ctx context.Context) ([]SLO, error) {
 			return slos, nil
 		}
 	}
+	return nil, errTooManyPages("/api/v1/slo")
+}
+
+// maxPages bounds every listing, so a server that never sends a short
+// page cannot grow the snapshot without end; maxBody bounds one response.
+var maxPages = 10000 // a variable so tests can lower it
+
+const maxBody = 256 << 20
+
+func errTooManyPages(path string) error {
+	return fmt.Errorf("datadog: %s returned more than %d full pages; stopped", path, maxPages)
 }
 
 // APIError is a non-success response from the Datadog API.
@@ -240,7 +253,10 @@ func (c *Client) getJSON(ctx context.Context, path string, query url.Values, v a
 		if err != nil {
 			return err
 		}
-		body, err := io.ReadAll(resp.Body)
+		body, err := io.ReadAll(io.LimitReader(resp.Body, maxBody+1))
+		if err == nil && len(body) > maxBody {
+			err = fmt.Errorf("datadog: %s: response larger than %d MiB", path, maxBody>>20)
+		}
 		_ = resp.Body.Close()
 		if err != nil {
 			return err
@@ -366,8 +382,33 @@ func BaseURL(site string) (string, error) {
 	if site == "" {
 		site = DefaultSite
 	}
-	if strings.ContainsAny(site, "/:@?# ") {
-		return "", fmt.Errorf("datadog: invalid site %q (want a host name such as datadoghq.eu)", site)
+	if err := checkSite(site); err != nil {
+		return "", err
 	}
 	return "https://api." + site, nil
 }
+
+// siteDomains are the domains Datadog sites live under. The API keys go
+// to the site, so a site outside them (a typo, or a planted DD_SITE) is
+// refused rather than sent the keys.
+var siteDomains = []string{"datadoghq.com", "datadoghq.eu", "ddog-gov.com"}
+
+func checkSite(site string) error {
+	bad := fmt.Errorf("datadog: invalid site %q (want a Datadog site such as datadoghq.eu or us5.datadoghq.com)", site)
+	for _, r := range site {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '.' && r != '-' {
+			return bad
+		}
+	}
+	for _, d := range siteDomains {
+		if site == d || strings.HasSuffix(site, "."+d) {
+			return nil
+		}
+	}
+	return bad
+}
+
+// NoRedirect stops an API client from following redirects: Go forwards
+// custom headers such as DD-API-KEY to the redirect target, and the
+// Datadog API does not redirect.
+func NoRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
