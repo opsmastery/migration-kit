@@ -4,7 +4,7 @@ Move the assets locked inside an observability vendor (dashboards, monitors and 
 
 `opsmk` is vendor-neutral. It converts to Prometheus alerting rules, Perses or Grafana dashboards and OpenSLO, not to any one paid platform.
 
-> **Status: pre-alpha.** Datadog monitors and dashboards can be extracted and translated into graded Prometheus alerting rules, Perses and Grafana dashboards, with a fidelity report (M1, M2). The parity commands (M3), the dual-write Collector config and the offline CI check (M4) are built and tested on the lab, not yet on a real estate. See [docs/PLAN.md](docs/PLAN.md) for what is built and what is next.
+> **Status: pre-alpha.** Datadog monitors, dashboards and metric SLOs are extracted and translated into graded Prometheus alerting rules, Perses or Grafana dashboards and OpenSLO, with a fidelity report. The parity commands, the dual-write Collector config and the offline CI check are built and tested on a lab, not yet on a production estate. See [docs/PLAN.md](docs/PLAN.md) for what is built and what is next.
 
 ## How it works
 
@@ -38,25 +38,27 @@ The full list, with phases, is in [docs/SPEC.md](docs/SPEC.md).
 | `opsmk check` | Offline CI check of a migration repo (also a GitHub Action, `action.yml`) | M4, built |
 | `opsmk mcp` | Read-only MCP server | M5 |
 
-## Try it
+## Quickstart
+
+Download a release archive for Linux or macOS and put `opsmk` on your `PATH` (or `make build` for `bin/opsmk`). Then, without a vendor account, translate the synthetic estate in this repository:
 
 ```bash
-# An API key, and an application key scoped to monitors_read, dashboards_read,
-# slos_read and (for opsmk parity alerts) events_read. DD_SITE for EU and other sites.
-export DATADOG_API_KEY=... DATADOG_APP_KEY=...
+opsmk assess -i testdata/datadog/snapshot.json
+opsmk translate -i testdata/datadog/snapshot.json -o /tmp/opsmk-out
+open /tmp/opsmk-out/report/fidelity.html
+```
+
+On your own Datadog estate, with a read-only key (scopes in the [extract guide](docs/guides/extract-datadog.md)):
+
+```bash
+export DATADOG_API_KEY=... DATADOG_APP_KEY=...   # DD_SITE for EU and other sites
 opsmk extract -o snapshot.json
-opsmk translate -i snapshot.json -o opsmk-out
-open opsmk-out/report/fidelity.html
+opsmk translate -i snapshot.json -o migration
 ```
 
-Without a Datadog account, translate the synthetic corpus instead:
+`translate` writes Prometheus rules, Perses dashboards, OpenSLO files and a fidelity report (offline HTML, JSON, and Markdown for a pull request). Every asset is graded, and anything that cannot be translated safely is listed for a person instead of guessed.
 
-```bash
-make build
-bin/opsmk translate -i testdata/datadog/snapshot.json -o /tmp/opsmk-out
-```
-
-`translate` writes a Prometheus rule file, a fidelity report (JSON, offline HTML and Markdown for a pull request) and a list of metric names that still need a mapping. Monitors that cannot be translated safely get no rule and are listed for a person to handle.
+The [guides](docs/guides/README.md) walk through the rest: reading the report, the dual-write window, parity, and the migration pull request.
 
 ## Build
 
@@ -66,10 +68,11 @@ make ci              # vet, test, guards
 make build           # bin/opsmk
 ```
 
-Requires Go 1.24 or later.
+Requires Go 1.26 or later.
 
 ## Documents
 
+- [docs/guides/](docs/guides/README.md): user guides
 - [docs/SPEC.md](docs/SPEC.md): what we are building and why (generated from the Spec; do not edit by hand)
 - [docs/PLAN.md](docs/PLAN.md): milestones and exit gates
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the IR, packages and dual-write design
