@@ -80,3 +80,61 @@ func TestComparePanelFallbackOnlyUnlabelled(t *testing.T) {
 		t.Errorf("unlabelled aggregate: %+v", r)
 	}
 }
+
+// A one-minute burst: Datadog counts it in one step, the widened read
+// (rate over 4m, times the step) spreads it over four. Compared raw, the
+// panel fails; with the reference averaged over the same four steps, it
+// passes.
+func TestSmoothTrailingBurst(t *testing.T) {
+	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	counts := map[int]float64{}
+	for m := -3; m < 60; m++ {
+		counts[m] = 10
+	}
+	counts[30] = 90
+	var ref backend.Series
+	for m := -3; m < 60; m++ {
+		ref.Points = append(ref.Points, backend.Point{T: t0.Add(time.Duration(m) * time.Minute), V: counts[m]})
+	}
+	var other backend.Series
+	for m := 0; m < 60; m++ {
+		sum := 0.0
+		for i := 0; i < 4; i++ {
+			sum += counts[m-i]
+		}
+		other.Points = append(other.Points, backend.Point{T: t0.Add(time.Duration(m) * time.Minute), V: sum / 4})
+	}
+	rule := DefaultPanelRule
+	rule.Step = time.Minute
+	smoothed := SmoothTrailing([]backend.Series{ref}, time.Minute, 4, t0, t0.Add(59*time.Minute))
+	if len(smoothed[0].Points) != 60 || !smoothed[0].Points[0].T.Equal(t0) {
+		t.Fatalf("smoothed: %d points from %s", len(smoothed[0].Points), smoothed[0].Points[0].T)
+	}
+	res := ComparePanel(smoothed, []backend.Series{other}, rule)
+	if res.Status != StatusPass || res.MedianRelDiff != 0 {
+		t.Errorf("smoothed: %+v", res)
+	}
+	// Raw, the burst and the three steps after it differ. One burst in an
+	// hour leaves the median alone; on a bursty series these points are the
+	// majority and fail the panel.
+	raw := ComparePanel([]backend.Series{ref}, []backend.Series{other}, rule)
+	if raw.P95RelDiff == 0 {
+		t.Errorf("raw comparison should differ around the burst: %+v", raw)
+	}
+}
+
+// Datadog sends no point for an interval with no events; inside the
+// window it counts as zero, as it does for rate() on the other side.
+func TestSmoothTrailingGaps(t *testing.T) {
+	t0 := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	ref := backend.Series{Points: []backend.Point{{T: t0.Add(30 * time.Minute), V: 90}}}
+	got := SmoothTrailing([]backend.Series{ref}, time.Minute, 4, t0, t0.Add(time.Hour))
+	if len(got[0].Points) != 4 || !got[0].Points[0].T.Equal(t0.Add(30*time.Minute)) {
+		t.Fatalf("sparse burst: %+v, want 22.5 at 00:30 to 00:33", got[0].Points)
+	}
+	for _, p := range got[0].Points {
+		if p.V != 22.5 {
+			t.Errorf("sparse burst: %+v, want 22.5 at 00:30 to 00:33", got[0].Points)
+		}
+	}
+}

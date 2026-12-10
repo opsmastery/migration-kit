@@ -71,3 +71,39 @@ func hasCode(ns []ir.Note, code string) bool {
 	}
 	return false
 }
+
+// A target whose counter read is widened records the range, for panel
+// parity; one read at the step records none.
+func TestPanelTargetRange(t *testing.T) {
+	p := ir.Panel{Type: ir.PanelTimeseries, Grade: ir.GradeApproximate, Queries: []ir.PanelQuery{
+		pq(t, "a", "sum:hits{*}.as_count()"), pq(t, "b", "avg:system.load.1{*}"),
+	}}
+	r := TranslatePanel(p, Options{})
+	if len(r.Targets) != 2 || r.Targets[0].Range != 4*time.Minute || r.Targets[1].Range != 0 {
+		t.Fatalf("default sample interval: %+v", r.Targets)
+	}
+	if r := TranslatePanel(p, Options{SampleInterval: 15 * time.Second}); r.Targets[0].Range != 0 {
+		t.Errorf("15s samples: range %s, want none", r.Targets[0].Range)
+	}
+}
+
+func TestSmoothable(t *testing.T) {
+	w := []ir.Note{{Code: NoteCounterRangeWidened}}
+	for expr, want := range map[string]string{
+		`sum(rate(hits[4m]) * 60)`:                            "4m0s sum",
+		`sum by (service) (rate(hits[4m]))`:                   "4m0s avg",
+		`rate(hits[4m]) * 60`:                                 "4m0s sum",
+		`sum(rate(errs[4m]) * 60) / sum(rate(hits[4m]) * 60)`: "0s ",
+		`avg(rate(hits[4m]))`:                                 "0s ",
+		`sum(rate(hits[4m]) * 60) + sum(load)`:                "0s ",
+		`delta(temp[4m]) / 4`:                                 "0s ",
+	} {
+		r, roll := smoothable(expr, w, time.Minute)
+		if got := r.String() + " " + roll; got != want {
+			t.Errorf("%s: %q, want %q", expr, got, want)
+		}
+	}
+	if r, _ := smoothable(`sum(rate(hits[4m]) * 60)`, nil, time.Minute); r != 0 {
+		t.Error("no widened note: smoothed anyway")
+	}
+}
