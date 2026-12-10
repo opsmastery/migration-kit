@@ -146,7 +146,7 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [ ] TVT input for prune (blocked until TVT exports vendor-asset usage)
 - [x] Ingest parity step 0: canaries, counters, top-N series diff, rejection scan (lab gate passes)
 - [x] `opsmk parity alerts`: vendor firing history and Prometheus range queries into the existing comparison, with a text and JSON parity report (HTML not built)
-- [ ] Check the Datadog v2 events filter `@monitor.id:<id>` against the live account (blocked: the read key needs the `events_read` scope; the API returned 403)
+- [ ] Check the Datadog v2 events filter `@monitor.id:<id>` against the live account. Half done (2026-12-10, after adding `events_read` to the read key): the account's 107 events are all monitor audit events (`monitor-audit-event.monitor_id`, status `info`), and `@monitor.id` matches none of them, so config changes are never read as alert state changes. That an alert event does match still needs a monitor that fires.
 - [x] `opsmk parity panels`
 - [x] `promtool test rules` cases for alerts that never fired
 
