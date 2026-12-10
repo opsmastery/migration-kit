@@ -255,7 +255,32 @@ func TestTranslateDashboardsFlag(t *testing.T) {
 		t.Errorf("second run: no warning about the unrecorded Grafana file: %q", msg)
 	}
 
+	// A hand-made file at a generated path is never replaced without --force.
+	names := jsonFiles(filepath.Join(grafanaOnly, "grafana"))
+	clash := filepath.Join(t.TempDir(), "clash")
+	if err := os.MkdirAll(filepath.Join(clash, "grafana"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	mine := filepath.Join(clash, "grafana", names[0])
+	if err := os.WriteFile(mine, []byte(`{"mine":true}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
 	root := NewRoot()
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", in, "-o", clash, "--dashboards", "grafana"})
+	if err := root.Execute(); err == nil || !strings.Contains(err.Error(), "--force") {
+		t.Errorf("replacing a hand-made file: err = %v", err)
+	}
+	if data, _ := os.ReadFile(mine); string(data) != `{"mine":true}` {
+		t.Errorf("hand-made file changed without --force: %s", data)
+	}
+	run(clash, "--dashboards", "grafana", "--force")
+	if data, _ := os.ReadFile(mine); string(data) == `{"mine":true}` {
+		t.Error("--force did not replace the file")
+	}
+
+	root = NewRoot()
 	root.SetOut(&bytes.Buffer{})
 	root.SetErr(&bytes.Buffer{})
 	root.SetArgs([]string{"translate", "-i", in, "-o", t.TempDir(), "--dashboards", "pdf"})

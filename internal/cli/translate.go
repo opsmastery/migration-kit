@@ -43,6 +43,7 @@ type translateFlags struct {
 	strategy   string
 	step       time.Duration
 	dashboards string
+	force      bool
 }
 
 func translateCmd() *cobra.Command {
@@ -75,6 +76,10 @@ what the writer cannot apply is listed as needs_transform.
 This milestone translates Datadog monitors and dashboards. SLOs and routes in
 the snapshot are counted and skipped.
 
+The output folder's .opsmk-generated.json records what translate wrote; commit
+it. A re-run replaces and removes only those files: it refuses to replace a
+file it did not record writing unless --force is given.
+
 The output is the same for the same snapshot, except the report's generation
 time; set SOURCE_DATE_EPOCH to fix it.`,
 		Args: cobra.NoArgs,
@@ -90,6 +95,7 @@ time; set SOURCE_DATE_EPOCH to fix it.`,
 	fl.StringVar(&f.strategy, "strategy", string(mapping.UnderscoreEscapingWithSuffixes),
 		"the backend's OTLP translation strategy (otlp.translation_strategy): UnderscoreEscapingWithSuffixes, UnderscoreEscapingWithoutSuffixes, NoUTF8EscapingWithSuffixes or NoTranslation")
 	fl.DurationVar(&f.step, "step", time.Minute, "PromQL subquery step and default range")
+	fl.BoolVar(&f.force, "force", false, "replace files in the output folder that opsmk did not record writing")
 	fl.StringVar(&f.dashboards, "dashboards", "", "dashboard format to write: perses, grafana or both (default perses, or the formats the output folder already holds)")
 	cmd.MarkFlagsMutuallyExclusive("mappings", "no-mappings")
 	return cmd
@@ -166,6 +172,31 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 			if df.path != "" {
 				files = append(files, df)
 			}
+		}
+	}
+	// Never replace a file opsmk did not write (by its manifest) without
+	// --force: it may be hand-made.
+	recorded, err := readManifest(f.out)
+	if err != nil {
+		return err
+	}
+	if !f.force {
+		var foreign []string
+		for _, file := range files {
+			if recorded[file.path] {
+				continue
+			}
+			if _, err := os.Stat(filepath.Join(f.out, filepath.FromSlash(file.path))); err == nil {
+				foreign = append(foreign, file.path)
+			}
+		}
+		if len(foreign) > 0 {
+			shown := foreign
+			if len(shown) > 5 {
+				shown = shown[:5]
+			}
+			return fmt.Errorf("%s holds %d file(s) that opsmk would replace but did not record writing (%s%s); move them, or pass --force to replace them",
+				f.out, len(foreign), strings.Join(shown, ", "), map[bool]string{true: ", ...", false: ""}[len(foreign) > 5])
 		}
 	}
 	written := make([]string, 0, len(files))
@@ -270,20 +301,9 @@ func writeFile(path string, data []byte) error {
 // files the manifest does not record and Grafana is not being written:
 // they may be hand-made, so they are left alone, only reported.
 func dashboardFormat(flag, out string) (format string, kept bool, warn string, err error) {
-	recorded := map[string]bool{}
-	data, err := os.ReadFile(filepath.Join(out, manifestFile))
-	switch {
-	case errors.Is(err, os.ErrNotExist):
-	case err != nil:
+	recorded, err := readManifest(out)
+	if err != nil {
 		return "", false, "", err
-	default:
-		var prev []string
-		if err := json.Unmarshal(data, &prev); err != nil {
-			return "", false, "", fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
-		}
-		for _, p := range prev {
-			recorded[p] = true
-		}
 	}
 	format = flag
 	if format == "" {
@@ -309,10 +329,31 @@ func dashboardFormat(flag, out string) (format string, kept bool, warn string, e
 			}
 		}
 		if n > 0 {
-			warn = fmt.Sprintf("%s holds %d Grafana dashboard file(s) that opsmk did not record writing; this run writes Perses only and leaves them as they are. To translate into Grafana instead, pass --dashboards grafana or both: generated files replace any file with the same name.", filepath.Join(out, "grafana"), n)
+			warn = fmt.Sprintf("%s holds %d Grafana dashboard file(s) that opsmk did not record writing; this run writes Perses only and leaves them as they are. Pass --dashboards grafana or both to translate into Grafana.", filepath.Join(out, "grafana"), n)
 		}
 	}
 	return format, kept, warn, nil
+}
+
+// readManifest returns the paths the previous run recorded writing (none
+// when there is no manifest).
+func readManifest(out string) (map[string]bool, error) {
+	recorded := map[string]bool{}
+	data, err := os.ReadFile(filepath.Join(out, manifestFile))
+	if errors.Is(err, os.ErrNotExist) {
+		return recorded, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var prev []string
+	if err := json.Unmarshal(data, &prev); err != nil {
+		return nil, fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
+	}
+	for _, p := range prev {
+		recorded[p] = true
+	}
+	return recorded, nil
 }
 
 // jsonFiles lists the .json files directly in dir (none if it is missing).
