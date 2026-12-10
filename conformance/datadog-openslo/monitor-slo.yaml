@@ -1,0 +1,12 @@
+name: "A monitor-based SLO has no metric query and is manual"
+source:
+  slo:
+    name: "Platform CPU healthy"
+    type: monitor
+    thresholds:
+      - {target: 99.5, timeframe: 30d}
+# The reader already grades it manual and explains why; the writer adds
+# nothing.
+expected:
+  grade: manual
+  notes: []

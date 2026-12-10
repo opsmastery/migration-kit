@@ -71,7 +71,8 @@ func TestSyntheticEstate(t *testing.T) {
 }
 
 // With the estate's usage export, idle assets are retired and left out of
-// the translation counts and the estimate; SLOs count as rebuild work.
+// the translation counts and the estimate; a manual SLO (here one with no
+// query) counts as rebuild work.
 func TestRetireWithUsage(t *testing.T) {
 	snap := ir.Snapshot{SchemaVersion: ir.SchemaVersion, Vendor: "datadog", ExtractedAt: time.Unix(0, 0)}
 	snap.Assets = load(t, "dashboards-snapshot.json").Assets[:5] // the estate dashboards
@@ -97,12 +98,12 @@ func TestRetireWithUsage(t *testing.T) {
 	if dash.Total != 5 || dash.Retire != 1 || dash.Approximate+dash.Manual != 4 {
 		t.Errorf("dashboards = %+v", dash)
 	}
-	if slo := a.Kinds[1]; slo.Kind != ir.KindSLO || slo.NotTranslated != 1 {
+	if slo := a.Kinds[1]; slo.Kind != ir.KindSLO || slo.Manual != 1 || slo.NotTranslated != 0 {
 		t.Errorf("slo = %+v", slo)
 	}
 	found := false
 	for _, l := range a.Effort {
-		found = found || (strings.HasPrefix(l.What, "Rebuild SLOs") && l.Count == 1)
+		found = found || (l.What == "Rebuild manual SLOs" && l.Count == 1)
 	}
 	if !found {
 		t.Errorf("effort = %+v", a.Effort)

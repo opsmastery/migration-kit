@@ -1,0 +1,28 @@
+name: "Each threshold's timeframe becomes its own document"
+source:
+  slo:
+    name: "API success"
+    type: metric
+    tags: ["service:api"]
+    query:
+      numerator: "sum:api.ok{*}.as_count()"
+      denominator: "sum:api.total{*}.as_count()"
+    thresholds:
+      - {target: 99.5, timeframe: 7d}
+      - {target: 99.95, timeframe: 90d}
+expected:
+  grade: approximate
+  notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, SLO_RATIO_FROM_INCREASE]
+  files:
+    - name: opsmk-datadog-two-windows-7d
+      service: api
+      good: 'sum(increase(api_ok[1m]))'
+      total: 'sum(increase(api_total[1m]))'
+      window: 7d
+      objectives: {target: 0.995}
+    - name: opsmk-datadog-two-windows-90d
+      service: api
+      good: 'sum(increase(api_ok[1m]))'
+      total: 'sum(increase(api_total[1m]))'
+      window: 90d
+      objectives: {target: 0.9995}

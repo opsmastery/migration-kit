@@ -354,8 +354,9 @@ type SLO struct {
 	} `json:"query,omitempty"`
 	Tags       []string `json:"tags,omitempty"`
 	Thresholds []struct {
-		Target    float64 `json:"target"`
-		Timeframe string  `json:"timeframe"`
+		Target    float64  `json:"target"`
+		Timeframe string   `json:"timeframe"`
+		Warning   *float64 `json:"warning,omitempty"`
 	} `json:"thresholds,omitempty"`
 }
 

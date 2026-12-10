@@ -172,12 +172,12 @@ metrics:
 func TestRunSkipsOtherKinds(t *testing.T) {
 	dash := ir.Asset{ID: "datadog-dashboard-x", Kind: ir.KindDashboard, Origin: ir.Origin{Vendor: "datadog", ID: "x"},
 		Grade: ir.GradeExact, Panels: []ir.Panel{{Type: ir.PanelText, Text: "hello", Grade: ir.GradeExact}}}
-	slo := ir.Asset{ID: "datadog-slo-y", Kind: ir.KindSLO, Origin: ir.Origin{Vendor: "datadog", ID: "y"}}
-	out, err := Run(snapshot(monitor(t, "1", "avg(last_5m):avg:a{*} > 1"), dash, slo), Options{GeneratedAt: fixed, Dashboards: DashboardsBoth})
+	route := ir.Asset{ID: "datadog-route-y", Kind: ir.KindRoute, Origin: ir.Origin{Vendor: "datadog", ID: "y"}}
+	out, err := Run(snapshot(monitor(t, "1", "avg(last_5m):avg:a{*} > 1"), dash, route), Options{GeneratedAt: fixed, Dashboards: DashboardsBoth})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(out.Skipped) != 1 || out.Skipped[0].Kind != ir.KindSLO || out.Skipped[0].Reason == "" {
+	if len(out.Skipped) != 1 || out.Skipped[0].Kind != ir.KindRoute || out.Skipped[0].Reason == "" {
 		t.Errorf("skipped = %+v", out.Skipped)
 	}
 	if out.Report.Coverage.Total != 2 || len(out.Dashboards) != 1 {
@@ -234,7 +234,7 @@ func TestRunDashboardsOnly(t *testing.T) {
 func TestRunRejects(t *testing.T) {
 	other := snapshot(monitor(t, "1", "avg(last_5m):avg:a{*} > 1"))
 	other.Vendor = "newrelic"
-	noMonitors := snapshot(ir.Asset{ID: "s", Kind: ir.KindSLO, Origin: ir.Origin{Vendor: "datadog"}})
+	noMonitors := snapshot(ir.Asset{ID: "r", Kind: ir.KindRoute, Origin: ir.Origin{Vendor: "datadog"}})
 	badVersion := snapshot(monitor(t, "1", "avg(last_5m):avg:a{*} > 1"))
 	badVersion.SchemaVersion = "v0"
 	for name, tc := range map[string]struct {
@@ -243,7 +243,7 @@ func TestRunRejects(t *testing.T) {
 		want string
 	}{
 		"other vendor":   {other, Options{}, "not supported"},
-		"no monitors":    {noMonitors, Options{}, "no monitors or dashboards"},
+		"no monitors":    {noMonitors, Options{}, "no monitors, dashboards or SLOs"},
 		"schema version": {badVersion, Options{}, "schema version"},
 		"bad strategy":   {snapshot(monitor(t, "1", "avg(last_5m):avg:a{*} > 1")), Options{Strategy: "Nope"}, "strategy"},
 	} {
@@ -253,5 +253,42 @@ func TestRunRejects(t *testing.T) {
 				t.Errorf("err = %v, want it to mention %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// SLOs translate to OpenSLO files, one per time window; a manual SLO is
+// reported without a file, and its queries count for the unmapped list.
+func TestRunSLOs(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "datadog", "slos-snapshot.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snap ir.Snapshot
+	if err := json.Unmarshal(data, &snap); err != nil {
+		t.Fatal(err)
+	}
+	out, err := Run(snap, Options{GeneratedAt: fixed})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.Skipped) != 0 || out.Report.Coverage.Total != len(snap.Assets) {
+		t.Errorf("skipped %+v, report covers %d of %d", out.Skipped, out.Report.Coverage.Total, len(snap.Assets))
+	}
+	// 22 metric SLOs, one window each, plus the checkout SLO's second.
+	if len(out.SLOs) != 23 {
+		t.Errorf("%d OpenSLO files, want 23", len(out.SLOs))
+	}
+	for _, f := range out.SLOs {
+		if !strings.HasPrefix(f.File, "openslo/") || !strings.HasSuffix(f.File, ".yaml") || len(f.YAML) == 0 {
+			t.Errorf("file %q (%d bytes)", f.File, len(f.YAML))
+		}
+	}
+	for _, r := range out.Report.Rows {
+		if (r.Grade == ir.GradeManual) != (r.Translation == "") {
+			t.Errorf("%s: grade %s, translation %q", r.ID, r.Grade, r.Translation)
+		}
+	}
+	if len(out.Unmapped) == 0 {
+		t.Error("SLO metrics are missing from the unmapped list")
 	}
 }

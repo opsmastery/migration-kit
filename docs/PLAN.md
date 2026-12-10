@@ -97,7 +97,7 @@ Design: [design/collector-config.md](design/collector-config.md). Status 2026-12
 |---|---|---|
 | New Relic NRQL reader and parser | A | corpus |
 | Dynatrace DQL/metric selector reader (mark OneAgent estates parity-limited) | A | corpus |
-| SLO translation to Sloth or OpenSLO | B | fixtures |
+| SLO translation to OpenSLO | B | fixtures. Moved into the RC and done: OpenSLO v1, valid under `oslo validate` ([design](design/slo-openslo.md)). Still open: compiling to burn-rate rules (Sloth reads only v1alpha), and SLO parity |
 | MCP server (ADR 0006), read-only tools | B | tool schema tests |
 
 ## M6: Hardening and 1.0 (week 19 to 22)
@@ -150,7 +150,7 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [x] Fixture evaluation in the conformance suite, so `exact` can be earned ([design](design/fixture-evaluation.md)): 7 cases carry fixtures with hand-derived Datadog results; the writer does not emit `exact` yet
 
 **Other spec criteria**
-- [ ] SLOs to OpenSLO: the spec lists them in the MVP, this plan in M5; decide which
+- [x] SLOs to OpenSLO: in the RC (decided 2026-12-09). Metric SLOs to OpenSLO v1, one file per time window, checked with `oslo validate` in CI ([design](design/slo-openslo.md)); monitor and time-slice SLOs are manual
 - [ ] M0 failure-injection test for the branching Collector (config exists, test not found)
 - [ ] Lab gate: 70% of the lab estate exact or approximate; then one pilot estate
 

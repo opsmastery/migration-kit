@@ -51,3 +51,20 @@ jobs:
 
       - name: Generated alert tests pass promtool test rules
         run: make promtool-test
+
+  openslo:
+    name: OpenSLO files pass oslo validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      # oslo at a pinned version, verified by the Go checksum database.
+      - name: Install oslo
+        run: echo "OSLO=$(scripts/install-oslo.sh)" >> "$GITHUB_ENV"
+
+      - name: Generated OpenSLO files pass oslo validate
+        run: make slo-check

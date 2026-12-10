@@ -126,11 +126,12 @@ func TestPrototypeEstate(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := out.Report.Coverage
-	// 22 monitors and 5 dashboards; SLOs are not translated yet.
-	if c.Total != 27 || c.Approximate+c.Manual != 27 || len(out.Dashboards) != 5 {
-		t.Errorf("coverage = %+v, %d dashboards", c, len(out.Dashboards))
+	// 22 monitors, 5 dashboards and 3 SLOs: two metric SLOs give three
+	// OpenSLO files (one has two windows); the monitor SLO is manual.
+	if c.Total != 30 || c.Approximate+c.Manual != 30 || len(out.Dashboards) != 5 || len(out.SLOs) != 3 {
+		t.Errorf("coverage = %+v, %d dashboards, %d SLO files", c, len(out.Dashboards), len(out.SLOs))
 	}
-	t.Logf("prototype estate monitors and dashboards: %d approximate, %d manual", c.Approximate, c.Manual)
+	t.Logf("prototype estate: %d approximate, %d manual", c.Approximate, c.Manual)
 }
 
 func countPanels(ps []ir.Panel) int {

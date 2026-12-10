@@ -46,3 +46,34 @@ The expected expressions are written by hand from the mapping in `docs/design/pr
 5. With a `fixture`, the runner evaluates each generated rule with the Prometheus engine, in process, at every minute. It compares the minutes each output label set (without `__name__`) holds the condition against `expected_result`. Work those minutes out by hand from **Datadog's** semantics for the source query, and show the arithmetic in a comment. The rule's `for:` is not applied.
 
 A case may expect `exact` only if it has a fixture that passes. The writer does not emit `exact` yet. See [docs/design/fixture-evaluation.md](../docs/design/fixture-evaluation.md).
+
+## Datadog SLOs to OpenSLO (`datadog-openslo/`)
+
+One YAML file per case; the file name is used as the SLO id. `go test ./conformance/...` runs them; with `OSLO` set to the `oslo` CLI (`scripts/install-oslo.sh`), each output is also checked with `oslo validate` (`make slo-check` does both).
+
+```yaml
+name: "Total minus errors becomes bad over total"   # unique
+source:
+  slo:                          # the Datadog SLO, as the API returns it
+    name: "Checkout availability"
+    type: metric                # metric, monitor or time_slice
+    tags: ["service:checkout"]  # optional
+    query:
+      numerator: "sum:http.hits{service:checkout}.as_count() - sum:http.errors{service:checkout}.as_count()"
+      denominator: "sum:http.hits{service:checkout}.as_count()"
+    thresholds:
+      - {target: 99.9, timeframe: 30d, warning: 99.95}
+expected:
+  grade: approximate            # approximate or manual
+  notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, SLO_RATIO_FROM_INCREASE]
+  files:                        # one per supported timeframe; none when manual
+    - name: opsmk-datadog-<file name>-30d
+      service: checkout
+      bad: 'sum(increase(http_errors{service="checkout"}[1m]))'   # or good:
+      total: 'sum(increase(http_hits{service="checkout"}[1m]))'
+      window: 30d               # a rolling window
+      objectives: {target: 0.999, warning: 0.9995}
+```
+
+The runner builds the asset as the reader does, runs `openslo.Translate`, and compares the grade, the writer's note codes (as a set), and each document's name, service, queries, window and objectives. It also checks that the ratio is not a counter, that budgeting is `Occurrences`, and that every query parses as PromQL. Expectations are written by hand from [docs/design/slo-openslo.md](../docs/design/slo-openslo.md).
+

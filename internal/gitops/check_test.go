@@ -15,12 +15,12 @@ import (
 	"github.com/opsmastery/migration-kit/internal/translate"
 )
 
-// repo writes what opsmk translate writes for the dashboard corpus plus
-// a slice of the monitor corpus.
+// repo writes what opsmk translate writes for the dashboard and SLO
+// corpora plus a slice of the monitor corpus.
 func repo(t *testing.T) string {
 	t.Helper()
 	var snap ir.Snapshot
-	for _, f := range []string{"snapshot.json", "dashboards-snapshot.json"} {
+	for _, f := range []string{"snapshot.json", "dashboards-snapshot.json", "slos-snapshot.json"} {
 		data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "datadog", f))
 		if err != nil {
 			t.Fatal(err)
@@ -35,7 +35,7 @@ func repo(t *testing.T) string {
 			continue
 		}
 		for _, a := range s.Assets {
-			if a.Kind == ir.KindDashboard {
+			if a.Kind == ir.KindDashboard || a.Kind == ir.KindSLO {
 				snap.Assets = append(snap.Assets, a)
 			}
 		}
@@ -58,6 +58,9 @@ func repo(t *testing.T) string {
 	for _, d := range out.Dashboards {
 		write(d.PersesFile, d.Perses)
 		write(d.GrafanaFile, d.Grafana)
+	}
+	for _, s := range out.SLOs {
+		write(s.File, s.YAML)
 	}
 	rep, err := json.MarshalIndent(out.Report, "", "  ")
 	if err != nil {
@@ -96,8 +99,8 @@ func TestCleanRepo(t *testing.T) {
 	if !r.OK {
 		t.Fatalf("clean repo fails: %v", errorsOf(r))
 	}
-	if r.Assets != 65 || r.Rules == 0 || r.Dashboards != 90 {
-		t.Errorf("counted %d assets, %d rules, %d dashboards", r.Assets, r.Rules, r.Dashboards)
+	if r.Assets != 88 || r.Rules == 0 || r.Dashboards != 90 || r.SLOs != 23 {
+		t.Errorf("counted %d assets, %d rules, %d dashboards, %d SLO files", r.Assets, r.Rules, r.Dashboards, r.SLOs)
 	}
 	// Policy limits.
 	r, _ = Check(dir, Policy{MinAuto: 0.99, MaxManual: 0})
@@ -256,4 +259,39 @@ func firstAlert(t *testing.T, dir string) string {
 	}
 	t.Fatalf("no alert needs evidence: %v", errorsOf(r))
 	return ""
+}
+
+// OpenSLO files must exist when the report lists them, be OpenSLO v1 SLOs,
+// and carry queries that parse as PromQL.
+func TestSLOFiles(t *testing.T) {
+	dir := repo(t)
+	files, _ := filepath.Glob(filepath.Join(dir, OpenSLODir, "*.yaml"))
+	if len(files) < 3 {
+		t.Fatalf("%d SLO files", len(files))
+	}
+	data, err := os.ReadFile(files[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	broken := strings.Replace(string(data), "query: sum(increase(", "query: sum((increase(", 1)
+	if err := os.WriteFile(files[0], []byte(broken), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	data, _ = os.ReadFile(files[1])
+	if err := os.WriteFile(files[1], []byte(strings.Replace(string(data), "kind: SLO", "kind: SLI", 1)), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(files[2]); err != nil {
+		t.Fatal(err)
+	}
+	r, err := Check(dir, Policy{MaxManual: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := strings.Join(errorsOf(r), "\n")
+	for _, want := range []string{"does not parse as PromQL", "not an OpenSLO v1 SLO", "missing: the report lists it for SLO"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("no finding %q in:\n%s", want, got)
+		}
+	}
 }

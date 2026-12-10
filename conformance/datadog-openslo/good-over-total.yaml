@@ -1,0 +1,22 @@
+name: "A plain numerator is good over total"
+source:
+  slo:
+    name: "Fast requests"
+    type: metric
+    tags: ["team:web", "service:frontend"]
+    query:
+      numerator: "sum:app.requests.fast{env:prod}.as_count()"
+      denominator: "sum:app.requests{env:prod}.as_count()"
+    thresholds:
+      - {target: 99, timeframe: 7d}
+# The service tag names the service; the queries have no service filter.
+expected:
+  grade: approximate
+  notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, SLO_RATIO_FROM_INCREASE]
+  files:
+    - name: opsmk-datadog-good-over-total-7d
+      service: frontend
+      good: 'sum(increase(app_requests_fast{env="prod"}[1m]))'
+      total: 'sum(increase(app_requests{env="prod"}[1m]))'
+      window: 7d
+      objectives: {target: 0.99}
