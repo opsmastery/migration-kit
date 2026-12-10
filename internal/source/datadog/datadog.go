@@ -396,7 +396,7 @@ var siteDomains = []string{"datadoghq.com", "datadoghq.eu", "ddog-gov.com"}
 func checkSite(site string) error {
 	bad := fmt.Errorf("datadog: invalid site %q (want a Datadog site such as datadoghq.eu or us5.datadoghq.com)", site)
 	for _, r := range site {
-		if !(r >= 'a' && r <= 'z' || r >= '0' && r <= '9' || r == '.' || r == '-') {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '.' && r != '-' {
 			return bad
 		}
 	}

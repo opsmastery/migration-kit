@@ -400,7 +400,7 @@ func TestMarkdownMentionsAndLinks(t *testing.T) {
 			t.Errorf("markdown contains %q", banned)
 		}
 	}
-	if !strings.Contains(out, `\[click\]`) || !strings.Contains(out, "@​acme/oncall") {
+	if !strings.Contains(out, `\[click\]`) || !strings.Contains(out, "@\u200bacme/oncall") {
 		t.Errorf("title not escaped as expected:\n%s", out)
 	}
 }
