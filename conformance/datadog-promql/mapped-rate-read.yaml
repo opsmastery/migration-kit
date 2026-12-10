@@ -7,3 +7,14 @@ expected:
   grade: approximate
   notes: [METRIC_MAPPED, RESOURCE_ATTRIBUTE_LABEL, TAG_NAME_UNMAPPED, TIME_AGG_SUBQUERY]
   labels: "host=host_name"
+# Datadog: system.net.bytes_rcvd is bytes per second, 2,000,000 on eth0
+# throughout; the agent needs two collections for a rate, so the first
+# point is after minute 0. Transmit bytes must not count.
+fixture:
+  interval: 15s
+  series:
+    - 'system_network_io_bytes_total{host_name="a",device="eth0",direction="receive"} 0+30000000x120'
+    - 'system_network_io_bytes_total{host_name="a",device="eth0",direction="transmit"} 0+3000000x120'
+expected_result:
+  critical:
+    '{device="eth0",host_name="a"}': "1-29"

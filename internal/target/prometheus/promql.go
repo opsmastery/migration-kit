@@ -51,6 +51,10 @@ const (
 	NoteResourceAttributeLabel = "RESOURCE_ATTRIBUTE_LABEL"
 	NoteCounterOnGauge         = "COUNTER_FUNCTION_ON_GAUGE"
 	NoteDerivOnGauge           = "DERIV_ON_GAUGE"
+	NoteTagWildcard            = "TAG_WILDCARD"
+	NoteTagExcluded            = "TAG_EXCLUDED"
+	NoteForecastWindow         = "FORECAST_WINDOW"
+	NoteKeywordArgument        = "KEYWORD_ARGUMENT"
 )
 
 // templateVarRE matches a whole tag value that is a dashboard template
@@ -318,6 +322,9 @@ func (t *translator) timeAggregate(e ir.Expr, window string, m rangeMode) (node,
 	if m.pending() {
 		return node{}, t.unsupported(NoteUnsupportedCombination, "%s cannot be applied around a time aggregation.", m.describe())
 	}
+	if strings.HasPrefix(window, "next_") {
+		return node{}, t.unsupported(NoteForecastWindow, "%s(%s) looks into the future (a forecast monitor); PromQL has no forecast, predict_linear() is the nearest and needs a design by hand.", e.Name, window)
+	}
 	d, err := windowDuration(window)
 	if err != nil {
 		return node{}, err
@@ -342,6 +349,11 @@ func (t *translator) function(e ir.Expr, m rangeMode) (node, error) {
 		return node{}, fmt.Errorf("prometheus: function %q without arguments", e.Name)
 	}
 	arg := e.Args[0]
+	for _, a := range e.Args[1:] {
+		if a.Kind == ir.ExprKeyword {
+			return node{}, t.unsupported(NoteKeywordArgument, "%s() has the keyword argument %s=, which has no PromQL translation.", e.Name, a.Name)
+		}
+	}
 	switch e.Name {
 	case "as_rate", "per_second":
 		return t.withCounter(e, m, "rate")
@@ -552,6 +564,12 @@ func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
 			return nil, t.unsupported(NoteUnsupportedCombination, "The query filters %q on %s, which the mapping (pack %s) collapses; the vendor metric has no such tag.", metric.Name, k, mm.Pack)
 		}
 		seen[ln] = v
+		if strings.Contains(v, "*") && !templateVarRE.MatchString(v) {
+			re := wildcardRegex(v)
+			t.note(NoteTagWildcard, "Tag filter %s:%s has a wildcard; it was written as the regex matcher %s=~%q, which PromQL anchors to the whole value.", k, v, ln, re)
+			matchers = append(matchers, labels.MustNewMatcher(labels.MatchRegexp, ln, re))
+			continue
+		}
 		if templateVarRE.MatchString(v) {
 			// A dashboard template variable: the dashboard tool substitutes
 			// it, possibly with several values or the all value ".*".
@@ -560,6 +578,43 @@ func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
 			continue
 		}
 		matchers = append(matchers, labels.MustNewMatcher(labels.MatchEqual, ln, v))
+	}
+	for _, k := range sortedExcludeKeys(metric.Exclude) {
+		ln := t.tagLabel(mm, metric.Name, k)
+		vals := metric.Exclude[k]
+		if _, folded := mmFold(mm)[ln]; folded {
+			return nil, t.unsupported(NoteUnsupportedCombination, "The query excludes %s values on %q, a label the mapping (pack %s) collapses; the vendor metric has no such tag.", k, metric.Name, mm.Pack)
+		}
+		if _, dup := seen[ln]; dup && (!mapped || mm.Where[ln] == "") {
+			return nil, t.unsupported(NoteUnsupportedCombination, "Tag %s on %q is both filtered and excluded after renaming to label %q.", k, metric.Name, ln)
+		}
+		if mapped {
+			if w, ok := mm.Where[ln]; ok {
+				for _, v := range vals {
+					if v == w {
+						return nil, t.unsupported(NoteUnsupportedCombination, "The query excludes %s:%s on %q, but the mapping (pack %s) selects %s=%q: no series can match.", k, v, metric.Name, mm.Pack, ln, w)
+					}
+				}
+			}
+		}
+		regex := len(vals) > 1
+		parts := make([]string, len(vals))
+		for i, v := range vals {
+			if strings.Contains(v, "*") || templateVarRE.MatchString(v) {
+				regex = true
+				parts[i] = wildcardRegex(v)
+			} else {
+				parts[i] = regexp.QuoteMeta(v)
+			}
+		}
+		if regex {
+			re := strings.Join(parts, "|")
+			matchers = append(matchers, labels.MustNewMatcher(labels.MatchNotRegexp, ln, re))
+			t.note(NoteTagExcluded, "Negated tag filters on %s were written as %s!~%q; like Datadog, it also keeps series without the label.", k, ln, re)
+		} else {
+			matchers = append(matchers, labels.MustNewMatcher(labels.MatchNotEqual, ln, vals[0]))
+			t.note(NoteTagExcluded, "Negated tag filter !%s:%s was written as %s!=%q; like Datadog, it also keeps series without the label.", k, vals[0], ln, vals[0])
+		}
 	}
 	vs := &parser.VectorSelector{Name: name, LabelMatchers: matchers, OriginalOffset: m.offset}
 
@@ -678,6 +733,28 @@ func (t *translator) tagLabel(mm *ir.MetricMapping, metric, tag string) string {
 		return ln
 	}
 	return t.labelName(tag)
+}
+
+func sortedExcludeKeys(m map[string][]string) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// wildcardRegex turns a Datadog tag value with "*" wildcards into an RE2
+// pattern (PromQL anchors it). A template variable is kept as is.
+func wildcardRegex(v string) string {
+	if templateVarRE.MatchString(v) {
+		return v
+	}
+	parts := strings.Split(v, "*")
+	for i, p := range parts {
+		parts[i] = regexp.QuoteMeta(p)
+	}
+	return strings.Join(parts, ".*")
 }
 
 func sortedKeys(m map[string]string) []string {

@@ -1,0 +1,6 @@
+name: "A forecast monitor (next_ window, keyword arguments) is manual"
+source:
+  query: "max(next_1w):forecast(avg:system.disk.in_use{*}, 'linear', 1, interval='60m', history='1w', model='default') >= 0.95"
+expected:
+  grade: manual
+  notes: [FORECAST_WINDOW]

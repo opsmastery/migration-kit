@@ -8,3 +8,15 @@ expected:
   expr: "sum_over_time((sum(increase(http_requests{status=\"500\"}[1m])))[10m:1m]) > 100"
   grade: approximate
   notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, TIME_AGG_SUBQUERY]
+# Datadog: per-minute counts are 5 up to minute 9, 9.75 for minute 10,
+# then 24. The sum of the last 10 counts at minute k (11..19) is
+# 19k - 135.25: 92.75 at 12, 111.75 at 13. Samples every 15s, so the
+# 1m range holds four of them.
+fixture:
+  interval: 15s
+  series:
+    - 'http_requests{status="500"} 0+1.25x39 54.75+6x80'
+    - 'http_requests{status="200"} 0+100x120'
+expected_result:
+  critical:
+    '{}': "13-29"

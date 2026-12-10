@@ -10,3 +10,16 @@ expected:
   warning_expr: "avg_over_time((avg by (host) (system_cpu_user{env=\"prod\"}))[5m:1m]) > 70"
   grade: approximate
   notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TIME_AGG_SUBQUERY]
+# Datadog: host b is 50 until minute 9, then 90. With k points of 90 in
+# the last 5, the average is 50 + 8k: above 70 from k=3 (minute 12),
+# above 80 from k=4 (minute 13). Host a never; host c is staging.
+fixture:
+  series:
+    - 'system_cpu_user{env="prod",host="a"} 50x30'
+    - 'system_cpu_user{env="prod",host="b"} 50x9 90x21'
+    - 'system_cpu_user{env="staging",host="c"} 99x30'
+expected_result:
+  critical:
+    '{host="b"}': "13-29"
+  warning:
+    '{host="b"}': "12-29"

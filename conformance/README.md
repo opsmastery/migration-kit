@@ -23,8 +23,15 @@ expected:
   warning_expr: "..."           # only when thresholds.warning is set
   grade: approximate            # approximate or manual; exact is refused (see below)
   notes: [COUNTER_ASSUMED, METRIC_NAME_UNMAPPED, TIME_AGG_SUBQUERY]
-fixture: ...                    # optional, reserved: synthetic input series
-expected_result: ...            # optional, reserved: expected alert output over the fixture
+fixture:                        # optional: synthetic input, in the target's names and units
+  interval: 15s                 # sample spacing, default 1m
+  minutes: 30                   # evaluated at minutes 0..29, default 30
+  series:                       # promtool notation
+    - 'http_requests{status="500"} 0+1.25x39 54.75+6x80'
+expected_result:                # with fixture: minutes each output label set holds
+  critical:
+    '{}': "13-29"
+  warning: ...                  # when warning_expr is set
 ```
 
 How a case is checked:
@@ -36,4 +43,6 @@ How a case is checked:
 
 The expected expressions are written by hand from the mapping in `docs/design/promql-writer.md`, not copied from the writer's output. If a case fails, fix the writer, or argue the expectation in review; never regenerate the expectation.
 
-`fixture` and `expected_result` are not evaluated yet. Fixture evaluation, which needs a PromQL engine, is planned with the parity work in M3. Until then no case may expect `exact`, and the runner refuses one.
+5. With a `fixture`, the runner evaluates each generated rule with the Prometheus engine, in process, at every minute. It compares the minutes each output label set (without `__name__`) holds the condition against `expected_result`. Work those minutes out by hand from **Datadog's** semantics for the source query, and show the arithmetic in a comment. The rule's `for:` is not applied.
+
+A case may expect `exact` only if it has a fixture that passes. The writer does not emit `exact` yet. See [docs/design/fixture-evaluation.md](../docs/design/fixture-evaluation.md).
