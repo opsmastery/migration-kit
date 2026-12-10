@@ -422,8 +422,8 @@ func manifestHas(t *testing.T, out, prefix string) int {
 }
 
 // Stale files under a symlinked folder are never removed: the folder could
-// point outside the output folder. The run warns, drops them from the
-// manifest, and later runs are not blocked.
+// point outside the output folder. The run warns and keeps them recorded,
+// and later runs are not blocked.
 func TestTranslateStaleThroughSymlink(t *testing.T) {
 	out := t.TempDir()
 	if err := translateInto(t, out, "--dashboards", "both"); err != nil {
@@ -451,7 +451,7 @@ func TestTranslateStaleThroughSymlink(t *testing.T) {
 	if after, _ := filepath.Glob(filepath.Join(shared, "*.json")); len(after) != len(before) || len(before) == 0 {
 		t.Errorf("shared folder: %d files before, %d after", len(before), len(after))
 	}
-	if manifestHas(t, out, "grafana/") != 0 || manifestHas(t, out, "perses/") == 0 {
+	if manifestHas(t, out, "grafana/") != len(before) || manifestHas(t, out, "perses/") == 0 {
 		t.Errorf("manifest: %d grafana, %d perses entries", manifestHas(t, out, "grafana/"), manifestHas(t, out, "perses/"))
 	}
 	if err := translateInto(t, out, "--dashboards", "perses"); err != nil {
@@ -459,7 +459,8 @@ func TestTranslateStaleThroughSymlink(t *testing.T) {
 	}
 }
 
-// A run with no monitors leaves a rules file it never recorded writing.
+// A run with no monitors leaves a rules file it never recorded writing,
+// and warns about it.
 func TestTranslateKeepsUnrecordedRules(t *testing.T) {
 	out := t.TempDir()
 	rules := filepath.Join(out, filepath.FromSlash(rulesFile))
@@ -469,11 +470,19 @@ func TestTranslateKeepsUnrecordedRules(t *testing.T) {
 	if err := os.WriteFile(rules, []byte("groups: []\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	if err := translateInto(t, out); err != nil {
+	root := NewRoot()
+	var stdout bytes.Buffer
+	root.SetOut(&stdout)
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json"), "-o", out})
+	if err := root.Execute(); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(rules); err != nil {
 		t.Errorf("hand-made rules file removed: %v", err)
+	}
+	if !strings.Contains(stdout.String(), "did not record writing it") {
+		t.Errorf("no warning in:\n%s", stdout.String())
 	}
 }
 

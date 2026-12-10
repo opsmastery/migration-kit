@@ -259,7 +259,7 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 			written = append(written, file.path)
 		}
 	}
-	removed, warnings, err := removeStale(f.out, written)
+	removed, warnings, err := removeStale(f.out, written, len(out.RuleFile) == 0)
 	for _, w := range warnings {
 		_, _ = fmt.Fprintf(stdout, "Warning: %s\n", w)
 	}
@@ -432,6 +432,9 @@ func renamedCase(out string, recorded map[string]bool, rel string) string {
 // noSymlink refuses a generated path (slash-separated, inside out) when it
 // or any folder on the way to it inside out is a symlink, so translate
 // never writes outside the output folder.
+// errSymlink marks a path that goes through a symlink.
+var errSymlink = errors.New("is a symlink; translate does not write through symlinks")
+
 func noSymlink(out, rel string) error {
 	p := out
 	for _, part := range strings.Split(rel, "/") {
@@ -444,7 +447,7 @@ func noSymlink(out, rel string) error {
 			return err
 		}
 		if fi.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("%s is a symlink; translate does not write through symlinks", p)
+			return fmt.Errorf("%s: %w", p, errSymlink)
 		}
 	}
 	return nil
@@ -495,7 +498,7 @@ var generatedDirs = []string{"prometheus/", "grafana/", "perses/", "report/"}
 // wrote itself are removed: a folder without a manifest (written by an
 // older opsmk) keeps its files, except the fixed rule-file path when this
 // run has no monitors.
-func removeStale(out string, written []string) (removed, warnings []string, err error) {
+func removeStale(out string, written []string, noRules bool) (removed, warnings []string, err error) {
 	now := map[string]bool{}
 	for _, p := range written {
 		now[p] = true
@@ -508,20 +511,23 @@ func removeStale(out string, written []string) (removed, warnings []string, err 
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, nil, err
 	}
+	var errs []error
+	// The manifest is written whatever happens below, so the files this
+	// run wrote are recorded. A stale file left on disk stays recorded, so
+	// opsmk keeps owning it and a later run tries again.
+	keep := append([]string(nil), written...)
 	// Removal goes through os.Root, which never leaves out: a symlinked
 	// folder cannot send it elsewhere, even if swapped in mid-run.
-	root, err := os.OpenRoot(out)
-	if err != nil {
-		return nil, nil, err
+	root, rootErr := os.OpenRoot(out)
+	if rootErr != nil {
+		errs = append(errs, rootErr)
+	} else {
+		defer func() { _ = root.Close() }()
 	}
-	defer func() { _ = root.Close() }()
-	var errs []error
-	// The manifest is written either way, so the files this run wrote are
-	// recorded. A stale file that could not be removed stays recorded, so
-	// a later run still owns it and tries again.
-	keep := append([]string(nil), written...)
+	recorded := map[string]bool{}
 	seen := map[string]bool{}
 	for _, p := range prev {
+		recorded[p] = true
 		if now[p] || seen[p] || !ownedPath(p) {
 			continue
 		}
@@ -529,10 +535,18 @@ func removeStale(out string, written []string) (removed, warnings []string, err 
 		if sameAsWritten(out, p, written) {
 			continue // the same file under a new letter case
 		}
-		if noSymlink(out, p) != nil {
-			// Under a symlinked folder: not opsmk's to remove. Dropped from
-			// the manifest, so it does not block later runs.
-			warnings = append(warnings, fmt.Sprintf("left %s in place: it is under a symlinked folder", p))
+		if rootErr != nil {
+			keep = append(keep, p)
+			continue
+		}
+		if err := noSymlink(out, p); err != nil {
+			keep = append(keep, p)
+			if errors.Is(err, errSymlink) {
+				// Not removed through a symlinked folder; the run goes on.
+				warnings = append(warnings, fmt.Sprintf("left stale %s in place: it is under a symlinked folder", p))
+			} else {
+				errs = append(errs, fmt.Errorf("remove stale %s: %w", p, err))
+			}
 			continue
 		}
 		err := root.Remove(filepath.FromSlash(p))
@@ -543,6 +557,13 @@ func removeStale(out string, written []string) (removed, warnings []string, err 
 		default:
 			errs = append(errs, fmt.Errorf("remove stale %s: %w", p, err))
 			keep = append(keep, p)
+		}
+	}
+	// opsmk removes only files it recorded writing; say so when a rules
+	// file it did not record outlives a run with no monitors.
+	if noRules && !recorded[rulesFile] {
+		if fi, err := os.Lstat(filepath.Join(out, filepath.FromSlash(rulesFile))); err == nil && fi.Mode().IsRegular() {
+			warnings = append(warnings, fmt.Sprintf("left %s in place: this run has no monitors, but opsmk did not record writing it; remove it if its alerts are retired", rulesFile))
 		}
 	}
 	sort.Strings(removed)
