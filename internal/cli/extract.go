@@ -3,10 +3,12 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -143,7 +145,19 @@ func checkOutput(output string) error {
 	if _, ok := streamTarget(output); ok || output == os.DevNull {
 		return nil
 	}
-	if fi, err := os.Lstat(output); err == nil && !fi.Mode().IsRegular() {
+	// By name: on macOS, /dev/fd/N reports the mode of the file behind it.
+	for _, prefix := range []string{"/dev/fd/", "/proc/self/fd/"} {
+		if strings.HasPrefix(output, prefix) {
+			return fmt.Errorf("output %s is a descriptor path; use -o - and pipe or redirect standard output", output)
+		}
+	}
+	fi, err := os.Lstat(output)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+		return nil
+	case err != nil:
+		return fmt.Errorf("output %s: %w", output, err)
+	case !fi.Mode().IsRegular():
 		return fmt.Errorf("output %s is not a regular file (%s); pass a file path, or -o - and pipe or redirect standard output", output, fi.Mode().Type())
 	}
 	return nil

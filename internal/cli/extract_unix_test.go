@@ -35,6 +35,18 @@ func TestWriteSnapshotNonRegular(t *testing.T) {
 	if err := checkOutput(fmt.Sprintf("/dev/fd/%d", pw.Fd())); err == nil || !strings.Contains(err.Error(), "-o -") {
 		t.Errorf("descriptor path: err = %v", err)
 	}
+	// Also when the descriptor is a regular file (macOS reports its mode),
+	// and when it is closed.
+	f, err := os.CreateTemp(t.TempDir(), "fd")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	for _, p := range []string{fmt.Sprintf("/dev/fd/%d", f.Fd()), "/dev/fd/9999", "/proc/self/fd/9999"} {
+		if err := checkOutput(p); err == nil {
+			t.Errorf("%s passed the check", p)
+		}
+	}
 	old := os.Stdout
 	r, w, err := os.Pipe()
 	if err != nil {
