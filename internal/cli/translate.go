@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -230,8 +231,12 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		if len(shown) > 5 {
 			shown, more = shown[:5], ", ..."
 		}
-		return fmt.Errorf("%s holds %d file(s) that opsmk would replace but did not record writing (%s%s); move them, or pass --force to replace them",
-			f.out, len(foreign), strings.Join(shown, ", "), more)
+		hint := ""
+		if len(recorded) == 0 {
+			hint = fmt.Sprintf(" It has no %s, which records the files opsmk wrote: if an older opsmk wrote this folder, or the file was not committed, check the files are opsmk's and pass --force once.", manifestFile)
+		}
+		return fmt.Errorf("%s holds %d file(s) that opsmk would replace but did not record writing (%s%s); move them, or pass --force to replace them.%s",
+			f.out, len(foreign), strings.Join(shown, ", "), more, hint)
 	}
 	written := make([]string, 0, len(files))
 	// On failure, record what this run renamed or wrote, with the earlier
@@ -265,7 +270,10 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 			written = append(written, file.path)
 		}
 	}
-	removed, err := removeStale(f.out, written, len(out.RuleFile) == 0)
+	removed, warnings, err := removeStale(f.out, written, len(out.RuleFile) == 0)
+	for _, w := range warnings {
+		_, _ = fmt.Fprintf(stdout, "Warning: %s\n", w)
+	}
 	if err != nil {
 		return err
 	}
@@ -440,6 +448,14 @@ func renamedCase(out string, recorded map[string]bool, rel string) string {
 // noSymlink refuses a generated path (slash-separated, inside out) when it
 // or any folder on the way to it inside out is a symlink, so translate
 // never writes outside the output folder.
+// isDashboardPath reports whether p is a generated dashboard file.
+func isDashboardPath(p string) bool {
+	return strings.HasPrefix(p, "grafana/") || strings.HasPrefix(p, "perses/")
+}
+
+// errSymlink marks a path that goes through a symlink.
+var errSymlink = errors.New("is a symlink; translate does not write through symlinks")
+
 func noSymlink(out, rel string) error {
 	p := out
 	for _, part := range strings.Split(rel, "/") {
@@ -452,7 +468,7 @@ func noSymlink(out, rel string) error {
 			return err
 		}
 		if fi.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("%s is a symlink; translate does not write through symlinks", p)
+			return fmt.Errorf("%s: %w", p, errSymlink)
 		}
 	}
 	return nil
@@ -503,7 +519,7 @@ var generatedDirs = []string{"prometheus/", "grafana/", "perses/", "openslo/", "
 // wrote itself are removed: a folder without a manifest (written by an
 // older opsmk) keeps its files, except the fixed rule-file path when this
 // run has no monitors.
-func removeStale(out string, written []string, noRules bool) ([]string, error) {
+func removeStale(out string, written []string, noRules bool) (removed, warnings []string, err error) {
 	now := map[string]bool{}
 	for _, p := range written {
 		now[p] = true
@@ -511,17 +527,29 @@ func removeStale(out string, written []string, noRules bool) ([]string, error) {
 	var prev []string
 	if data, err := os.ReadFile(filepath.Join(out, manifestFile)); err == nil {
 		if err := json.Unmarshal(data, &prev); err != nil {
-			return nil, fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
+			return nil, nil, fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return nil, err
+		return nil, nil, err
 	}
-	if noRules {
-		prev = append(prev, rulesFile)
+	var errs []error
+	// The manifest is written whatever happens below, so the files this
+	// run wrote are recorded. A stale file that could not be removed stays
+	// recorded, so a later run tries again.
+	keep := append([]string(nil), written...)
+	// Removal goes through os.Root, which never leaves out: a symlinked
+	// folder cannot send it elsewhere, even if swapped in mid-run.
+	root, rootErr := os.OpenRoot(out)
+	if rootErr != nil {
+		errs = append(errs, rootErr)
+	} else {
+		defer func() { _ = root.Close() }()
 	}
-	var removed []string
+	recorded := map[string]bool{}
 	seen := map[string]bool{}
+	dashLeft := false // a stale dashboard file is left and still recorded
 	for _, p := range prev {
+		recorded[p] = true
 		if now[p] || seen[p] || !ownedPath(p) {
 			continue
 		}
@@ -529,16 +557,53 @@ func removeStale(out string, written []string, noRules bool) ([]string, error) {
 		if sameAsWritten(out, p, written) {
 			continue // the same file under a new letter case
 		}
-		err := os.Remove(filepath.Join(out, filepath.FromSlash(p)))
+		if rootErr != nil {
+			keep = append(keep, p)
+			dashLeft = dashLeft || isDashboardPath(p)
+			continue
+		}
+		if err := noSymlink(out, p); err != nil {
+			switch {
+			case errors.Is(err, syscall.ENOTDIR):
+				// A folder on its path is now a file: the file is gone.
+			case errors.Is(err, errSymlink):
+				// opsmk never works through a symlink, so a file reached
+				// only through one is not its to manage: left in place,
+				// warned about once and dropped from the manifest.
+				warnings = append(warnings, fmt.Sprintf("left stale %s in place and stopped tracking it: it is under a symlink", p))
+			default:
+				errs = append(errs, fmt.Errorf("remove stale %s: %w", p, err))
+				keep = append(keep, p)
+				dashLeft = dashLeft || isDashboardPath(p)
+			}
+			continue
+		}
+		err := root.Remove(filepath.FromSlash(p))
 		switch {
 		case err == nil:
 			removed = append(removed, p)
-		case !errors.Is(err, os.ErrNotExist):
-			return nil, fmt.Errorf("remove stale %s: %w", p, err)
+		case errors.Is(err, os.ErrNotExist), errors.Is(err, syscall.ENOTDIR):
+		default:
+			errs = append(errs, fmt.Errorf("remove stale %s: %w", p, err))
+			keep = append(keep, p)
+			dashLeft = dashLeft || isDashboardPath(p)
+		}
+	}
+	// opsmk removes only files it recorded writing; say so when a rules
+	// file it did not record outlives a run with no monitors.
+	if noRules && !recorded[rulesFile] {
+		if fi, err := os.Lstat(filepath.Join(out, filepath.FromSlash(rulesFile))); err == nil && fi.Mode().IsRegular() {
+			warnings = append(warnings, fmt.Sprintf("left %s in place: this run has no monitors, but opsmk did not record writing it; remove it if its alerts are retired", rulesFile))
 		}
 	}
 	sort.Strings(removed)
-	return removed, writeManifest(out, written)
+	if dashLeft {
+		// Until the leftovers are gone, the manifest still lists them, and
+		// a run without --dashboards would infer their format again.
+		errs = append(errs, errors.New("stale dashboard files are left: fix the cause and rerun with the same --dashboards flag to finish removing them"))
+	}
+	errs = append(errs, writeManifest(out, keep))
+	return removed, warnings, errors.Join(errs...)
 }
 
 // writeManifest records paths (sorted, without duplicates) as the files

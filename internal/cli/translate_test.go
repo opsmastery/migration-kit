@@ -395,3 +395,171 @@ func TestTranslateManifestSymlink(t *testing.T) {
 		t.Error("wrote through the symlinked manifest")
 	}
 }
+
+// translateInto runs translate on the dashboards corpus into out.
+func translateInto(t *testing.T, out string, args ...string) error {
+	t.Helper()
+	root := NewRoot()
+	root.SetOut(&bytes.Buffer{})
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs(append([]string{"translate", "-i", filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json"), "-o", out}, args...))
+	return root.Execute()
+}
+
+func manifestHas(t *testing.T, out, prefix string) int {
+	t.Helper()
+	recorded, err := readManifest(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	n := 0
+	for p := range recorded {
+		if strings.HasPrefix(p, prefix) {
+			n++
+		}
+	}
+	return n
+}
+
+// Stale files under a symlinked folder are never removed: the folder could
+// point outside the output folder. The run warns once and stops tracking
+// them, and later runs, with or without --dashboards, are not blocked.
+func TestTranslateStaleThroughSymlink(t *testing.T) {
+	out := t.TempDir()
+	if err := translateInto(t, out, "--dashboards", "both"); err != nil {
+		t.Fatal(err)
+	}
+	shared := filepath.Join(t.TempDir(), "shared")
+	if err := os.Rename(filepath.Join(out, "grafana"), shared); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(shared, filepath.Join(out, "grafana")); err != nil {
+		t.Fatal(err)
+	}
+	before, _ := filepath.Glob(filepath.Join(shared, "*.json"))
+	root := NewRoot()
+	var stdout bytes.Buffer
+	root.SetOut(&stdout)
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json"), "-o", out, "--dashboards", "perses"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stdout.String(), "under a symlink") {
+		t.Errorf("no warning in:\n%s", stdout.String())
+	}
+	if after, _ := filepath.Glob(filepath.Join(shared, "*.json")); len(after) != len(before) || len(before) == 0 {
+		t.Errorf("shared folder: %d files before, %d after", len(before), len(after))
+	}
+	if manifestHas(t, out, "grafana/") != 0 || manifestHas(t, out, "perses/") == 0 {
+		t.Errorf("manifest: %d grafana, %d perses entries", manifestHas(t, out, "grafana/"), manifestHas(t, out, "perses/"))
+	}
+	if err := translateInto(t, out, "--dashboards", "perses"); err != nil {
+		t.Errorf("next run: %v", err)
+	}
+	root = NewRoot()
+	stdout.Reset()
+	root.SetOut(&stdout)
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json"), "-o", out})
+	if err := root.Execute(); err != nil {
+		t.Errorf("next run, no --dashboards: %v", err)
+	}
+	if strings.Contains(stdout.String(), "under a symlink") {
+		t.Errorf("warned again:\n%s", stdout.String())
+	}
+}
+
+// A recorded folder replaced by a regular file: its stale entries are gone,
+// not an error, and they leave the manifest.
+func TestTranslateStaleFolderNowFile(t *testing.T) {
+	out := t.TempDir()
+	if err := translateInto(t, out, "--dashboards", "both"); err != nil {
+		t.Fatal(err)
+	}
+	grafana := filepath.Join(out, "grafana")
+	if err := os.RemoveAll(grafana); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(grafana, []byte("x"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := translateInto(t, out, "--dashboards", "perses"); err != nil {
+		t.Fatal(err)
+	}
+	if n := manifestHas(t, out, "grafana/"); n != 0 {
+		t.Errorf("manifest keeps %d grafana entries", n)
+	}
+}
+
+// A run with no monitors leaves a rules file it never recorded writing,
+// and warns about it.
+func TestTranslateKeepsUnrecordedRules(t *testing.T) {
+	out := t.TempDir()
+	rules := filepath.Join(out, filepath.FromSlash(rulesFile))
+	if err := os.MkdirAll(filepath.Dir(rules), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(rules, []byte("groups: []\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	root := NewRoot()
+	var stdout bytes.Buffer
+	root.SetOut(&stdout)
+	root.SetErr(&bytes.Buffer{})
+	root.SetArgs([]string{"translate", "-i", filepath.Join("..", "..", "testdata", "datadog", "dashboards-snapshot.json"), "-o", out})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(rules); err != nil {
+		t.Errorf("hand-made rules file removed: %v", err)
+	}
+	if !strings.Contains(stdout.String(), "did not record writing it") {
+		t.Errorf("no warning in:\n%s", stdout.String())
+	}
+}
+
+// When a stale file cannot be removed, the manifest still records what the
+// run wrote, plus the file it could not remove, so the next run owns both.
+func TestTranslateStaleRemoveFails(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can remove from a read-only folder")
+	}
+	out := t.TempDir()
+	if err := translateInto(t, out, "--dashboards", "both"); err != nil {
+		t.Fatal(err)
+	}
+	grafana := filepath.Join(out, "grafana")
+	n := manifestHas(t, out, "grafana/")
+	if err := os.Chmod(grafana, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(grafana, 0o755) })
+	if err := translateInto(t, out, "--dashboards", "perses"); err == nil || !strings.Contains(err.Error(), "remove stale") || !strings.Contains(err.Error(), "same --dashboards flag") {
+		t.Fatalf("err = %v", err)
+	}
+	if manifestHas(t, out, "grafana/") != n || manifestHas(t, out, "perses/") == 0 {
+		t.Errorf("manifest: %d grafana (want %d), %d perses entries", manifestHas(t, out, "grafana/"), n, manifestHas(t, out, "perses/"))
+	}
+	if err := os.Chmod(grafana, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := translateInto(t, out, "--dashboards", "perses"); err != nil {
+		t.Errorf("next run: %v", err)
+	}
+}
+
+// A folder with opsmk's files but no manifest: the refusal says so.
+func TestTranslateNoManifestHint(t *testing.T) {
+	out := t.TempDir()
+	if err := translateInto(t, out); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(out, manifestFile)); err != nil {
+		t.Fatal(err)
+	}
+	err := translateInto(t, out)
+	if err == nil || !strings.Contains(err.Error(), "has no "+manifestFile) {
+		t.Errorf("err = %v", err)
+	}
+}

@@ -49,6 +49,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Fixed
 - `opsmk parity ingest`: the exporter-counter check no longer takes a counter's value from before a gateway restart (carried over by the lookback until the new process first exports) as the window's start value.
 
+- `opsmk translate` removes stale files only inside the output folder (through `os.Root`): a file under a symlink is left in place, warned about once and no longer tracked. When a stale file cannot be removed, the run still records the files it wrote, so the next run does not ask for `--force`. A run with no monitors no longer deletes a rules file opsmk did not record writing; it warns instead. Refusing an output folder with no `.opsmk-generated.json` now says the manifest is missing.
 - `opsmk parity alerts` matches a simple (ungrouped) Datadog monitor's events to its migrated rule. The v2 events API reports such a monitor's group as `*`, which became a label named `_`, so every simple monitor showed as a mismatch. Found against a live account.
 - `opsmk collector-config --load-balancer` generates matching transports on both tiers (`--tier-tls tls`, the default: TLS gateway receivers and CA-verifying load-balancer exporters; or `insecure`: plaintext on both). Before, TLS exporters faced a plaintext gateway.
 - `opsmk check` accepts ingest parity only when the summary and all four checks pass, and treats an alert entry without a valid status as no evidence. Finding messages are kept to one line.
