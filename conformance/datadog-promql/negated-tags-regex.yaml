@@ -1,0 +1,7 @@
+name: "Several negated values on one tag become one negative regex"
+source:
+  query: "avg(last_5m):sum:shop.orders{env:prod,!region:us-east-1,-region:eu-*} by {region} < 1"
+expected:
+  expr: "avg_over_time((sum by (region) (shop_orders{env=\"prod\",region!~\"us-east-1|eu-.*\"}))[5m:1m]) < 1"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TAG_EXCLUDED, TIME_AGG_SUBQUERY]

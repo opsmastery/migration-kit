@@ -1,0 +1,7 @@
+name: "A wildcard tag value becomes an anchored regex matcher"
+source:
+  query: "avg(last_10m):max:app.latency{service:web-*} > 2"
+expected:
+  expr: "avg_over_time((max(app_latency{service=~\"web-.*\"}))[10m:1m]) > 2"
+  grade: approximate
+  notes: [METRIC_NAME_UNMAPPED, METRIC_TYPE_ASSUMED_GAUGE, TAG_WILDCARD, TIME_AGG_SUBQUERY]

@@ -290,7 +290,7 @@ func TestGradingStaysManual(t *testing.T) {
 	c := &Client{}
 	ctx := context.Background()
 
-	monitorBad, _ := c.monitorToAsset(ctx, Monitor{ID: 1, Type: "metric alert", Query: "avg(last_5m):sum:a{!env:prod} > 1"})
+	monitorBad, _ := c.monitorToAsset(ctx, Monitor{ID: 1, Type: "metric alert", Query: "avg(last_5m):sum:a{env:prod OR env:dev} > 1"})
 	monitorEmpty, _ := c.monitorToAsset(ctx, Monitor{ID: 2, Type: "metric alert"})
 	monitorLogs, _ := c.monitorToAsset(ctx, Monitor{ID: 3, Type: "log alert", Query: `logs("status:error").index("*").rollup("count").last("5m") > 1`})
 	dashMixed, _ := c.dashboardToAsset(ctx, Dashboard{ID: "4", Widgets: []Widget{

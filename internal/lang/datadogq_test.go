@@ -26,6 +26,9 @@ func bin(op string, l, r ir.Expr) ir.Expr {
 
 func num(v string) ir.Expr { return ir.Expr{Kind: ir.ExprNumber, Value: v} }
 func str(v string) ir.Expr { return ir.Expr{Kind: ir.ExprString, Value: v} }
+func kw(name string, v ir.Expr) ir.Expr {
+	return ir.Expr{Kind: ir.ExprKeyword, Name: name, Args: []ir.Expr{v}}
+}
 
 func window(aggName, w string, arg ir.Expr) ir.Expr {
 	return ir.Expr{Kind: ir.ExprAggregate, Name: aggName, Labels: map[string]string{"window": w}, Args: []ir.Expr{arg}}
@@ -88,6 +91,23 @@ func TestParseDatadogQuery(t *testing.T) {
 			fn("top", agg("avg", metric("a", nil), str("host")), num("10"), str("mean"), str("desc")),
 		},
 		{
+			"negated tags",
+			"avg:a{env:prod,!host:h1,-host:h2}",
+			agg("avg", ir.Expr{Kind: ir.ExprMetric, Name: "a", Labels: map[string]string{"env": "prod"}, Exclude: map[string][]string{"host": {"h1", "h2"}}}),
+		},
+		{
+			"only negated tags",
+			"avg:a{!env:dev}",
+			agg("avg", ir.Expr{Kind: ir.ExprMetric, Name: "a", Exclude: map[string][]string{"env": {"dev"}}}),
+		},
+		{"wildcard value", "avg:a{host:web-*}", agg("avg", metric("a", map[string]string{"host": "web-*"}))},
+		{
+			"keyword arguments and a forecast window",
+			"max(next_1w):forecast(avg:a{*}, 'linear', 1, interval='60m', history=7, model=default) >= 3",
+			bin(">=", window("max", "next_1w", fn("forecast", agg("avg", metric("a", nil)), str("linear"), num("1"),
+				kw("interval", str("60m")), kw("history", num("7")), kw("model", str("default")))), num("3")),
+		},
+		{
 			"arithmetic precedence",
 			"sum:a{*} + sum:b{*} * 2",
 			bin("+", agg("sum", metric("a", nil)), bin("*", agg("sum", metric("b", nil)), num("2"))),
@@ -124,8 +144,11 @@ func TestParseDatadogQueryErrors(t *testing.T) {
 		{"unknown method", "sum:a{*}.as_magic()", "unsupported method"},
 		{"missing tags", "sum:system.cpu.user", "expected '{'"},
 		{"empty tags", "sum:a{}", "empty tag filter"},
-		{"negated tag", "sum:a{!env:prod}", "negation"},
-		{"wildcard tag", "sum:a{host:web-*}", "wildcards"},
+		{"key wildcard", "sum:a{ho*:web}", "wildcards"},
+		{"presence filter", "sum:a{host:*}", "tag-presence"},
+		{"required and excluded", "sum:a{env:prod,!env:dev}", "both required and excluded"},
+		{"repeated exclusion", "sum:a{!env:dev,!env:dev}", "more than once"},
+		{"keyword without value", "forecast(avg:a{*}, 'linear', 1, interval=)", "keyword interval"},
 		{"boolean tags", "sum:a{env:prod AND host:a}", "boolean"},
 		{"bare tag", "sum:a{production}", "only key:value"},
 		{"duplicate key", "sum:a{host:a,host:b}", "more than once"},
@@ -154,7 +177,8 @@ func TestParseDatadogQueryErrors(t *testing.T) {
 func TestIsWindow(t *testing.T) {
 	for s, want := range map[string]bool{
 		"last_5m": true, "last_15m": true, "last_4h": true, "last_2d": true, "last_1w": true, "last_30s": true,
-		"last_": false, "last_h": false, "last_5y": false, "5m": false, "last_1.5h": false,
+		"next_1w": true, "next_3d": true,
+		"last_": false, "last_h": false, "last_5y": false, "5m": false, "last_1.5h": false, "next_": false,
 	} {
 		if got := isWindow(s); got != want {
 			t.Errorf("isWindow(%q) = %v, want %v", s, got, want)

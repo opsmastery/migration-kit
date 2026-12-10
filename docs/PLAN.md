@@ -37,7 +37,7 @@ Status 2026-12-09: **all tasks built; awaiting review.** `make ci` passes. The m
 | Report writer: fidelity table with notes | B | golden-file test | Done: JSON, offline HTML and pull-request Markdown, golden files for each |
 | `opsmk translate`: snapshot to rules and reports (added) | B | runs on the corpus; same input, same bytes | Done: rules, fidelity report and unmapped-metrics list; built-in packs embedded |
 
-**Demo:** `make build && bin/opsmk translate -i testdata/datadog/snapshot.json -o /tmp/opsmk-out`. On the synthetic corpus: 240 monitors, 213 approximate, 27 manual (89% automatic), 0 exact (exact needs fixture evaluation, M3). The counts are pinned in `conformance/datadog_corpus_test.go`.
+**Demo:** `make build && bin/opsmk translate -i testdata/datadog/snapshot.json -o /tmp/opsmk-out`. On the synthetic corpus: 240 monitors, 216 approximate, 24 manual (90% automatic), 0 exact (exact needs fixture evaluation, M3). The counts are pinned in `conformance/datadog_corpus_test.go`.
 
 **Live check (2026-12-09), a lab Datadog account:** the integration tests pass, and `extract` then `translate` worked end to end on 7 monitors: 6 approximate, 1 manual (86% automatic). The account has no dashboards or SLOs, so those reader paths are still untested live. The run found one bug, now fixed with a conformance case: monitor names with template variables (`{{host.name}}`) made the rule file invalid.
 
@@ -49,8 +49,8 @@ These do not block the M1 gate, but each one limits real-world results:
 |---|---|---|
 | Writer applies mapping transforms: scale (thresholds), `where` splits, label renames, type changes | A, design first | Done ([design](design/mapping-transforms.md)): name, `where` matchers, renames, counter reads (`read: rate` for per-second gauges), `fold` and scale (values kept in the vendor's unit). Every host-pack entry is applied; 57 of the 240 corpus monitors use a mapped metric. Distributions to histograms stay unmapped |
 | Query-aware "simple": ignore a rename when the query doesn't use that tag | A | Superseded: the writer applies renames, so unused ones no longer block an entry |
-| Negated tag filters (`{!env:dev}`) in the parser | A | Common in real monitors; manual today |
-| Keyword arguments (`interval="60m"`) and `next_*` windows in the parser | A | Seen live in a `forecast()` monitor: it fails as a parse error instead of being graded manual for the unsupported function |
+| Negated tag filters (`{!env:dev}`) in the parser | A | Done: negated filters become `!=` or `!~` matchers (`TAG_EXCLUDED`), and wildcard values become anchored regexes (`TAG_WILDCARD`) |
+| Keyword arguments (`interval="60m"`) and `next_*` windows in the parser | A | Done: both parse; the writer grades them manual with `KEYWORD_ARGUMENT` or `FORECAST_WINDOW` |
 | More mapping packs: APM `trace.*` to span metrics, common integrations | B | App metrics are the bulk of unmapped names |
 | `promtool check rules` on generated rules in CI | C | Spec acceptance criterion; today rules are checked with `rulefmt` and the PromQL parser only (promtool is not installed on the dev machine either) |
 | Record the pack format's `sources:` list (the original brief said `source:`) | C | Keep `mappings/README.md` and the brief consistent |
@@ -73,7 +73,7 @@ Design: [design/dashboards.md](design/dashboards.md). Status 2026-12-09: all gat
 |---|---|---|
 | Ingest parity, Step 0: canaries, counters, top-N series diff, rejection scan | A | detects injected loss in the lab (done: `lab/scripts/parity-gate.sh`; clean run passes, a 20% canary drop fails on canary, exporter counters and top-N) |
 | Alert parity from firing histories (done) wired to Prometheus and vendor APIs | A | known-answer tests (done: `opsmk parity alerts`, Datadog v2 events and Prometheus range queries) |
-| `promtool test rules` generator for unproven alerts | B | generated tests pass (done: `make promtool-test`; 272 of 284 corpus rules (translated with the shipped packs) get a test, all pass `promtool test rules`; the other 12 are skipped with a reason) |
+| `promtool test rules` generator for unproven alerts | B | generated tests pass (done: `make promtool-test`; 276 of 288 corpus rules (translated with the shipped packs) get a test, all pass `promtool test rules`; the other 12 are skipped with a reason) |
 | Panel parity (data comparison) | A | tolerance rules documented (done: `opsmk parity panels`, rules in design/parity.md) |
 | `opsmk prune` with usage export | B | CSV and TVT inputs (CSV done; TVT blocked: its usage graph covers open-backend signals, not vendor assets) |
 
