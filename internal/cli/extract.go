@@ -145,10 +145,18 @@ func checkOutput(output string) error {
 	if _, ok := streamTarget(output); ok || output == os.DevNull {
 		return nil
 	}
-	// By name: on macOS, /dev/fd/N reports the mode of the file behind it.
-	for _, prefix := range []string{"/dev/fd/", "/proc/self/fd/"} {
-		if strings.HasPrefix(output, prefix) {
-			return fmt.Errorf("output %s is a descriptor path; use -o - and pipe or redirect standard output", output)
+	// By where it lands, not its spelling: on macOS /dev/fd/N reports the
+	// mode of the file behind it, so nothing inside /dev or /proc is taken,
+	// however the path is written.
+	if abs, err := filepath.Abs(output); err == nil {
+		dir := filepath.Dir(abs)
+		if real, err := filepath.EvalSymlinks(dir); err == nil {
+			dir = real
+		}
+		for _, sys := range []string{"/dev", "/proc"} {
+			if dir == sys || strings.HasPrefix(dir, sys+"/") {
+				return fmt.Errorf("output %s is inside %s; use -o - and pipe or redirect standard output", output, sys)
+			}
 		}
 	}
 	fi, err := os.Lstat(output)
