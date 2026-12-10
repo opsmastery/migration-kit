@@ -162,14 +162,52 @@ func (p *Prometheus) do(ctx context.Context, path string, q url.Values) ([]Serie
 	return out, nil
 }
 
-// QueryRange runs /api/v1/query_range.
+// MaxPointsPerQuery is the most steps one range query asks for. Prometheus
+// refuses more than 11,000 points per series; staying well under it leaves
+// room for the end point and for servers with a lower limit.
+const MaxPointsPerQuery = 10000
+
+// QueryRange runs /api/v1/query_range. A range longer than
+// MaxPointsPerQuery steps is split into consecutive chunks on the same step
+// grid, and each series' points are joined in time order.
 func (p *Prometheus) QueryRange(ctx context.Context, query string, start, end time.Time, step time.Duration) ([]Series, error) {
-	q := url.Values{}
-	q.Set("query", query)
-	q.Set("start", strconv.FormatInt(start.Unix(), 10))
-	q.Set("end", strconv.FormatInt(end.Unix(), 10))
-	q.Set("step", strconv.FormatFloat(step.Seconds(), 'f', -1, 64))
-	return p.do(ctx, "/api/v1/query_range", q)
+	if step <= 0 {
+		return nil, errors.New("prometheus: step must be positive")
+	}
+	chunk := time.Duration(MaxPointsPerQuery-1) * step
+	byKey := map[string]*Series{}
+	var order []string
+	for from := start; !from.After(end); from = from.Add(chunk + step) {
+		to := from.Add(chunk)
+		if to.After(end) {
+			to = end
+		}
+		q := url.Values{}
+		q.Set("query", query)
+		q.Set("start", strconv.FormatInt(from.Unix(), 10))
+		q.Set("end", strconv.FormatInt(to.Unix(), 10))
+		q.Set("step", strconv.FormatFloat(step.Seconds(), 'f', -1, 64))
+		part, err := p.do(ctx, "/api/v1/query_range", q)
+		if err != nil {
+			return nil, err
+		}
+		for _, s := range part {
+			k := s.Key()
+			if byKey[k] == nil {
+				byKey[k] = &Series{Labels: s.Labels}
+				order = append(order, k)
+			}
+			byKey[k].Points = append(byKey[k].Points, s.Points...)
+		}
+		if !to.Before(end) {
+			break
+		}
+	}
+	out := make([]Series, 0, len(order))
+	for _, k := range order {
+		out = append(out, *byKey[k])
+	}
+	return out, nil
 }
 
 // Query runs an instant query at t.

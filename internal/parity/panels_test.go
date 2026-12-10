@@ -64,3 +64,19 @@ func TestRelDiff(t *testing.T) {
 		}
 	}
 }
+
+// The one-series fallback pairs an unlabelled aggregate, never two
+// different label sets.
+func TestComparePanelFallbackOnlyUnlabelled(t *testing.T) {
+	flat := func(i int) float64 { return 10 }
+	r := ComparePanel([]backend.Series{series(map[string]string{"host": "a"}, 30, flat)},
+		[]backend.Series{series(map[string]string{"host": "b"}, 30, flat)}, DefaultPanelRule)
+	if r.Paired != 0 || r.Status == StatusPass {
+		t.Errorf("host a vs host b: %+v", r)
+	}
+	r = ComparePanel([]backend.Series{series(map[string]string{"scope": "*"}, 30, flat)},
+		[]backend.Series{series(nil, 30, flat)}, DefaultPanelRule)
+	if r.Paired != 1 || r.Status != StatusPass {
+		t.Errorf("unlabelled aggregate: %+v", r)
+	}
+}

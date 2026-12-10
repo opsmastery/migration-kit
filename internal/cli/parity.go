@@ -133,8 +133,9 @@ func ingestRun(ctx context.Context, f ingestFlags, out io.Writer, now func() tim
 	var canary parity.Check
 	if run != "" {
 		if expected == 0 {
-			// A run written earlier: the expected count is what the reference side holds.
-			canary = parity.CheckCanary(ctx, sides, run, canaryWritten(ctx, open, run, w), w, r)
+			// A run written earlier: the expected count is what the
+			// reference (vendor) side holds, so loss on the open side shows.
+			canary = parity.CheckCanary(ctx, sides, run, canaryWritten(ctx, vendor, run, w), w, r)
 		} else {
 			canary = parity.CheckCanary(ctx, sides, run, expected, w, r)
 		}

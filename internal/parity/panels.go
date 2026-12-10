@@ -78,10 +78,10 @@ func ComparePanel(ref, other []backend.Series, r PanelRule) PanelResult {
 		a := align(s.Points, r.Step)
 		res.RefPoints += len(a)
 		o, ok := om[s.Key()]
-		if !ok && len(ref) == 1 && len(other) == 1 {
-			// One series each: pair them whatever their labels (a
-			// sum without grouping has no labels on one side and a
-			// scope on the other).
+		if !ok && len(ref) == 1 && len(other) == 1 && (len(s.Labels) == 0 || len(other[0].Labels) == 0) {
+			// One series each, one of them unlabelled: an aggregate
+			// without grouping can carry no labels on one side and a
+			// scope on the other. Two different label sets never pair.
 			o, ok = other[0], true
 		}
 		if !ok {

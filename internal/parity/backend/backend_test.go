@@ -2,8 +2,10 @@ package backend
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -90,5 +92,48 @@ func TestDatadogMonitorEvents(t *testing.T) {
 	}
 	if calls != 2 || len(got) != 2 || got[0].Status != "error" || got[1].Status != "ok" || !got[1].T.Equal(t0.Add(10*time.Minute)) {
 		t.Fatalf("calls %d, events %+v", calls, got)
+	}
+}
+
+// A 14-day range at a 1-minute step (20,161 points) is split into requests
+// within Prometheus's per-query limit, on one step grid, without gaps or
+// repeated points.
+func TestPrometheusQueryRangeChunks(t *testing.T) {
+	requests := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		from, _ := strconv.ParseInt(r.URL.Query().Get("start"), 10, 64)
+		to, _ := strconv.ParseInt(r.URL.Query().Get("end"), 10, 64)
+		if n := (to-from)/60 + 1; n > 11000 {
+			http.Error(w, "exceeded maximum resolution of 11,000 points per timeseries", http.StatusBadRequest)
+			return
+		}
+		var vals []string
+		for ts := from; ts <= to; ts += 60 {
+			vals = append(vals, fmt.Sprintf(`[%d,"1"]`, ts))
+		}
+		_, _ = fmt.Fprintf(w, `{"status":"success","data":{"resultType":"matrix","result":[{"metric":{"job":"x"},"values":[%s]}]}}`, strings.Join(vals, ","))
+	}))
+	defer srv.Close()
+	start := time.Unix(1_700_000_000, 0).UTC().Truncate(time.Minute)
+	end := start.Add(14 * 24 * time.Hour)
+	ss, err := (&Prometheus{URL: srv.URL}).QueryRange(context.Background(), "up", start, end, time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if requests != 3 || len(ss) != 1 {
+		t.Fatalf("%d requests, %d series", requests, len(ss))
+	}
+	pts := ss[0].Points
+	if len(pts) != 20161 {
+		t.Fatalf("%d points, want 20161", len(pts))
+	}
+	for i := 1; i < len(pts); i++ {
+		if pts[i].T.Sub(pts[i-1].T) != time.Minute {
+			t.Fatalf("gap or repeat at %d: %s then %s", i, pts[i-1].T, pts[i].T)
+		}
+	}
+	if !pts[0].T.Equal(start) || !pts[len(pts)-1].T.Equal(end) {
+		t.Errorf("covers %s..%s", pts[0].T, pts[len(pts)-1].T)
 	}
 }

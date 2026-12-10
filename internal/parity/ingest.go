@@ -113,10 +113,17 @@ func CheckCounters(ctx context.Context, q backend.Querier, exporters []string, w
 		c.Status, c.Summary = StatusUnproven, err.Error()
 		return c
 	}
-	failed, err := instant(ctx, q, fmt.Sprintf(`sum by (exporter) (increase(otelcol_exporter_send_failed_metric_points[%s])) + sum by (exporter) (increase(otelcol_exporter_enqueue_failed_metric_points[%s]))`, rng, rng), w.End)
-	if err != nil {
-		c.Status, c.Summary = StatusUnproven, err.Error()
-		return c
+	// Each failure counter on its own: in PromQL a + b keeps only the
+	// exporters present in both, which would hide a failure whose other
+	// counter is absent.
+	var failed []backend.Series
+	for _, m := range []string{"otelcol_exporter_send_failed_metric_points", "otelcol_exporter_enqueue_failed_metric_points"} {
+		f, err := instant(ctx, q, fmt.Sprintf(`sum by (exporter) (increase(%s[%s]))`, m, rng), w.End)
+		if err != nil {
+			c.Status, c.Summary = StatusUnproven, err.Error()
+			return c
+		}
+		failed = append(failed, f...)
 	}
 	want := map[string]bool{}
 	for _, e := range exporters {
@@ -153,7 +160,7 @@ func CheckCounters(ctx context.Context, q backend.Querier, exporters []string, w
 	for _, s := range failed {
 		if v := lastValue(s); v > 0 {
 			c.Status = StatusFail
-			c.Summary = fmt.Sprintf("%s failed to send or enqueue %.0f points", s.Labels["exporter"], v)
+			c.Summary = fmt.Sprintf("%s failed to send or enqueue %.0f points (retries may have delivered them; the failures still count)", s.Labels["exporter"], v)
 			c.Details = append(c.Details, c.Summary)
 		}
 	}
@@ -192,8 +199,10 @@ func CheckTopSeries(ctx context.Context, ref, other backend.Querier, match strin
 		refN[n] = lastValue(s)
 	}
 	sort.Strings(names)
-	sel := fmt.Sprintf(`{__name__=~%q}`, strings.Join(escapeRegex(names), "|"))
-	otherC, err := instant(ctx, other, fmt.Sprintf(`count by (__name__) (%s)`, sel), w.End)
+	// The other side is counted with the same selector, so series outside
+	// match cannot make up for loss inside it.
+	sel := fmt.Sprintf(`count by (__name__) (%s) and on (__name__) count by (__name__) ({__name__=~%q})`, match, strings.Join(escapeRegex(names), "|"))
+	otherC, err := instant(ctx, other, sel, w.End)
 	if err != nil {
 		c.Status, c.Summary = StatusUnproven, "other: "+err.Error()
 		return c

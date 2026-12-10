@@ -9,6 +9,9 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/opsmastery/migration-kit/internal/parity/backend"
+	"github.com/opsmastery/migration-kit/internal/target/prometheus"
 )
 
 func fakeBackends(t *testing.T, t0 time.Time, promValue float64) (dd, prom *httptest.Server) {
@@ -70,5 +73,28 @@ func TestSubstitute(t *testing.T) {
 	}
 	if got := substitutePromQL(`cpu{env=~"$env",host=~"$host"}`, d); got != `cpu{env=~"prod",host=~".*"}` {
 		t.Errorf("promql: %s", got)
+	}
+}
+
+// A default with regex metacharacters is escaped for the regex and for the
+// quoted PromQL string, so the query parses and matches the literal value.
+func TestSubstitutePromQLEscapes(t *testing.T) {
+	got := substitutePromQL(`up{host=~"$host"}`, map[string]string{"host": "api.example.com"})
+	if want := `up{host=~"api\\.example\\.com"}`; got != want {
+		t.Errorf("got %s, want %s", got, want)
+	}
+	e, err := prometheus.ParsePromQL(got)
+	if err != nil {
+		t.Fatalf("does not parse: %v", err)
+	}
+	if !strings.Contains(e.String(), `api\\.example\\.com`) {
+		t.Errorf("parsed as %s", e)
+	}
+}
+
+func TestPromLabelNames(t *testing.T) {
+	got := promLabelNames([]backend.Series{{Labels: map[string]string{"k8s-pod": "p1", "host": "a"}}})
+	if got[0].Key() != `{host="a",k8s_pod="p1"}` {
+		t.Errorf("got %s", got[0].Key())
 	}
 }
