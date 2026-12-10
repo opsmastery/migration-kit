@@ -124,7 +124,7 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [x] Live check against a lab Datadog account (monitors only; it has no dashboards or SLOs)
 - [x] Prototype estate imported (`testdata/datadog/estate`) and lab seeder built (`lab/ddseed`)
 - [x] Seed the lab account (150 assets; 133 accepted) and rerun the live check, including dashboards and SLOs (see "Live check (2026-12-10)")
-- [ ] Make `internal/synth` generate only queries Datadog accepts (found by the seeding), then re-pin the corpus counts
+- [x] Make `internal/synth` generate only queries Datadog accepts (2026-12-10): no `last` time aggregator, `sum` over `.as_count()`, a forecast over `next_1d`, service-check thresholds within their check count, anomaly thresholds between 0 and 1. Datadog's monitor validate endpoint accepts 270 of the 280 generated monitors in a 400-asset plan; the 10 others need logs, APM facets, or real composite members. Grades did not change (216 approximate, 24 manual), so no pinned count moved. The lab account now holds 140 of the 150 seeded assets.
 - [x] Writer applies mapping transforms (see "Carried forward from M1")
 - [x] Merge `feature/mapping-pack` and `feature/m1-complete` (#11 and #12; #13, M3, also merged)
 - [x] `promtool check rules` in CI (and `promtool test rules` on the generated tests)

@@ -48,6 +48,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- The synthetic monitor corpus (`internal/synth`) uses only query shapes Datadog accepts: no `last` time aggregator, `sum` over `.as_count()`, a forward forecast window, service-check thresholds within their check count, and anomaly thresholds between 0 and 1. Found by seeding a live account; grades are unchanged.
 - `opsmk parity panels` averages the Datadog side over the same range as a widened counter read (`COUNTER_RANGE_WIDENED`), so a bursty counter panel no longer fails when the translation behaves as designed. The JSON report names the range (`datadogSmoothedOver`). A widened target that cannot be averaged like for like (a ratio formula, for example) is unproven, with the reason.
 - `opsmk parity ingest`: the exporter-counter check no longer takes a counter's value from before a gateway restart (carried over by the lookback until the new process first exports) as the window's start value.
 - `opsmk translate` removes stale files only inside the output folder (through `os.Root`): a file under a symlink is left in place, warned about once and no longer tracked. When a stale file cannot be removed, the run still records the files it wrote, so the next run does not ask for `--force`. A run with no monitors no longer deletes a rules file opsmk did not record writing; it warns instead. Refusing an output folder with no `.opsmk-generated.json` now says the manifest is missing.
