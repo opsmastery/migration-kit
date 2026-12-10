@@ -8,6 +8,7 @@ exporters:
     sending_queue:
       enabled: true
       storage: file_storage/queue
+      queue_size: 5000
     retry_on_failure:
       max_elapsed_time: 15m
 

@@ -38,7 +38,9 @@ samples() {
     python3 -c 'import json,sys; r=json.load(sys.stdin)["data"]["result"]; print(int(float(r[0]["value"][1])) if r else 0)'
 }
 
-# exporter_trouble NAME: queued plus failed metric points for one exporter.
+# exporter_trouble NAME: failed metric points (a counter since gateway
+# start) plus queued batches for one exporter. Only its change over an
+# outage means anything.
 exporter_trouble() {
   curl -fsS "$gateway_metrics" | python3 -c '
 import re, sys
@@ -79,13 +81,15 @@ inject() {
   t0=$(date +%s)
   base_up=$(samples "$up_url" $((t0 - lag)) "$baseline")
   base_down=$(samples "$down_url" $((t0 - lag)) "$baseline")
+  local trouble_before
+  trouble_before=$(exporter_trouble "$exporter")
   docker stop "$container" >/dev/null
   local t_down
   t_down=$(date +%s)
   sleep "$outage"
   local t_end trouble during_up
   t_end=$(date +%s)
-  trouble=$(exporter_trouble "$exporter")
+  trouble=$(( $(exporter_trouble "$exporter") - trouble_before ))
   # Rate while down, from 15s after the stop (a batch may straddle it) to
   # $lag before now. Data the other branch's outage held up for longer than
   # the normal ingest lag shows as a shortfall.
@@ -94,7 +98,7 @@ inject() {
   local want_up
   want_up=$(python3 -c "print(int($base_up * $span_up / $baseline))")
   echo "   $up: $during_up samples while $down was down (baseline rate gives $want_up)"
-  echo "   gateway: $trouble queued or failed points on $exporter"
+  echo "   gateway: failed points plus queued batches on $exporter rose by $trouble during the outage"
   if ! ratio_ok "$during_up" "$want_up"; then
     echo "   FAIL: $up lost data while $down was down"; failed=1
   fi

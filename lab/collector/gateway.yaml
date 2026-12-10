@@ -53,6 +53,9 @@ exporters:
     sending_queue:
       enabled: true
       storage: file_storage/queue
+      # Room for 15 minutes of retries: the lab sends about 2 batches a
+      # second, and the default capacity (1000) fills in about 8 minutes.
+      queue_size: 5000
     # Retry for longer than the default 5 minutes, so an outage of a few
     # minutes is replayed rather than dropped.
     retry_on_failure:
