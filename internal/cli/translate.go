@@ -262,57 +262,72 @@ func writeFile(path string, data []byte) error {
 	return nil
 }
 
-// dashboardFormat resolves --dashboards. Without it, a folder whose
-// manifest lists Grafana dashboards (an earlier run wrote them) keeps the
-// formats it holds, so upgrading opsmk does not delete them; otherwise
-// Perses (ADR 0008). kept says the format came from the manifest. warn is
-// set when the folder has Grafana files no manifest accounts for: they may
-// be hand-made, so they are neither switched to nor touched, only reported.
+// dashboardFormat resolves --dashboards. The manifest records what opsmk
+// wrote, so it decides: without the flag, a folder whose manifest lists
+// Grafana dashboards keeps the formats it holds (upgrading opsmk does not
+// delete them); otherwise Perses (ADR 0008). kept says the format came
+// from the manifest. warn is set, on every run, while grafana/ holds JSON
+// files the manifest does not record and Grafana is not being written:
+// they may be hand-made, so they are left alone, only reported.
 func dashboardFormat(flag, out string) (format string, kept bool, warn string, err error) {
-	if flag != "" {
-		return flag, false, "", nil
-	}
+	recorded := map[string]bool{}
 	data, err := os.ReadFile(filepath.Join(out, manifestFile))
-	if errors.Is(err, os.ErrNotExist) {
-		if n := countJSON(filepath.Join(out, "grafana")); n > 0 {
-			warn = fmt.Sprintf("%s holds %d Grafana dashboard file(s) that no earlier opsmk run recorded; this run writes Perses only and leaves them as they are. Pass --dashboards grafana or both to translate into Grafana.", filepath.Join(out, "grafana"), n)
-		}
-		return translate.DashboardsPerses, false, warn, nil
-	}
-	if err != nil {
-		return "", false, "", err
-	}
-	var prev []string
-	if err := json.Unmarshal(data, &prev); err != nil {
-		return "", false, "", fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
-	}
-	var hasPerses, hasGrafana bool
-	for _, p := range prev {
-		hasPerses = hasPerses || strings.HasPrefix(p, "perses/")
-		hasGrafana = hasGrafana || strings.HasPrefix(p, "grafana/")
-	}
 	switch {
-	case hasGrafana && hasPerses:
-		return translate.DashboardsBoth, true, "", nil
-	case hasGrafana:
-		return translate.DashboardsGrafana, true, "", nil
+	case errors.Is(err, os.ErrNotExist):
+	case err != nil:
+		return "", false, "", err
+	default:
+		var prev []string
+		if err := json.Unmarshal(data, &prev); err != nil {
+			return "", false, "", fmt.Errorf("read %s: %w", filepath.Join(out, manifestFile), err)
+		}
+		for _, p := range prev {
+			recorded[p] = true
+		}
 	}
-	return translate.DashboardsPerses, false, "", nil
+	format = flag
+	if format == "" {
+		var hasPerses, hasGrafana bool
+		for p := range recorded {
+			hasPerses = hasPerses || strings.HasPrefix(p, "perses/")
+			hasGrafana = hasGrafana || strings.HasPrefix(p, "grafana/")
+		}
+		switch {
+		case hasGrafana && hasPerses:
+			format, kept = translate.DashboardsBoth, true
+		case hasGrafana:
+			format, kept = translate.DashboardsGrafana, true
+		default:
+			format = translate.DashboardsPerses
+		}
+	}
+	if format == translate.DashboardsPerses {
+		n := 0
+		for _, name := range jsonFiles(filepath.Join(out, "grafana")) {
+			if !recorded["grafana/"+name] {
+				n++
+			}
+		}
+		if n > 0 {
+			warn = fmt.Sprintf("%s holds %d Grafana dashboard file(s) that opsmk did not record writing; this run writes Perses only and leaves them as they are. To translate into Grafana instead, pass --dashboards grafana or both: generated files replace any file with the same name.", filepath.Join(out, "grafana"), n)
+		}
+	}
+	return format, kept, warn, nil
 }
 
-// countJSON counts the .json files directly in dir (0 if it is missing).
-func countJSON(dir string) int {
+// jsonFiles lists the .json files directly in dir (none if it is missing).
+func jsonFiles(dir string) []string {
 	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return 0
+		return nil
 	}
-	n := 0
+	var names []string
 	for _, e := range entries {
 		if !e.IsDir() && strings.HasSuffix(e.Name(), ".json") {
-			n++
+			names = append(names, e.Name())
 		}
 	}
-	return n
+	return names
 }
 
 // generatedDirs are the output folders translate writes into; a manifest

@@ -203,7 +203,7 @@ func TestTranslateDashboardsFlag(t *testing.T) {
 		}
 		return stdout.String()
 	}
-	count := func(out, dir string) int { return countJSON(filepath.Join(out, dir)) }
+	count := func(out, dir string) int { return len(jsonFiles(filepath.Join(out, dir))) }
 
 	fresh := t.TempDir()
 	run(fresh)
@@ -249,6 +249,10 @@ func TestTranslateDashboardsFlag(t *testing.T) {
 	}
 	if data, _ := os.ReadFile(handMade); string(data) != `{"hand":"made"}` {
 		t.Errorf("hand-made Grafana file changed: %s", data)
+	}
+	// The run wrote a manifest; the unrecorded file is still reported.
+	if msg := run(noManifest); !strings.Contains(msg, "Warning:") {
+		t.Errorf("second run: no warning about the unrecorded Grafana file: %q", msg)
 	}
 
 	root := NewRoot()

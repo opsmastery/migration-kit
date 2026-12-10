@@ -8,6 +8,7 @@
 
 ```
 migration/
+  .opsmk-generated.json         what translate wrote: commit it, it decides what a re-run may replace or remove
   report/fidelity.json          grades and notes for every asset
   prometheus/*.rules.yaml       alerting rules
   perses/*.json                 dashboards (default format)
