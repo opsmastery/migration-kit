@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
-- User guides in `docs/guides`: getting started, extracting from Datadog, reading the fidelity report, the dual-write window and parity, reviewing a migration pull request, and releasing. The README has a quickstart.
+- Release workflow: a `v*` tag builds archives for Linux and macOS (amd64, arm64), checksums signed with keyless cosign and SBOMs, as a draft GitHub release; pull requests that change the release setup build a snapshot first.
 - `lab/scripts/failure-injection.sh`, the M0 gate. It stops each backend in turn and checks two things: the other keeps receiving at its baseline rate, and the stopped one is replayed from its sending queue after a restart. The lab gateway's OTLP exporters now have `file_storage` sending queues and retry for up to 15 minutes.
 - SLOs to OpenSLO (docs/design/slo-openslo.md). `opsmk translate` writes each Datadog metric SLO as OpenSLO v1, one file per time window, in `openslo/`. A numerator of total minus errors becomes `bad` over `total`, and a warning threshold becomes a second objective. Queries go through the PromQL writer, so mapping packs and notes apply. Monitor and time-slice SLOs, and custom timeframes, are graded manual. `opsmk assess` counts approximate SLOs as review work, and `opsmk check` checks the files. CI validates them with `oslo validate` (`make slo-check`, oslo 0.13.0 from `scripts/install-oslo.sh`). Seven conformance cases are in `conformance/datadog-openslo/`, and a 23-SLO corpus is in `testdata/datadog/slos-snapshot.json`.
 - The Datadog reader keeps an SLO threshold's `warning`.
