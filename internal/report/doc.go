@@ -1,6 +1,6 @@
 // Package report renders the reports a reviewer reads: today the fidelity
-// report (coverage plus one row per asset, with its grade and every note), and
-// later the parity report (M3).
+// report (coverage plus one row per asset, with its grade and every note) and
+// the alert parity report (one row per rule, with its old and new firings).
 //
 // Reports are static files that work offline and air-gapped: JSON for tools,
 // self-contained HTML for people (no scripts, no external assets), and

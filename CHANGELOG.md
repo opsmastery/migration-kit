@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- `opsmk parity alerts --html FILE` writes the alert parity report as a self-contained HTML page: counts, a row per rule (failures first, then unproven, then passes) with old and new firing counts, drift and the groups that fired on one side only, and which unproven alerts got a promtool test. Golden-file tested; text from monitors and rules is escaped.
 - Prune guide (`docs/guides/prune.md`), with Telemetry Value Tracker's `tvt usage --source datadog` as the usage source; `opsmk prune --help` names it.
 - Release workflow: a `v*` tag builds archives for Linux and macOS (amd64, arm64), checksums signed with keyless cosign and SBOMs, as a draft GitHub release; pull requests that change the release setup build a snapshot first.
 - `lab/scripts/failure-injection.sh`, the M0 gate. It stops each backend in turn and checks two things: the other keeps receiving at its baseline rate, and the stopped one is replayed from its sending queue after a restart. The lab gateway's OTLP exporters now have `file_storage` sending queues and retry for up to 15 minutes.

@@ -92,10 +92,20 @@ func TestParityAlertsCompare(t *testing.T) {
 	}
 	env := map[string]string{"DATADOG_API_KEY": "k", "DATADOG_APP_KEY": "a"}
 	var out strings.Builder
-	f := alertsFlags{rules: rules, open: prom.URL, from: t0.Format(time.RFC3339), to: t0.Add(2 * time.Hour).Format(time.RFC3339), step: time.Minute, jsonOut: filepath.Join(dir, "a.json")}
+	f := alertsFlags{rules: rules, open: prom.URL, from: t0.Format(time.RFC3339), to: t0.Add(2 * time.Hour).Format(time.RFC3339), step: time.Minute, jsonOut: filepath.Join(dir, "a.json"), htmlOut: filepath.Join(dir, "out", "a.html")}
+	t.Setenv("SOURCE_DATE_EPOCH", "1796083200")
 	err := alertsRunWith(t, f, &out, env, dd.URL)
 	if err != nil {
 		t.Fatal(err, out.String())
+	}
+	page, err := os.ReadFile(f.htmlOut)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Alert parity report: ", "<code>load_high_1</code>", "<th>Old</th>", "Window 2026-12-01T00:00:00Z to 2026-12-01T02:00:00Z"} {
+		if !strings.Contains(string(page), want) {
+			t.Errorf("html lacks %q", want)
+		}
 	}
 	if !strings.Contains(out.String(), "1 pass, 0 fail, 1 unproven of 2 rules") {
 		t.Errorf("output:\n%s", out.String())

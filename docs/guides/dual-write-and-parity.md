@@ -28,10 +28,12 @@ It writes a canary through the gateway, then checks the canary on both sides, th
 
 ```bash
 opsmk parity alerts --rules migration/prometheus/datadog-monitors.rules.yaml \
-  --open http://prometheus:9090 --window 336h --json parity/alerts.json --tests parity/
+  --open http://prometheus:9090 --window 336h --json parity/alerts.json --html parity/alerts.html --tests parity/
 ```
 
 Each rule is evaluated on the open backend and matched against its monitor's Datadog events. An alert passes when every old firing has a new one starting within 5 minutes, and extra new firings are at most 10% of the old ones. An alert that fired on neither side is unproven: `--tests` writes a promtool test for it instead.
+
+`--html` writes a self-contained report page (no scripts, works offline): counts, then one row per rule with failures first, then unproven, then passes, and which unproven alerts got a test. Without `--open` it lists every rule as unproven.
 
 ## 4. Panel parity
 
