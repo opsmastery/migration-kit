@@ -1,0 +1,18 @@
+# opsmk prune
+
+Reads a snapshot and a usage export, and writes a new snapshot in which every asset unused for longer than `--idle-days` is graded `retire`, with a note giving the evidence. `opsmk translate` then lists retired assets for sign-off and does not translate them.
+
+```bash
+opsmk prune -i snapshot.json --usage usage.csv -o snapshot.pruned.json
+opsmk translate -i snapshot.pruned.json -o migration
+```
+
+| Flag | Default | Meaning |
+|---|---|---|
+| `-i, --input` | `snapshot.json` | Snapshot from `opsmk extract` |
+| `--usage` | none | Usage CSV |
+| `--idle-days` | 90 | Idle period in days |
+| `--now` | `SOURCE_DATE_EPOCH` or today | Reference date, `YYYY-MM-DD` |
+| `-o, --out` | `snapshot.pruned.json` | Where to write the marked snapshot |
+
+The usage CSV has `asset_id,last_used` or `kind,id,last_used[,source]` columns. An asset with no row is never retired: no evidence, no retirement. An empty `last_used` means no use was seen. For Datadog, `tvt usage --source datadog` (Telemetry Value Tracker) writes this file. See the [prune guide](../guides/prune.md).

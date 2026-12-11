@@ -7,8 +7,9 @@
 From a release (Linux and macOS, amd64 and arm64): download the archive for your platform, check it against `checksums.txt`, and put `opsmk` on your `PATH`.
 
 ```bash
-sha256sum --ignore-missing -c checksums.txt
+shasum -a 256 --ignore-missing -c checksums.txt    # macOS; on Linux: sha256sum --ignore-missing -c checksums.txt
 tar -xzf opsmk_<version>_<os>_<arch>.tar.gz opsmk
+./opsmk --version
 ```
 
 `checksums.txt` is signed with keyless cosign. To verify the signature:
@@ -19,6 +20,8 @@ cosign verify-blob checksums.txt \
   --certificate-identity-regexp 'https://github.com/opsmastery/migration-kit/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
+
+A successful check prints `Verified OK`. Newer cosign versions warn that `--certificate` and `--signature` are deprecated in favor of bundles; the check still works.
 
 From source (Go 1.26 or later): `make build` writes `bin/opsmk`.
 
