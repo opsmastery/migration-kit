@@ -1,0 +1,38 @@
+# Known limitations
+
+Read these before you rely on a result. opsmk is a release candidate, and its grades are a review aid, not a guarantee.
+
+## What was tested
+
+- It was tested against a lab Datadog account and a synthetic estate. It has not been run on a production estate.
+- On the synthetic snapshot of 240 monitors, 0 assets are graded exact, 216 approximate and 24 manual. An asset is graded exact only when a fixture proves it, and few have fixtures yet.
+- The effort estimate uses default hours per item. It is a starting point, not a measurement.
+
+## What it reads and writes
+
+- Datadog is the only source. Other sources are planned, not built.
+- Anomaly, outlier and forecast monitors, log monitors and trace-analytics monitors are graded manual and get no rule.
+- Composite monitors and monitors whose query does not parse are graded manual.
+- Monitor SLOs and time-slice SLOs are manual and get no file. Only metric SLOs translate.
+- Notification routes (who gets paged) are counted and skipped. Alertmanager routes are not generated.
+- A metric with no mapping keeps its Datadog name and is listed in `report/unmapped-metrics.json`. Built-in mapping packs cover common integrations only.
+- A dashboard panel that cannot be translated becomes a text panel with the original query, and the dashboard takes the grade of its worst panel.
+
+## Parity
+
+- `opsmk parity slo` is not built, so SLO behavior is not compared.
+- Parity needs data on both backends over the same window. Without it the result is unproven, which is not a pass.
+- Alert parity compares firings, not notifications.
+- Ingest parity needs the dual-write gateway and a Prometheus-compatible query API on each side.
+
+## Not built yet
+
+`opsmk mcp` and `opsmk serve` print "not implemented yet" and exit 1.
+
+## Platforms
+
+Release archives are for Linux and macOS, amd64 and arm64. There is no Windows build.
+
+## Reporting a gap
+
+If a result is wrong or a limitation is missing here, open an issue with the opsmk version, the command, and synthetic data only. Never attach a real snapshot.

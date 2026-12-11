@@ -4,7 +4,7 @@ Move the assets locked inside an observability vendor (dashboards, monitors and 
 
 `opsmk` is vendor-neutral. It converts to Prometheus alerting rules, Perses or Grafana dashboards and OpenSLO, not to any one paid platform.
 
-> **Status: pre-alpha.** Datadog monitors, dashboards and metric SLOs are extracted and translated into graded Prometheus alerting rules, Perses or Grafana dashboards and OpenSLO, with a fidelity report. The parity commands, the dual-write Collector config and the offline CI check are built and tested on a lab, not yet on a production estate. See [docs/PLAN.md](docs/PLAN.md) for what is built and what is next.
+> **Status: release candidate (`v0.1.0-rc.1`).** Datadog monitors, dashboards and metric SLOs are extracted and translated into graded Prometheus alerting rules, Perses or Grafana dashboards and OpenSLO, with a fidelity report. The parity commands, the dual-write Collector config and the offline CI check are built. All of it has been tested on a lab Datadog account, not yet on a production estate. Datadog is the only source today. See [known limitations](docs/limitations.md) before you rely on a result.
 
 ## How it works
 
@@ -18,25 +18,26 @@ Move the assets locked inside an observability vendor (dashboards, monitors and 
 
 | | Sources | Targets |
 |---|---|---|
-| First | Datadog, Grafana | Prometheus rules, Perses, Grafana JSON, OpenSLO |
-| Next | New Relic, Splunk, Prometheus-compatible stores, Zabbix, Nagios, Kibana | Alertmanager routes |
-| Later | Dynatrace, legacy check-based tools, managed cloud monitoring | Managed Prometheus and Grafana |
+| Today | Datadog | Prometheus rules, Perses, Grafana JSON, OpenSLO, OpenTelemetry Collector config |
+| Next | Grafana, New Relic, Splunk, Prometheus-compatible stores | Alertmanager routes |
 
 The full list, with phases, is in [docs/SPEC.md](docs/SPEC.md).
 
 ## Commands
 
-| Command | Does | Planned |
+One page per command is in [docs/commands/](docs/commands/README.md).
+
+| Command | Does | Status |
 |---|---|---|
-| `opsmk extract` | Snapshot a source estate | M1, built |
-| `opsmk translate` | Translate and grade: Prometheus rules, Perses dashboards (Grafana with `--dashboards grafana` or `both`), OpenSLO SLOs | M1, M2 and RC, built |
-| `opsmk assess` | Estate size, translatable share, retire candidates, effort estimate | M2, built |
-| `opsmk prune` | Mark unused assets for retirement | M3, built (CSV usage, from `tvt usage` or an export) |
-| `opsmk parity ingest\|alerts\|panels` | Prove equivalence; `alerts --tests` writes promtool tests for unproven alerts | M3, built |
-| `opsmk parity slo` | Compare error-budget consumption | M5 |
-| `opsmk collector-config` | Generate a dual-write Collector config | M4, built |
-| `opsmk check` | Offline CI check of a migration repo (also a GitHub Action, `action.yml`) | M4, built |
-| `opsmk mcp` | Read-only MCP server | M5 |
+| [`opsmk extract`](docs/commands/extract.md) | Snapshot a source estate | Built |
+| [`opsmk assess`](docs/commands/assess.md) | Estate size, translatable share, retire candidates, effort estimate | Built |
+| [`opsmk prune`](docs/commands/prune.md) | Mark unused assets for retirement, from a usage CSV (from `tvt usage` or an export) | Built |
+| [`opsmk translate`](docs/commands/translate.md) | Translate and grade: Prometheus rules, Perses dashboards (Grafana with `--dashboards grafana` or `both`), OpenSLO SLOs | Built |
+| [`opsmk collector-config`](docs/commands/collector-config.md) | Generate a dual-write Collector config | Built |
+| [`opsmk parity ingest\|alerts\|panels`](docs/commands/parity.md) | Check old and new behave the same; `alerts --tests` writes promtool tests for unproven alerts | Built |
+| [`opsmk check`](docs/commands/check.md) | Offline CI check of a migration repo (also a GitHub Action, `action.yml`) | Built |
+| `opsmk parity slo` | Compare error-budget consumption | Not built yet |
+| `opsmk mcp` | Read-only MCP server | Not built yet |
 
 ## Quickstart
 
@@ -58,7 +59,7 @@ opsmk translate -i snapshot.json -o migration
 
 `translate` writes Prometheus rules, Perses dashboards, OpenSLO files and a fidelity report (offline HTML, JSON, and Markdown for a pull request). Every asset is graded, and anything that cannot be translated safely is listed for a person instead of guessed.
 
-The [guides](docs/guides/README.md) walk through the rest: reading the report, the dual-write window, parity, and the migration pull request.
+The [guides](docs/guides/README.md) walk through the rest: reading the report, the dual-write window, parity, and the migration pull request. The [configuration reference](docs/reference.md) lists every environment variable, file format and exit code.
 
 ## Build
 
@@ -73,6 +74,9 @@ Requires Go 1.26 or later.
 ## Documents
 
 - [docs/guides/](docs/guides/README.md): user guides
+- [docs/commands/](docs/commands/README.md): one page per command
+- [docs/reference.md](docs/reference.md): environment variables, file formats and exit codes
+- [docs/limitations.md](docs/limitations.md): known limitations
 - [docs/SPEC.md](docs/SPEC.md): what we are building and why (generated from the Spec; do not edit by hand)
 - [docs/PLAN.md](docs/PLAN.md): milestones and exit gates
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the IR, packages and dual-write design
