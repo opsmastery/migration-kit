@@ -1,6 +1,6 @@
 module github.com/opsmastery/migration-kit
 
-go 1.26.7
+go 1.26.12
 
 require (
 	github.com/prometheus/common v0.74.0
