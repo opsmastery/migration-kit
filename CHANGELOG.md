@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.1.0-rc.1] - 2026-12-11
+
+First release candidate. It is lab-validated: tested against a lab Datadog account (88% of the seeded estate translates as exact or approximate, against a 70% gate). One pilot customer's real estate is the gate for 1.0, not for this release.
+
+
 ### Changed
 
 - `docs/SPEC.md` synced from the Spec doc: MVP criteria ticked, the IaC catalog and delivery sections and roadmap weeks 11 to 14 added, and the release candidate stated as lab-validated (a pilot estate is the 1.0 gate).
