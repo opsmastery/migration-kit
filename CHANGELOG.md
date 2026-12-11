@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+
+- `docs/SPEC.md` synced from the Spec doc: MVP criteria ticked, the IaC catalog and delivery sections and roadmap weeks 11 to 14 added, and the release candidate stated as lab-validated (a pilot estate is the 1.0 gate).
+
+### Security
+
+- GitHub Actions in `ci.yml` and `release.yml` are pinned to full commit SHAs (the tag is kept in a comment), so a moved tag cannot change what runs in CI or in a release. Dependabot keeps the pins current.
+- `.github/CODEOWNERS` makes the maintainer the owner of every path.
+
 ### Added
 
 - `opsmk parity alerts --html FILE` writes the alert parity report as a self-contained HTML page: counts, a row per rule (failures first, then unproven, then passes) with old and new firing counts, drift and the groups that fired on one side only, and which unproven alerts got a promtool test. Golden-file tested; text from monitors and rules is escaped.

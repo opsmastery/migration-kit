@@ -24,7 +24,7 @@ Rule for every milestone: it ends with a demo and a gate that a script can check
 
 ## M1: Extract and translate Datadog monitors (week 3 to 5)
 
-Status 2026-12-09: **all tasks built; awaiting review.** `make ci` passes. The mapping pack is on `feature/mapping-pack`; everything else is on `feature/m1-complete`, which is built on it. Neither is merged.
+Status 2026-12-11: **done and merged** (#11, #12). `make ci` passes.
 
 | Task | Tier | Gate | Status |
 |---|---|---|---|
@@ -82,9 +82,9 @@ Design: [design/dashboards.md](design/dashboards.md). Status 2026-12-09: all gat
 | Alert parity from firing histories (done) wired to Prometheus and vendor APIs | A | known-answer tests (done: `opsmk parity alerts`, Datadog v2 events and Prometheus range queries) |
 | `promtool test rules` generator for unproven alerts | B | generated tests pass (done: `make promtool-test`; 276 of 288 corpus rules (translated with the shipped packs) get a test, all pass `promtool test rules`; the other 12 are skipped with a reason) |
 | Panel parity (data comparison) | A | tolerance rules documented (done: `opsmk parity panels`, rules in design/parity.md) |
-| `opsmk prune` with usage export | B | CSV and TVT inputs (CSV done; TVT blocked: its usage graph covers open-backend signals, not vendor assets) |
+| `opsmk prune` with usage export | B | CSV and TVT inputs (both done; TVT's `tvt usage --source datadog` writes the CSV, see the [prune guide](guides/prune.md)) |
 
-Design: [design/parity.md](design/parity.md). Status 2026-12-09: gates met except the TVT input. The v2 events filter (`@monitor.id:<id>`) is not documented by Datadog and must be checked live; ingest checks run against two Prometheus-compatible backends (the lab), and Datadog-side canary and top-N reads are not built.
+Design: [design/parity.md](design/parity.md). Status 2026-12-11: gates met, including the TVT input. The v2 events filter (`@monitor.id:<id>`) is not documented by Datadog; it was checked live on 2026-12-10; ingest checks run against two Prometheus-compatible backends (the lab), and Datadog-side canary and top-N reads are not built.
 
 ## M4: Collector config and GitOps check (week 11 to 12)
 
@@ -115,7 +115,7 @@ Security review (A), docs and guides (B, with C for examples), signed releases, 
 
 ## Release candidate (RC) checklist
 
-The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog monitors and dashboards to Prometheus rules and Perses, with grades, pruning and alert parity, tested on the lab. Status 2026-12-09.
+The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog monitors and dashboards to Prometheus rules and Perses, with grades, pruning and alert parity, tested on the lab. Status 2026-12-11.
 
 **M1: monitors**
 - [x] `opsmk extract` for Datadog, read-only, matching the documented API
@@ -156,13 +156,19 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [x] SLOs to OpenSLO: in the RC (decided 2026-12-09). Metric SLOs to OpenSLO v1, one file per time window, checked with `oslo validate` in CI ([design](design/slo-openslo.md)); monitor and time-slice SLOs are manual
 - [x] M0 failure-injection test for the branching Collector (`lab/scripts/failure-injection.sh`)
 - [x] Lab gate: 70% of the lab estate exact or approximate (met 2026-12-10: 88% on the seeded lab account, 123 approximate and 17 manual of 140)
-- [ ] One pilot estate
+- [x] The RC is lab-validated (decided 2026-12-11): tested on the lab account, 88% exact or approximate. One pilot estate is the gate for 1.0, not for the RC.
 
 **Release hardening (from M6)**
 - [x] Security review of the reader, the CLI file handling and report escaping (2026-12-10; [findings and fixes](security-review.md))
 - [x] Release workflow (`.github/workflows/release.yml`): a `v*` tag builds a draft release signed with keyless cosign, with SBOMs; a pull request that changes the release setup builds a snapshot
 - [ ] First tagged release
 - [x] Guides in `docs/guides`, README quickstart, name and trademark re-check (2026-12-10: `opsmk` is free in the package registries checked; the trademark notes are kept outside this repo)
+
+## Development log
+
+| Date | Entry |
+|---|---|
+| 2026-12-11 | RC review. Read the repository for files that do not belong (no business content, secrets or personal paths in tracked files; `make guard` clean), ran `go test -race ./...`, `go vet`, `golangci-lint` and `go mod verify` (all clean), and read the CI and release workflows. Changes: workflow actions pinned to commit SHAs, `.github/CODEOWNERS` added, stale plan statuses corrected. Spec synced from the doc; the RC is lab-validated. Decided to publish with the existing history; the PR #5 description was cleaned. |
 
 ## Working agreements
 
