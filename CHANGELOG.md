@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Security
+
+- Go toolchain raised from 1.26.7 to 1.26.12 (`go.mod`, which CI and the release build read). govulncheck found three standard-library advisories reachable from the code, all fixed in 1.26.12: GO-2026-7052 and GO-2026-7051 (excessive CPU use in `net/http`) and GO-2026-7049 (HTTP/2 proxy connection pooling). A fourth, GO-2026-7038 in `encoding/json`, affects Go 1.27 only and is fixed in 1.27.5.
+
 ## [0.1.0-rc.1] - 2026-12-11
 
 First release candidate. It is lab-validated: tested against a lab Datadog account (88% of the seeded estate translates as exact or approximate, against a 70% gate). One pilot customer's real estate is the gate for 1.0, not for this release.
