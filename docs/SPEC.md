@@ -1,4 +1,4 @@
-<!-- spec-sha256: 1c91749d37de40150304748ec62b27a993465435e8f3b6f223ccee911e178292 | source: Claude doc 80cc6bed-a70c-4557-bff5-c13277a62c5a, tab "Spec" | synced: 2026-12-03 -->
+<!-- spec-sha256: 7982933df4c8042f0056300553ed07b719ddf7e1331ef169f84f8996f42d7062 | source: Claude doc 80cc6bed-a70c-4557-bff5-c13277a62c5a, tab "Spec" | synced: 2026-12-11 -->
 
 # Spec: Observability Migration Kit
 
@@ -50,7 +50,7 @@ Why migrations stall:
 2. Never translate silently: every asset carries a fidelity grade and a plain-English note on anything that changed meaning.
 3. Prove parity: for every migrated alert, show whether old and new would have fired at the same times over a replay window.
 4. Retire before migrating: assets unused for 90 days are listed for retirement, not converted.
-5. Output is plain files (YAML and JSON) in Git, reviewed through pull requests, deployable with standard tooling.
+5. Output is plain files (YAML and JSON) in Git, reviewed through pull requests, deployable with standard tooling. Assets land in the customer's own IaC repo, in the format they already use, with the owners who manage them.
 
 ### Non-goals
 
@@ -156,31 +156,69 @@ The parity report lists, per asset: matched, missed firings (the dangerous case)
 
 Default window is 14 days of dual-write data. Rare alerts that never fired in the window are marked "unproven" rather than passed; for these, the kit can backfill synthetic data that crosses the threshold to show the new rule would fire.
 
+## IaC catalog: what's in Datadog against what's in code
+
+Before anything is translated, opsmk catalogs every Datadog asset against the infrastructure-as-code that manages it, the way tvt maps every signal to its readers. The catalog says who owns each asset, where it lives in code, and whether code and Datadog still agree. Click-ops assets are where migrations lose things, so they're called out first.
+
+| State | What it means | What opsmk does |
+| --- | --- | --- |
+| Managed | In Datadog and in IaC, with matching content | Translate it and land it in the same repo, with the same owners |
+| Click-ops | In Datadog only, created or kept in the UI | Flag it for an owner; translate it into the repo the owner picks |
+| Drifted | In both, but edited in the UI since the last apply | Show the diff; a person picks which version is the truth before translating |
+| Orphaned in code | In IaC but missing or broken in Datadog | Report it; never translate it |
+
+- **Inputs:** the Datadog snapshot from `opsmk extract datadog`, plus Terraform or OpenTofu state and plan JSON (`terraform show -json`), the HCL files themselves, and CloudFormation templates. Pulumi later.
+- **Matching:** each Datadog dashboard, monitor and SLO ID is matched to its resource address (for example `datadog_monitor.checkout_latency`), its file and line, and its owners from `CODEOWNERS` or the repo's reviewers.
+- **Output:** `catalog.json` and a catalog section in the assessment report, with counts per state per team. A typical finding reads: 38% of monitors exist only in the UI.
+- **Read-only, always.** opsmk never runs `terraform plan` or `apply`. It reads files the customer exports or points it at.
+- **State files hold secrets.** opsmk reads only resource IDs, addresses and the attributes it compares, never stores other values, and refuses to write state content into reports or snapshots.
+- **Feeds the rest:** `opsmk prune` says what nobody uses, the catalog says who owns the rest, and delivery uses it to pick the repo, the format and the reviewers.
+
+## Delivery: landing migrated assets safely
+
+opsmk never writes to Grafana, Perses or a Prometheus ruler. Translated assets land as a pull request in the customer's repo, deploy through their own pipeline, and run in shadow mode until parity passes. Datadog stays live until a person signs off the cutover, so rollback is reverting a PR.
+
+1. **One neutral copy.** opsmk's plain files (Grafana or Perses dashboards, Prometheus and Loki rules, OpenSLO) are the source of truth. Each deploy method gets a thin generated wrapper, so moving to another system later means a new wrapper, not a re-migration.
+2. **IaC-native output.** `opsmk deliver` writes the wrapper the customer already uses, into the repo the catalog names, and opens a draft PR with the catalog's reviewers.
+3. **Stable IDs.** Every dashboard and rule ID comes from its Datadog ID (for example `opsmk-dd-<id>`), so a re-run updates the same asset instead of creating a duplicate. Output for the same snapshot is already byte-identical.
+4. **Validate before the PR.** `promtool check rules`, `percli lint` or a Grafana dashboard schema check, and a check that every data source UID exists in the target.
+5. **Shadow mode.** Assets deploy into a labeled, read-only migration folder. New alerts route to a test contact point, not the pager, so nobody is paged twice during dual-write, until `opsmk parity alerts` passes.
+6. **Cutover is its own PR.** A person approves it: alerts move to the real contact points, dashboards move to their final folders, and only then are the Datadog copies retired.
+
+| Deploy method | What opsmk writes |
+| --- | --- |
+| Terraform or OpenTofu, Grafana provider | `grafana_dashboard` resources pointing at the JSON files, `grafana_folder`, and rule groups |
+| Grafana file provisioning | Dashboard provider YAML plus the JSON files, in the provisioning path |
+| Grafana Git Sync | JSON files in the synced repo folder |
+| Perses as code | Perses resources for `percli apply` from the customer's pipeline |
+| Prometheus or Mimir rules | Rule files in the rules repo, or `PrometheusRule` resources for the Prometheus Operator |
+
 ## MVP, roadmap and tech stack
 
 The MVP migrates Datadog monitors and dashboards to Prometheus rules and Perses, with fidelity grades and alert parity, in about 10 weeks of focused work.
 
 ### MVP acceptance criteria
 
-- [ ] `o``ps``mk extract datadog` pulls monitors, dashboards and SLOs through the Datadog API into a local snapshot (JSON), read-only credentials only.
-- [ ] Datadog metric query parser covers the 30 most-used functions and aggregations; every asset gets a fidelity grade and translation note.
-- [ ] Output: Prometheus alerting rules, Perses dashboards and OpenSLO files in a Git-ready folder, valid under `promtool check rules` and `percli lint`.
-- [ ] `o``ps``mk prune` reads TVT's usage graph (or a plain usage CSV) and marks assets for retirement.
-- [ ] `o``ps``mk parity alerts` compares old firing history against new rules over a window and writes the parity report (HTML + JSON).
-- [ ] Tested on a lab Datadog account mirroring the OTel demo app, plus one pilot customer's real estate.
+- [x] `opsmk extract datadog` pulls monitors, dashboards and SLOs through the Datadog API into a local snapshot (JSON), read-only credentials only.
+- [x] Datadog metric query parser covers the 30 most-used functions and aggregations; every asset gets a fidelity grade and translation note.
+- [x] Output: Prometheus alerting rules, Perses dashboards and OpenSLO files in a Git-ready folder, valid under `promtool check rules` and `percli lint`.
+- [x] `opsmk prune` reads TVT's usage graph (or a plain usage CSV) and marks assets for retirement.
+- [x] `opsmk parity alerts` compares old firing history against new rules over a window and writes the parity report (HTML + JSON).
+- [x] Tested on a lab Datadog account mirroring the OTel demo app. The release candidate is lab-validated; one pilot customer's real estate is the gate for 1.0.
 
 ### Roadmap (weeks from start)
 
-1. **Weeks 1–4: Datadog translation core.** Extractor, query parser, PromQL and Perses writers, fidelity grading, metric mapping file. Gate: 70% of the lab estate translates as exact or approximate.
-2. **Weeks 5–10: Prune and parity.** TVT integration, alert parity, dashboard parity, coverage report. Gate: one pilot customer runs it on a real estate.
-3. **Months 3–5: More sources.** New Relic (NRQL) and a Splunk SPL subset to LogQL; SLO parity; Grafana JSON output. Gate: two customer migrations delivered.
-4. **Months 6–12: Scale and legacy.** Dynatrace, PATROL and SCOM monitor import, bulk review UI, mapping files shared by the community.
+1. **Weeks 1 to 4: Datadog translation core.** Extractor, query parser, PromQL and Perses writers, fidelity grading, metric mapping file. Gate: 70% of the lab estate translates as exact or approximate.
+2. **Weeks 5 to 10: Prune and parity.** TVT integration, alert parity, dashboard parity, coverage report. Gate: one pilot customer runs it on a real estate.
+3. **Weeks 11 to 14: IaC catalog and delivery.** Catalog from Terraform, OpenTofu and CloudFormation; opsmk deliver with IaC-native wrappers, stable IDs, shadow mode and a separate cutover PR. Gate: on the pilot estate every asset has a catalog state, and a migrated set lands through the customer's own repo in shadow mode, then cuts over by PR.
+4. **Months 3 to 5: More sources.** New Relic (NRQL) and a Splunk SPL subset to LogQL; SLO parity; Grafana JSON output. Gate: two customer migrations delivered.
+5. **Months 6 to 12: Scale and legacy.** Dynatrace, PATROL and SCOM monitor import, bulk review UI, mapping files shared by the community.
 
 ### Tech stack
 
 | Layer | Choice | Why |
 | --- | --- | --- |
-| Core and CLI (`o``ps``mk`) | Go | The official Prometheus PromQL parser and printer, and the Perses Go SDK, are Go |
+| Core and CLI (`opsmk`) | Go | The official Prometheus PromQL parser and printer, and the Perses Go SDK, are Go |
 | Source parsers | Hand-written grammars per vendor language | Produces a syntax tree that can be checked and graded, not regex rewrites |
 | Snapshots and reports | JSON on disk; static HTML reports | Works offline and air-gapped; easy to diff in Git |
 | Parity engine | Range queries against both backends, comparison in pure Go (DuckDB optional behind a build tag, ADR 0005) | Fast interval and series comparison without a server |
@@ -198,5 +236,6 @@ The MVP migrates Datadog monitors and dashboards to Prometheus rules and Perses,
 
 ### Open questions
 
-- [ ] Default dashboard target: Perses (open standard, CNCF) or Grafana JSON (larger install base)?
-- [ ] Decided: Observability Migration Kit, repo opsmastery/migration-kit, CLI opsmk.
+- [x] Default dashboard target: Perses (open standard, CNCF) or Grafana JSON (larger install base)?
+- [x] Decided: Observability Migration Kit, repo opsmastery/migration-kit, CLI opsmk.
+- [ ] Which IaC tool does the pilot customer use for Datadog and for Grafana (Terraform, OpenTofu, CloudFormation, Pulumi, Git Sync), and which repos hold them?
