@@ -161,7 +161,7 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 **Release hardening (from M6)**
 - [x] Security review of the reader, the CLI file handling and report escaping (2026-12-10; [findings and fixes](security-review.md))
 - [x] Release workflow (`.github/workflows/release.yml`): a `v*` tag builds a draft release signed with keyless cosign, with SBOMs; a pull request that changes the release setup builds a snapshot
-- [ ] First tagged release
+- [x] First tagged release: v0.1.0-rc.1 (2026-12-11), lab-validated, signed with keyless cosign and verified, published as a pre-release
 - [x] Guides in `docs/guides`, README quickstart, name and trademark re-check (2026-12-10: `opsmk` is free in the package registries checked; the trademark notes are kept outside this repo)
 
 ## Development log
@@ -170,6 +170,7 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 |---|---|
 | 2026-12-11 | RC review. Read the repository for files that do not belong (no business content, secrets or personal paths in tracked files; `make guard` clean), ran `go test -race ./...`, `go vet`, `golangci-lint` and `go mod verify` (all clean), and read the CI and release workflows. Changes: workflow actions pinned to commit SHAs, `.github/CODEOWNERS` added, stale plan statuses corrected. Spec synced from the doc; the RC is lab-validated. Decided to publish with the existing history; the PR #5 description was cleaned. |
 | 2026-12-11 | govulncheck before tagging: three standard-library advisories reachable from the code (GO-2026-7049, 7051, 7052), fixed by raising `go` in `go.mod` to 1.26.12. gitleaks over the full history: one hit, a false positive (a Prometheus strategy name in a help string). |
+| 2026-12-11 | Repository made public. `v0.1.0-rc.1` tagged on `b7165f7` and published as a pre-release: four archives and SBOMs, checksums and the cosign signature verified against the release workflow identity. Ruleset on main: pull request, one code-owner approval, CI required, no force-push or deletion. |
 
 ## Working agreements
 
