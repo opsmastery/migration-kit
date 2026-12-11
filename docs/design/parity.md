@@ -72,4 +72,4 @@ Known tolerated differences are documented, not hidden: Datadog rolls up to cloc
 
 ## Output
 
-`opsmk parity ingest|alerts|panels` print a summary and write JSON (`opsmk.dev/parity/v1alpha1`) with every check's status and numbers, for `opsmk check` (M4) and the report.
+`opsmk parity ingest|alerts|panels` print a summary and write JSON (`opsmk.dev/parity/v1alpha1`) with every check's status and numbers, for `opsmk check` (M4) and the report. `opsmk parity alerts --html FILE` also writes the alert report as one offline HTML page (`internal/report`, golden-file tested): failures first, then unproven, then passes.

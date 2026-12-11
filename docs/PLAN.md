@@ -142,7 +142,7 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [x] `opsmk prune` CLI over the existing usage logic, CSV input (retired assets are reported by translate, not translated)
 - [x] TVT input for prune (2026-12-10): `tvt usage --source datadog` writes the `kind,id,last_used,source` CSV, monitors from state changes (TVT #225) and dashboards and SLOs from Audit Trail views (TVT #226); [prune guide](guides/prune.md)
 - [x] Ingest parity step 0: canaries, counters, top-N series diff, rejection scan (lab gate passes)
-- [x] `opsmk parity alerts`: vendor firing history and Prometheus range queries into the existing comparison, with a text and JSON parity report (HTML not built)
+- [x] `opsmk parity alerts`: vendor firing history and Prometheus range queries into the existing comparison, with a text, JSON and HTML parity report (`--html`, 2026-12-11)
 - [x] Check the Datadog v2 events filter `@monitor.id:<id>` against the live account (2026-12-10). A probe monitor fed a test metric fired and recovered; `@monitor.id` returned exactly its two alert events (nested `status` error then ok, `monitor_id`, RFC 3339 timestamp) and none of the account's 107 monitor audit events. The check found that a simple monitor's group comes back as `*`, which `opsmk parity alerts` mismatched; fixed in its own PR.
 - [x] `opsmk parity panels`
 - [x] `promtool test rules` cases for alerts that never fired

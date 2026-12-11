@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -18,6 +19,7 @@ import (
 	"github.com/opsmastery/migration-kit/internal/parity"
 	"github.com/opsmastery/migration-kit/internal/parity/backend"
 	"github.com/opsmastery/migration-kit/internal/parity/promtest"
+	"github.com/opsmastery/migration-kit/internal/report"
 	"github.com/opsmastery/migration-kit/internal/source/datadog"
 	"github.com/opsmastery/migration-kit/internal/target/prometheus"
 )
@@ -30,6 +32,7 @@ type alertsFlags struct {
 	step     time.Duration
 	tests    string
 	jsonOut  string
+	htmlOut  string
 }
 
 func parityAlertsCmd() *cobra.Command {
@@ -65,6 +68,7 @@ rule when --open is not given, which needs no network).`,
 	fl.DurationVar(&f.step, "step", time.Minute, "rule evaluation step")
 	fl.StringVar(&f.tests, "tests", "", "write promtool tests for unproven alerts to this directory")
 	fl.StringVar(&f.jsonOut, "json", "", "also write the result as JSON to this file")
+	fl.StringVar(&f.htmlOut, "html", "", "also write the result as a self-contained HTML report to this file")
 	_ = cmd.MarkFlagRequired("rules")
 	return cmd
 }
@@ -84,6 +88,32 @@ type AlertsReport struct {
 	Window        parity.Window      `json:"window"`
 	Alerts        []AlertResult      `json:"alerts"`
 	Tests         []promtest.Outcome `json:"tests,omitempty"`
+}
+
+// htmlReport maps the run's result onto the report package's input.
+func (r AlertsReport) htmlReport(at time.Time) report.AlertParity {
+	p := report.AlertParity{
+		Status:       string(r.Status),
+		Start:        r.Window.Start,
+		End:          r.Window.End,
+		GeneratedAt:  at,
+		ToolVersion:  version,
+		MatchWithin:  parity.DefaultRule.MatchWithin,
+		MaxExtraFrac: parity.DefaultRule.MaxExtraFraction,
+	}
+	for _, a := range r.Alerts {
+		p.Rows = append(p.Rows, report.AlertParityRow{
+			Alert: a.Alert, MonitorID: a.MonitorID, Status: string(a.Result.Status),
+			Old: a.Result.Old, New: a.Result.New, Matched: a.Result.Matched,
+			Missed: a.Result.Missed, Extra: a.Result.Extra, ExtraFraction: a.Result.ExtraFraction,
+			MaxDrift: a.Result.MaxDrift, MissingGroups: a.Result.MissingGroups,
+			ExtraGroups: a.Result.ExtraGroups, Error: a.Error,
+		})
+	}
+	for _, o := range r.Tests {
+		p.Tests = append(p.Tests, report.AlertTest{Alert: o.Alert, Generated: o.Generated, Reason: o.Reason})
+	}
+	return p
 }
 
 func parseWindow(from, to string, length time.Duration, now func() time.Time) (parity.Window, error) {
@@ -237,6 +267,19 @@ func alertsRun(ctx context.Context, f alertsFlags, out io.Writer, getenv func(st
 			return err
 		}
 		if err := writeFile(f.jsonOut, append(data, '\n')); err != nil {
+			return err
+		}
+	}
+	if f.htmlOut != "" {
+		at, err := generationTime()
+		if err != nil {
+			return err
+		}
+		var page bytes.Buffer
+		if err := rep.htmlReport(at).WriteHTML(&page); err != nil {
+			return err
+		}
+		if err := writeFile(f.htmlOut, page.Bytes()); err != nil {
 			return err
 		}
 	}
