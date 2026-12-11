@@ -1,6 +1,7 @@
 // Package prune finds assets nobody uses, so they are retired instead of
-// migrated. Usage evidence comes from a plain CSV (or, later, TVT's usage
-// graph); an asset with no evidence is never proposed for retirement.
+// migrated. Usage evidence comes from a plain CSV, such as the one
+// "tvt usage" writes; an asset with no evidence is never proposed for
+// retirement.
 package prune
 
 import (

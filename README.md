@@ -31,7 +31,7 @@ The full list, with phases, is in [docs/SPEC.md](docs/SPEC.md).
 | `opsmk extract` | Snapshot a source estate | M1, built |
 | `opsmk translate` | Translate and grade: Prometheus rules, Perses dashboards (Grafana with `--dashboards grafana` or `both`), OpenSLO SLOs | M1, M2 and RC, built |
 | `opsmk assess` | Estate size, translatable share, retire candidates, effort estimate | M2, built |
-| `opsmk prune` | Mark unused assets for retirement | M3, built (CSV usage) |
+| `opsmk prune` | Mark unused assets for retirement | M3, built (CSV usage, from `tvt usage` or an export) |
 | `opsmk parity ingest\|alerts\|panels` | Prove equivalence; `alerts --tests` writes promtool tests for unproven alerts | M3, built |
 | `opsmk parity slo` | Compare error-budget consumption | M5 |
 | `opsmk collector-config` | Generate a dual-write Collector config | M4, built |
