@@ -205,6 +205,12 @@ func firstInWindow(evs []backend.MonitorEvent, start time.Time) int {
 // the translator writes them: renames (tag → label, from a rule's
 // opsmk_labels annotation) first, else plain sanitising. A simple alert's
 // group, empty or "*" (as the v2 events API gives it), is "{}".
+//
+// When two tags become the same label with different values ("a-b:1" and
+// "a_b:2"), no rule series can stand for the group, and merging it with
+// another group would compare the wrong firings. Its key is then the raw
+// group under datadog_group, which pairs with nothing, so it is reported
+// as a missing group rather than matched.
 func GroupKey(group string, renames map[string]string) string {
 	l := map[string]string{}
 	for _, part := range strings.Split(group, ",") {
@@ -213,11 +219,14 @@ func GroupKey(group string, renames map[string]string) string {
 			continue
 		}
 		k, v, _ := strings.Cut(part, ":")
-		if r, ok := renames[k]; ok {
-			l[r] = v
-			continue
+		name, ok := renames[k]
+		if !ok {
+			name = prometheus.LabelName(k)
 		}
-		l[prometheus.LabelName(k)] = v
+		if prev, dup := l[name]; dup && prev != v {
+			return backend.LabelKey(map[string]string{"datadog_group": group})
+		}
+		l[name] = v
 	}
 	return backend.LabelKey(l)
 }

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"runtime/debug"
 	"strings"
 	"testing"
 )
@@ -46,5 +47,28 @@ func TestExtractRejectsUnknownSource(t *testing.T) {
 	root.SetArgs([]string{"extract", "--source", "nope"})
 	if err := root.Execute(); err == nil {
 		t.Error("extract with an unknown source must fail")
+	}
+}
+
+func TestModuleVersion(t *testing.T) {
+	info := func(v string) func() (*debug.BuildInfo, bool) {
+		return func() (*debug.BuildInfo, bool) { return &debug.BuildInfo{Main: debug.Module{Version: v}}, true }
+	}
+	none := func() (*debug.BuildInfo, bool) { return nil, false }
+	cases := []struct {
+		set  string
+		info func() (*debug.BuildInfo, bool)
+		want string
+	}{
+		{"0.1.0-rc.1", info("v9.9.9"), "0.1.0-rc.1"},                                                 // ldflags win
+		{"dev", info("v0.1.0-rc.1"), "0.1.0-rc.1"},                                                   // go install at a tag
+		{"dev", info("v0.1.1-0.20261212000000-abcdef123456"), "0.1.1-0.20261212000000-abcdef123456"}, // at a commit
+		{"dev", info("(devel)"), "dev"},                                                              // a local build
+		{"dev", none, "dev"},
+	}
+	for _, c := range cases {
+		if got := moduleVersion(c.set, c.info); got != c.want {
+			t.Errorf("moduleVersion(%q) = %q, want %q", c.set, got, c.want)
+		}
 	}
 }
