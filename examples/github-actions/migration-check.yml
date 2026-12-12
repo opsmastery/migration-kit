@@ -22,12 +22,13 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: opsmk check
-        uses: opsmastery/migration-kit@main # pin to a release tag or commit
+        uses: opsmastery/migration-kit@v0.1.0-rc.1 # a release tag, or a commit SHA
         with:
           path: migration
           require-parity: "true"
           min-auto: "0.8"
 
+      # promtool 3.16.0, the version opsmk's own CI checks generated rules with.
       - name: promtool check and test rules
         run: |
           set -euo pipefail
@@ -38,7 +39,7 @@ jobs:
           tests=("$PWD"/migration/parity/*.test.yaml)
           promtool() {
             docker run --rm -v "$PWD:$PWD" -w "$1" --entrypoint promtool \
-              docker.io/prom/prometheus:v3.8.0 "${@:2}"
+              docker.io/prom/prometheus:v3.16.0 "${@:2}"
           }
           if [ ${#rules[@]} -gt 0 ]; then
             promtool "$PWD" check rules "${rules[@]}"

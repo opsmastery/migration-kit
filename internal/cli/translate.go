@@ -100,7 +100,7 @@ time; set SOURCE_DATE_EPOCH to fix it.`,
 	fl.StringVar(&f.mappings, "mappings", "", "directory of mapping packs to use instead of the built-in ones")
 	fl.BoolVar(&f.noMappings, "no-mappings", false, "use no mapping packs: every metric name is only sanitised")
 	fl.StringVar(&f.strategy, "strategy", string(mapping.UnderscoreEscapingWithSuffixes),
-		"the backend's OTLP translation strategy (otlp.translation_strategy): UnderscoreEscapingWithSuffixes, UnderscoreEscapingWithoutSuffixes, NoUTF8EscapingWithSuffixes or NoTranslation")
+		"the backend's OTLP translation strategy (otlp.translation_strategy): UnderscoreEscapingWithSuffixes, UnderscoreEscapingWithoutSuffixes, NoUTF8EscapingWithSuffixes or NoTranslation") //gitleaks:allow (strategy names in help text, not a key)
 	fl.DurationVar(&f.step, "step", time.Minute, "PromQL subquery step and default range")
 	fl.DurationVar(&f.sampleIntv, "sample-interval", time.Minute, "how often the backend receives each series (scrape or OTLP export interval); counter reads cover at least 4")
 	fl.BoolVar(&f.force, "force", false, "replace files in the output folder that opsmk did not record writing")

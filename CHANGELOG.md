@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Security
 
+- CI runs govulncheck and gitleaks over the full history on every change. Before, both ran only by hand. Known gitleaks false positives are listed in `.gitleaksignore`.
+- The GitHub Action pins `actions/setup-go` by commit SHA, like the workflows, and a CI job now runs the Action itself on translated output.
 - Go toolchain raised from 1.26.7 to 1.26.12 (`go.mod`, which CI and the release build read). govulncheck found three standard-library advisories reachable from the code, all fixed in 1.26.12: GO-2026-7052 and GO-2026-7051 (excessive CPU use in `net/http`) and GO-2026-7049 (HTTP/2 proxy connection pooling). A fourth, GO-2026-7038 in `encoding/json`, affects Go 1.27 only and is fixed in 1.27.5.
 - `scripts/lint-dashboards.sh` checks each Perses plugin archive against a pinned SHA-256 before extracting it. The plugin releases publish no checksums, so the pins come from a first download over https.
 - `scripts/grafana-import.sh` passes the Grafana credentials to curl on stdin instead of `-u`, so they no longer show in the process list.
@@ -17,6 +19,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `opsmk translate`: a tag value Prometheus cannot take as a matcher (a wildcard value that is not valid UTF-8) now grades the query manual instead of crashing. Found by a new fuzz test of the parser and PromQL writer.
 - `opsmk --version` and the `toolVersion` in reports said `dev` for a binary built with `go install` (and so in the GitHub Action); they now show the module version.
 - `opsmk parity panels`: two Datadog tags that sanitise to the same Prometheus label (for example `k8s-pod` and `k8s_pod`) with different values used to overwrite each other in map order, so a run could differ from the last. The panel is now reported unproven with the two tags named.
+
+### Changed
+
+- `opsmk mcp`, `opsmk serve` and `opsmk parity slo` are hidden from `--help` until they are built; they still exit with "not implemented yet".
+- The example workflow uses the Action at a release tag instead of `main`, and checks rules with promtool 3.16.0, the version CI uses.
+- README quickstart: clone the repository for the synthetic estate, which is not in the release archive. Known limitations: `opsmk prune` does not follow dependencies.
 
 ## [0.1.0-rc.1] - 2026-12-11
 

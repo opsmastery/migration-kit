@@ -50,6 +50,28 @@ func TestExtractRejectsUnknownSource(t *testing.T) {
 	}
 }
 
+// Planned commands still run (and say they are not built) but stay out of
+// help, so the command list shows only what works.
+func TestStubsHidden(t *testing.T) {
+	root := NewRoot()
+	var buf strings.Builder
+	root.SetOut(&buf)
+	root.SetArgs([]string{"--help"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"mcp", "serve"} {
+		if strings.Contains(buf.String(), "\n  "+name+" ") {
+			t.Errorf("help lists %s:\n%s", name, buf.String())
+		}
+	}
+	root = NewRoot()
+	root.SetArgs([]string{"serve"})
+	if err := root.Execute(); err == nil || !strings.Contains(err.Error(), "not implemented yet") {
+		t.Errorf("serve: %v", err)
+	}
+}
+
 func TestModuleVersion(t *testing.T) {
 	info := func(v string) func() (*debug.BuildInfo, bool) {
 		return func() (*debug.BuildInfo, bool) { return &debug.BuildInfo{Main: debug.Module{Version: v}}, true }

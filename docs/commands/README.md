@@ -12,7 +12,7 @@ One page per command. Run `opsmk <command> --help` for the same flags from the b
 | [parity](parity.md) | Check old and new behave the same | Rules or snapshot, both backends | JSON and HTML results |
 | [check](check.md) | Offline CI check of a migration repo | Files only | Standard output only |
 
-Not built yet: `opsmk parity slo`, `opsmk mcp` and `opsmk serve`. They exist so the command names are reserved, and they exit with "not implemented yet".
+Not built yet: `opsmk parity slo`, `opsmk mcp` and `opsmk serve`. They exist so the command names are reserved, are hidden from `--help`, and exit with "not implemented yet".
 
 `opsmk --version` prints the version. `opsmk completion` writes a shell completion script. Exit codes are in the [reference](../reference.md#exit-codes).
 
