@@ -16,6 +16,7 @@ import (
 
 func extractCmd() *cobra.Command {
 	var sourceName, output string
+	var conn ddConn
 	cmd := &cobra.Command{
 		Use:   "extract",
 		Short: "Read dashboards, monitors and SLOs from a source into a local snapshot (read-only)",
@@ -25,35 +26,40 @@ It is read-only and requires customer-authorized credentials.
 Credentials are read from the environment, never from flags:
   datadog: DATADOG_API_KEY and DATADOG_APP_KEY, and optionally DD_SITE
            (or DATADOG_SITE) for a site other than datadoghq.com,
-           for example datadoghq.eu or us5.datadoghq.com`,
+           for example datadoghq.eu or us5.datadoghq.com
+
+--api-url replaces the site's API host, for a proxy in front of Datadog; it
+must be https. --ca-file adds CA certificates to trust, for a proxy that
+inspects TLS.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			out := cmd.OutOrStdout()
 			if _, ok := streamTarget(output); ok {
 				out = cmd.ErrOrStderr() // keep standard output for the snapshot
 			}
-			return extractRun(cmd.Context(), sourceName, output, out)
+			return extractRun(cmd.Context(), sourceName, output, conn, out)
 		},
 	}
 	cmd.Flags().StringVar(&sourceName, "source", "datadog", "source system to extract from (datadog)")
+	conn.addFlags(cmd.Flags())
 	cmd.Flags().StringVarP(&output, "output", "o", "snapshot.json", "file to write the snapshot to, owner-only (- for standard output, where a redirect's permissions are up to you)")
 	return cmd
 }
 
-func extractRun(ctx context.Context, sourceName, output string, out io.Writer) error {
+func extractRun(ctx context.Context, sourceName, output string, conn ddConn, out io.Writer) error {
 	// Before any API call, so a bad path fails at once.
 	if err := checkOutput(output); err != nil {
 		return err
 	}
 	switch sourceName {
 	case "datadog":
-		return extractDatadog(ctx, output, out)
+		return extractDatadog(ctx, output, conn, out)
 	default:
 		return fmt.Errorf("unsupported source %q (supported: datadog)", sourceName)
 	}
 }
 
-func extractDatadog(ctx context.Context, output string, out io.Writer) error {
+func extractDatadog(ctx context.Context, output string, conn ddConn, out io.Writer) error {
 	apiKey := os.Getenv("DATADOG_API_KEY")
 	appKey := os.Getenv("DATADOG_APP_KEY")
 	if apiKey == "" {
@@ -71,6 +77,15 @@ func extractDatadog(ctx context.Context, output string, out io.Writer) error {
 	if err != nil {
 		return err
 	}
+	base, err := conn.base(site)
+	if err != nil {
+		return err
+	}
+	hc, err := conn.httpClient()
+	if err != nil {
+		return err
+	}
+	client.WithEndpoint(base, hc)
 	snapshot, err := client.Snapshot(ctx)
 	if err != nil {
 		return fmt.Errorf("extract from Datadog: %w", err)

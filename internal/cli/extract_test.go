@@ -82,7 +82,7 @@ func TestExtractChecksOutputFirst(t *testing.T) {
 		t.Skip("symlinks not available:", err)
 	}
 	t.Setenv("DATADOG_API_KEY", "")
-	err := extractRun(context.Background(), "datadog", link, io.Discard)
+	err := extractRun(context.Background(), "datadog", link, ddConn{}, io.Discard)
 	if err == nil || !strings.Contains(err.Error(), "not a regular file") {
 		t.Errorf("err = %v", err)
 	}
