@@ -247,3 +247,23 @@ func TestCounterRangeWidened(t *testing.T) {
 		}
 	}
 }
+
+// Found by fuzzing: a wildcard tag value that is not valid UTF-8 gives a
+// regex Prometheus refuses. It must grade manual with a note, not panic.
+func TestInvalidMatcherValueIsManual(t *testing.T) {
+	e := mustParse(t, "avg00{0:0*0000000\x810}")
+	got, notes, g, err := Translate(e, Options{})
+	if err != nil {
+		t.Fatalf("Translate: %v", err)
+	}
+	if g != ir.GradeManual || got != "" {
+		t.Fatalf("got %q graded %s, want manual and no query", got, g)
+	}
+	found := false
+	for _, n := range notes {
+		found = found || n.Code == NoteUnsupportedCombination
+	}
+	if !found {
+		t.Errorf("notes %v lack %s", codes(notes), NoteUnsupportedCombination)
+	}
+}

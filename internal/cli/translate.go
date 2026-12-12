@@ -140,7 +140,7 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		SampleInterval: f.sampleIntv,
 		Dashboards:     dashboards,
 		GeneratedAt:    generatedAt,
-		ToolVersion:    version,
+		ToolVersion:    toolVersion(),
 	})
 	if err != nil {
 		return err

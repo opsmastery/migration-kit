@@ -190,3 +190,18 @@ func TestFiringsFromHistory(t *testing.T) {
 		t.Errorf("history: %v, want %v", got, want)
 	}
 }
+
+// Two tags that become one label with different values must not merge two
+// groups into one; equal values are the same group.
+func TestGroupKeyCollision(t *testing.T) {
+	a, b := GroupKey("a-b:1,a_b:2", nil), GroupKey("a-b:2,a_b:2", nil)
+	if a == b {
+		t.Fatalf("two different groups share key %s", a)
+	}
+	if a != `{datadog_group="a-b:1,a_b:2"}` {
+		t.Errorf("got %s", a)
+	}
+	if got := GroupKey("a-b:2,a_b:2", nil); got != `{a_b="2"}` {
+		t.Errorf("equal values: got %s", got)
+	}
+}

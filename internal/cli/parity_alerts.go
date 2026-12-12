@@ -97,7 +97,7 @@ func (r AlertsReport) htmlReport(at time.Time) report.AlertParity {
 		Start:        r.Window.Start,
 		End:          r.Window.End,
 		GeneratedAt:  at,
-		ToolVersion:  version,
+		ToolVersion:  toolVersion(),
 		MatchWithin:  parity.DefaultRule.MatchWithin,
 		MaxExtraFrac: parity.DefaultRule.MaxExtraFraction,
 	}
