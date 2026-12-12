@@ -7,6 +7,12 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Security
 
 - Go toolchain raised from 1.26.7 to 1.26.12 (`go.mod`, which CI and the release build read). govulncheck found three standard-library advisories reachable from the code, all fixed in 1.26.12: GO-2026-7052 and GO-2026-7051 (excessive CPU use in `net/http`) and GO-2026-7049 (HTTP/2 proxy connection pooling). A fourth, GO-2026-7038 in `encoding/json`, affects Go 1.27 only and is fixed in 1.27.5.
+- `scripts/lint-dashboards.sh` checks each Perses plugin archive against a pinned SHA-256 before extracting it. The plugin releases publish no checksums, so the pins come from a first download over https.
+- `scripts/grafana-import.sh` passes the Grafana credentials to curl on stdin instead of `-u`, so they no longer show in the process list.
+
+### Fixed
+
+- `opsmk parity panels`: two Datadog tags that sanitise to the same Prometheus label (for example `k8s-pod` and `k8s_pod`) with different values used to overwrite each other in map order, so a run could differ from the last. The panel is now reported unproven with the two tags named.
 
 ## [0.1.0-rc.1] - 2026-12-11
 

@@ -18,7 +18,12 @@ if [ ${#dashboards[@]} -eq 0 ]; then
   exit 1
 fi
 
-api() { curl -fsS -u "$auth" -H 'Content-Type: application/json' "$@"; }
+# The credentials go to curl as a config on stdin, not as -u on the command
+# line, where any local user could read them in the process list. printf is a
+# shell builtin, so they are not in an argument list there either. A config
+# file value escapes backslash and double quote.
+cfg_auth="user = \"$(printf '%s' "$auth" | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g')\""
+api() { printf '%s\n' "$cfg_auth" | curl -fsS -K - -H 'Content-Type: application/json' "$@"; }
 
 # One folder for the check, so the dashboards are easy to find and remove.
 api -X POST "$url/api/folders" -d "{\"uid\":\"$folder\",\"title\":\"opsmk import check\"}" >/dev/null 2>&1 || true

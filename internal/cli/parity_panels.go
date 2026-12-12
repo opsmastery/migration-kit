@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/signal"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -263,7 +264,11 @@ func panelsRun(ctx context.Context, f panelsFlags, out io.Writer, getenv func(st
 						case err2 != nil:
 							pr.Error, pr.Result.Status = err2.Error(), parity.StatusUnproven
 						default:
-							pr.Result = parity.ComparePanel(promLabelNames(old, t.Labels), nw, rule)
+							if named, err := promLabelNames(old, t.Labels); err != nil {
+								pr.Error, pr.Result.Status = err.Error(), parity.StatusUnproven
+							} else {
+								pr.Result = parity.ComparePanel(named, nw, rule)
+							}
 						}
 					}
 					statuses = append(statuses, parity.Check{Status: pr.Result.Status})
@@ -328,19 +333,31 @@ func namerFor(set *mapping.Set, vendor, strategy string) (prometheus.NameMapper,
 // promLabelNames renames Datadog series labels as the translator named
 // them: the target's own renames (host becomes host_name under a mapping
 // pack), else plain sanitising (k8s-pod becomes k8s_pod), so both sides
-// pair by the same keys.
-func promLabelNames(ss []backend.Series, renames map[string]string) []backend.Series {
+// pair by the same keys. Two labels that end up with the same name and
+// different values cannot be paired honestly, so that is an error, not a
+// pick: the caller marks the panel unproven.
+func promLabelNames(ss []backend.Series, renames map[string]string) ([]backend.Series, error) {
 	out := make([]backend.Series, len(ss))
 	for i, s := range ss {
+		keys := make([]string, 0, len(s.Labels))
+		for k := range s.Labels {
+			keys = append(keys, k)
+		}
+		sort.Strings(keys) // a fixed order, so a collision is reported the same way every run
 		l := make(map[string]string, len(s.Labels))
-		for k, v := range s.Labels {
-			if r, ok := renames[k]; ok {
-				l[r] = v
-				continue
+		from := make(map[string]string, len(s.Labels)) // new label name -> Datadog tag
+		for _, k := range keys {
+			name, ok := renames[k]
+			if !ok {
+				name = prometheus.LabelName(k)
 			}
-			l[prometheus.LabelName(k)] = v
+			if prev, dup := from[name]; dup && l[name] != s.Labels[k] {
+				return nil, fmt.Errorf("the Datadog tags %q and %q both become label %q with different values, so the series cannot be paired", prev, k, name)
+			}
+			from[name] = k
+			l[name] = s.Labels[k]
 		}
 		out[i] = backend.Series{Labels: l, Points: s.Points}
 	}
-	return out
+	return out, nil
 }

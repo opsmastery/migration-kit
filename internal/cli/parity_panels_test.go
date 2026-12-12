@@ -97,14 +97,40 @@ func TestSubstitutePromQLEscapes(t *testing.T) {
 }
 
 func TestPromLabelNames(t *testing.T) {
-	got := promLabelNames([]backend.Series{{Labels: map[string]string{"k8s-pod": "p1", "host": "a"}}}, nil)
+	got, err := promLabelNames([]backend.Series{{Labels: map[string]string{"k8s-pod": "p1", "host": "a"}}}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got[0].Key() != `{host="a",k8s_pod="p1"}` {
 		t.Errorf("got %s", got[0].Key())
 	}
 	// A mapping pack's rename wins over plain sanitising.
-	got = promLabelNames([]backend.Series{{Labels: map[string]string{"k8s-pod": "p1", "host": "a"}}}, map[string]string{"host": "host_name"})
+	got, err = promLabelNames([]backend.Series{{Labels: map[string]string{"k8s-pod": "p1", "host": "a"}}}, map[string]string{"host": "host_name"})
+	if err != nil {
+		t.Fatal(err)
+	}
 	if got[0].Key() != `{host_name="a",k8s_pod="p1"}` {
 		t.Errorf("with renames: got %s", got[0].Key())
+	}
+}
+
+// Two tags that become the same label with different values are an error,
+// the same one on every run (Go map order is random); equal values are not.
+func TestPromLabelNamesCollision(t *testing.T) {
+	in := []backend.Series{{Labels: map[string]string{"k8s-pod": "p1", "k8s_pod": "p2"}}}
+	for i := 0; i < 50; i++ {
+		_, err := promLabelNames(in, nil)
+		if err == nil {
+			t.Fatal("want an error for k8s-pod and k8s_pod with different values")
+		}
+		if !strings.Contains(err.Error(), `"k8s-pod" and "k8s_pod"`) || !strings.Contains(err.Error(), `"k8s_pod"`) {
+			t.Fatalf("error not deterministic or unclear: %v", err)
+		}
+	}
+	same := []backend.Series{{Labels: map[string]string{"k8s-pod": "p1", "k8s_pod": "p1"}}}
+	got, err := promLabelNames(same, nil)
+	if err != nil || got[0].Key() != `{k8s_pod="p1"}` {
+		t.Errorf("equal values: got %v, %v", got, err)
 	}
 }
 
