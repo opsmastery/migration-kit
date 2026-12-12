@@ -48,3 +48,25 @@ func TestExtractRejectsUnknownSource(t *testing.T) {
 		t.Error("extract with an unknown source must fail")
 	}
 }
+
+// Planned commands still run (and say they are not built) but stay out of
+// help, so the command list shows only what works.
+func TestStubsHidden(t *testing.T) {
+	root := NewRoot()
+	var buf strings.Builder
+	root.SetOut(&buf)
+	root.SetArgs([]string{"--help"})
+	if err := root.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"mcp", "serve"} {
+		if strings.Contains(buf.String(), "\n  "+name+" ") {
+			t.Errorf("help lists %s:\n%s", name, buf.String())
+		}
+	}
+	root = NewRoot()
+	root.SetArgs([]string{"serve"})
+	if err := root.Execute(); err == nil || !strings.Contains(err.Error(), "not implemented yet") {
+		t.Errorf("serve: %v", err)
+	}
+}

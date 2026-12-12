@@ -41,9 +41,10 @@ One page per command is in [docs/commands/](docs/commands/README.md).
 
 ## Quickstart
 
-Download a release archive for Linux or macOS and put `opsmk` on your `PATH` (or `make build` for `bin/opsmk`). Then, without a vendor account, translate the synthetic estate in this repository:
+Download a release archive for Linux or macOS and put `opsmk` on your `PATH` (or `make build` for `bin/opsmk`). The synthetic estate is in this repository, not in the archive, so clone it to try opsmk without a vendor account:
 
 ```bash
+git clone https://github.com/opsmastery/migration-kit && cd migration-kit
 opsmk assess -i testdata/datadog/snapshot.json
 opsmk translate -i testdata/datadog/snapshot.json -o /tmp/opsmk-out
 open /tmp/opsmk-out/report/fidelity.html
@@ -69,7 +70,7 @@ make ci              # vet, test, guards
 make build           # bin/opsmk
 ```
 
-Requires Go 1.26 or later.
+Requires Go 1.26.12 or later (`go.mod`; an older Go 1.21+ downloads it).
 
 ## Documents
 

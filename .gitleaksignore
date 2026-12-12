@@ -1,0 +1,4 @@
+# gitleaks false positives. Each entry is a finding fingerprint (commit:file:rule:line).
+# The flag help in internal/cli/translate.go names Prometheus translation
+# strategies, which the generic-api-key rule reads as a key.
+edb43a9eeaf07e002567573075aa703de8e5e872:internal/cli/translate.go:generic-api-key:81

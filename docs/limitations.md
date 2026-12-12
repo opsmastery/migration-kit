@@ -17,6 +17,7 @@ Read these before you rely on a result. opsmk is a release candidate, and its gr
 - Notification routes (who gets paged) are counted and skipped. Alertmanager routes are not generated.
 - A metric with no mapping keeps its Datadog name and is listed in `report/unmapped-metrics.json`. Built-in mapping packs cover common integrations only.
 - A dashboard panel that cannot be translated becomes a text panel with the original query, and the dashboard takes the grade of its worst panel.
+- `opsmk prune` judges each asset on its own usage. It does not see that a monitor backs a monitor SLO or a dashboard's alert widget, so such a monitor can be proposed for retirement while the SLO or dashboard is still in use. Check proposed monitors against your SLOs and dashboards before retiring them.
 
 ## Parity
 

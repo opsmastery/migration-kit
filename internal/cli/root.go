@@ -43,7 +43,7 @@ dashboards and OpenSLO, not to any one paid platform.`,
 		collectorConfigCmd(),
 		checkCmd(),
 		stub("mcp", "Run the read-only MCP server", "M5"),
-		stub("serve", "Run as a long-lived agent for the hosted service", "M7"),
+		stub("serve", "Run as a long-lived agent", "M7"),
 	)
 	return root
 }
@@ -63,10 +63,13 @@ func parityCmd() *cobra.Command {
 }
 
 // stub registers a command that is planned but not built yet.
+// stub is a planned command. It is hidden from help, so the command list
+// shows only what works, and says so when run.
 func stub(use, short, milestone string) *cobra.Command {
 	return &cobra.Command{
-		Use:   use,
-		Short: short,
+		Use:    use,
+		Short:  short,
+		Hidden: true,
 		RunE: func(*cobra.Command, []string) error {
 			return fmt.Errorf("%s is not implemented yet (planned for %s, see docs/PLAN.md)", use, milestone)
 		},

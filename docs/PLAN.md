@@ -60,6 +60,7 @@ These do not block the M1 gate, but each one limits real-world results:
 | `promtool check rules` on generated rules in CI | C | Done: the `promtool` CI job runs `make promtool-check` and `make promtool-test` with promtool 3.16.0 (matching the module in `go.mod`), downloaded and checksum-verified by `scripts/install-promtool.sh` |
 | Record the pack format's `sources:` list (the original brief said `source:`) | C | Keep `mappings/README.md` and the brief consistent |
 | Counter range independent of `--step`, with a scrape-interval option | A | Done ([design](design/counter-range.md)): `--sample-interval` (default 1m); counter and difference reads cover at least 4 samples (`COUNTER_RANGE_WIDENED`). Found by fixture evaluation: `rate()`/`increase()` use a range of one step (1m), which holds a single sample at a 60s scrape or export interval (the OTel SDK default), so counter rules return nothing. Today the workaround is `--step 4m`, which also coarsens the subquery step |
+| Prune follows dependencies: keep a monitor that a kept SLO (`monitor_ids`) or dashboard widget (`alert_id`) uses | A, design first | The reader drops both references today, so the fix touches the reader and the IR. Listed in [limitations](limitations.md) until then (found 2026-12-12) |
 | Earn `exact` for proven shapes | A | Fixtures exist; deciding which shapes (if any) are exact, given subquery resampling, is a separate design |
 
 ## M2: Dashboards and assess (week 6 to 7)
@@ -92,7 +93,7 @@ Design: [design/parity.md](design/parity.md). Status 2026-12-11: gates met, incl
 |---|---|---|
 | `collector-config` generator for dual-write (delta conversion at vendor edge) | A | output passes `otelcol validate` (done: `make collector-validate`, 120 of 120 files across vendor × signals × temporality × load balancer, contrib 0.166.0) |
 | `opsmk check` offline CI command for repo manifests | B | runs with no network (done: reads files only; tested with networking disabled) |
-| GitHub Action wrapper | C | example workflow in `examples/` (done: `action.yml`, `examples/github-actions/migration-check.yml`; not yet run on GitHub, the repo has no remote) |
+| GitHub Action wrapper | C | example workflow in `examples/` (done: `action.yml`, `examples/github-actions/migration-check.yml`; the `action` job in CI runs it on every change, from 2026-12-12) |
 
 Design: [design/collector-config.md](design/collector-config.md). Status 2026-12-09: gates met.
 
@@ -171,6 +172,7 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 | 2026-12-11 | RC review. Read the repository for files that do not belong (no business content, secrets or personal paths in tracked files; `make guard` clean), ran `go test -race ./...`, `go vet`, `golangci-lint` and `go mod verify` (all clean), and read the CI and release workflows. Changes: workflow actions pinned to commit SHAs, `.github/CODEOWNERS` added, stale plan statuses corrected. Spec synced from the doc; the RC is lab-validated. Decided to publish with the existing history; the PR #5 description was cleaned. |
 | 2026-12-11 | govulncheck before tagging: three standard-library advisories reachable from the code (GO-2026-7049, 7051, 7052), fixed by raising `go` in `go.mod` to 1.26.12. gitleaks over the full history: one hit, a false positive (a Prometheus strategy name in a help string). |
 | 2026-12-11 | Repository made public. `v0.1.0-rc.1` tagged on `b7165f7` and published as a pre-release: four archives and SBOMs, checksums and the cosign signature verified against the release workflow identity. Ruleset on main: pull request, one code-owner approval, CI required, no force-push or deletion. |
+| 2026-12-12 | Deep review before the next RC: hand-read parity, grading, prune, `check` and the Action; fuzzed the query parser and PromQL writer (about 12 million inputs over three runs); checked every CLI flag against the docs and translate output for byte-identical reruns. Fixed in #41: alert firings paired to match as many as possible (nearest-first pairing could report a false fail), a crash on a tag value Prometheus refuses as a matcher, colliding group keys, and `dev` as the version of `go install` builds. This change: govulncheck, gitleaks and the Action itself run in CI, the Action pins `setup-go` by SHA, unbuilt commands are hidden, docs updated. Open: prune dependencies (above). |
 
 ## Working agreements
 
