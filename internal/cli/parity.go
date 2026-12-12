@@ -20,6 +20,7 @@ import (
 const ParitySchema = "opsmk.dev/parity/v1alpha1"
 
 type ingestFlags struct {
+	conn                         ddConn
 	open, vendor, gatewayMetrics string
 	exporters                    []string
 	match                        string
@@ -48,9 +49,13 @@ With --emit, opsmk writes the canary through the gateway's OTLP/HTTP intake for
 --window, waits --settle, then checks. Without it, the canary check uses a run
 written earlier (--run) or is unproven.
 
-Both sides are Prometheus-compatible query APIs (Prometheus, Mimir, Thanos, or a
-Prometheus standing in for the vendor). Every request is a read, except the
-canary writes with --emit.`,
+The open side is a Prometheus-compatible query API (Prometheus, Mimir, Thanos).
+The vendor side is one too (a Prometheus standing in for the vendor), or
+--vendor datadog to read Datadog itself (DATADOG_API_KEY and DATADOG_APP_KEY
+with timeseries_query, DD_SITE, --api-url, --ca-file). On Datadog the canary is
+counted per minute; the top-N check needs per-window series counts, which
+Datadog's query API does not give, so it is unproven there. Every request is a
+read, except the canary writes with --emit.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
@@ -60,7 +65,8 @@ canary writes with --emit.`,
 	}
 	fl := cmd.Flags()
 	fl.StringVar(&f.open, "open", "", "open backend query URL (Prometheus API)")
-	fl.StringVar(&f.vendor, "vendor", "", "vendor-side query URL (Prometheus API), the reference for the top-N check")
+	fl.StringVar(&f.vendor, "vendor", "", "vendor-side query URL (Prometheus API), the reference for the top-N check, or datadog")
+	f.conn.addFlags(fl)
 	fl.StringVar(&f.gatewayMetrics, "gateway-metrics", "", "query URL holding the gateway's own metrics (default: --open)")
 	fl.StringSliceVar(&f.exporters, "exporters", nil, "gateway exporters to check (default: all but forward/...)")
 	fl.StringVar(&f.match, "match", "", `selector for the top-N check, e.g. {service_namespace="opsmk-lab"}`)
@@ -92,7 +98,14 @@ func ingestRun(ctx context.Context, f ingestFlags, out io.Writer, now func() tim
 		return fmt.Errorf("--window must be at least 1m, --canary-interval positive and --canary-series at least 1")
 	}
 	open := &backend.Prometheus{URL: f.open}
-	vendor := &backend.Prometheus{URL: f.vendor}
+	var vendor backend.Querier = &backend.Prometheus{URL: f.vendor}
+	if f.vendor == "datadog" {
+		dd, err := datadogQuerier(os.Getenv, f.conn)
+		if err != nil {
+			return err
+		}
+		vendor = dd
+	}
 	gw := open
 	if f.gatewayMetrics != "" {
 		gw = &backend.Prometheus{URL: f.gatewayMetrics}
@@ -145,7 +158,7 @@ func ingestRun(ctx context.Context, f ingestFlags, out io.Writer, now func() tim
 	checks := []parity.Check{
 		canary,
 		parity.CheckCounters(ctx, gw, f.exporters, w, r),
-		parity.CheckTopSeries(ctx, vendor, open, f.match, w, r), // the old side is the reference
+		topSeries(ctx, vendor, open, f.match, w, r),
 		parity.CheckRejections(ctx, gw, w),
 	}
 	res := IngestResult{SchemaVersion: ParitySchema, Status: parity.Overall(checks), Window: w, Run: run, Checks: checks}
@@ -178,11 +191,22 @@ func ingestRun(ctx context.Context, f ingestFlags, out io.Writer, now func() tim
 
 // canaryWritten counts the samples of a past run on the reference side.
 func canaryWritten(ctx context.Context, q backend.Querier, run string, w parity.Window) int {
-	ss, err := q.QueryRange(ctx, fmt.Sprintf(`sum(count_over_time(opsmk_canary{run=%q}[%ds]))`, run, int(w.End.Sub(w.Start).Seconds())), w.End.Add(-time.Minute), w.End, time.Minute)
-	if err != nil || len(ss) == 0 || len(ss[0].Points) == 0 {
+	n, err := parity.CanaryCount(ctx, q, run, w)
+	if err != nil {
 		return 0
 	}
-	return int(ss[0].Points[len(ss[0].Points)-1].V)
+	return int(n)
+}
+
+// topSeries runs the top-N check with the old side as the reference. On
+// Datadog it is unproven: its query API gives no series count per metric
+// for a window.
+func topSeries(ctx context.Context, vendor, open backend.Querier, match string, w parity.Window, r parity.IngestRule) parity.Check {
+	if _, ok := vendor.(*backend.Datadog); ok {
+		return parity.Check{Name: "top-N series", Status: parity.StatusUnproven,
+			Summary: "not available on Datadog: its query API gives no per-window series count per metric; run Step 0 against a Prometheus stand-in, or compare series counts in Datadog's Metrics Summary by hand"}
+	}
+	return parity.CheckTopSeries(ctx, vendor, open, match, w, r)
 }
 
 func sleepUntil(ctx context.Context, t time.Time, now func() time.Time) error {

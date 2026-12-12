@@ -85,7 +85,7 @@ Design: [design/dashboards.md](design/dashboards.md). Status 2026-12-09: all gat
 | Panel parity (data comparison) | A | tolerance rules documented (done: `opsmk parity panels`, rules in design/parity.md) |
 | `opsmk prune` with usage export | B | CSV and TVT inputs (both done; TVT's `tvt usage --source datadog` writes the CSV, see the [prune guide](guides/prune.md)) |
 
-Design: [design/parity.md](design/parity.md). Status 2026-12-11: gates met, including the TVT input. The v2 events filter (`@monitor.id:<id>`) is not documented by Datadog; it was checked live on 2026-12-10; ingest checks run against two Prometheus-compatible backends (the lab), and Datadog-side canary and top-N reads are not built.
+Design: [design/parity.md](design/parity.md). Status 2026-12-11: gates met, including the TVT input. The v2 events filter (`@monitor.id:<id>`) is not documented by Datadog; it was checked live on 2026-12-10; ingest checks run against two Prometheus-compatible backends (the lab). `--vendor datadog` (2026-12-12) counts the canary on Datadog, tested against a mocked API only; the top-N check stays unproven on Datadog, whose query API has no per-window series count.
 
 ## M4: Collector config and GitOps check (week 11 to 12)
 

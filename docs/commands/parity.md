@@ -20,6 +20,8 @@ opsmk parity ingest --emit --open http://prometheus:9090 --vendor http://vendor-
 
 Checks a canary on both sides, the gateway's per-branch exporter counters, the top-N series, and the rejection counters. With `--emit` it writes a canary through the gateway's OTLP/HTTP intake (`--otlp`, default `http://127.0.0.1:14318`) for `--window` (10 minutes), waits `--settle` (2 minutes), then checks. Every request is a read except the canary writes.
 
+`--vendor datadog` reads the vendor side from Datadog itself, with the same keys, `DD_SITE`, `--api-url` and `--ca-file` as [extract](extract.md) (the key needs `timeseries_query`). The canary is then counted on Datadog per whole minute of the window. The top-N check is unproven on Datadog: its query API gives no per-window series count per metric. With `--emit`, the canary is 50 custom-metric series by default (`--canary-series`), which a Datadog plan may bill.
+
 Other flags: `--canary-interval` (10s), `--canary-series` (50), `--namespace` (`opsmk-lab`), `--run`, `--exporters`, `--match`, `--json`.
 
 ## parity alerts
