@@ -316,4 +316,8 @@ type MetricMapping struct {
 	// Gauge is true when the target metric is known to be a gauge or a
 	// non-monotonic sum.
 	Gauge bool
+	// Histogram is true when the target metric is an explicit-bucket
+	// histogram, stored as Name_bucket, Name_sum and Name_count, and the
+	// vendor metric is a distribution.
+	Histogram bool
 }

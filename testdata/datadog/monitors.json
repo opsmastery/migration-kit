@@ -696,7 +696,7 @@
     "id": 100031,
     "name": "[payments] needs review (31)",
     "type": "metric alert",
-    "query": "avg(last_5m):p99:trace.http.request.duration{env:prod} > 2",
+    "query": "avg(last_5m):p99:trace.http.request{env:prod} > 2",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:payments",
@@ -2481,7 +2481,7 @@
     "id": 100111,
     "name": "[payments] needs review (111)",
     "type": "metric alert",
-    "query": "avg(last_5m):p99:trace.http.request.duration{env:prod} > 2",
+    "query": "avg(last_5m):p99:trace.http.request{env:prod} > 2",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:payments",
@@ -4267,7 +4267,7 @@
     "id": 100191,
     "name": "[payments] needs review (191)",
     "type": "metric alert",
-    "query": "avg(last_5m):p99:trace.http.request.duration{env:prod} > 2",
+    "query": "avg(last_5m):p99:trace.http.request{env:prod} > 2",
     "message": "Synthetic monitor for the opsmk test corpus.",
     "tags": [
       "team:payments",

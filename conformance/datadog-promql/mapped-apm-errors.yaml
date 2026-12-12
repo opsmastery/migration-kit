@@ -1,0 +1,27 @@
+name: "APM error count maps to server spans with error status in span metrics"
+mappings: builtin
+source:
+  query: "sum(last_5m):sum:trace.http.request.errors{service:checkout}.as_count() > 10"
+expected:
+  expr: "sum_over_time((sum(rate(traces_span_metrics_calls_total{service_name=\"checkout\",span_kind=\"SPAN_KIND_SERVER\",status_code=\"STATUS_CODE_ERROR\"}[4m]) * 60))[5m:1m]) > 10"
+  grade: approximate
+  notes: [COUNTER_ASSUMED, COUNTER_RANGE_WIDENED, METRIC_MAPPED, TIME_AGG_SUBQUERY]
+  labels: "service=service_name"
+# Datadog: checkout's HTTP server spans error 4 times a minute, so the 5m
+# sum of the per-minute counts reaches 12 after 3 minutes and fires from
+# minute 3.
+# Translation: rate() over 4m times 60 is the count per minute
+# (COUNTER_RANGE_WIDENED). The series starts at 0, so rate() divides by the
+# whole 4m while it holds less: 1, 2, 3, 4 a minute at minutes 1 to 4, then
+# 4. The 5m sums are 1, 3, 6, 10, 14: it fires from minute 5, two minutes
+# after Datadog. Client spans erroring 400 a minute, and successful server
+# calls, must not count: either would make it fire from minute 1.
+fixture:
+  interval: 15s
+  series:
+    - 'traces_span_metrics_calls_total{service_name="checkout",span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_ERROR"} 0+1x120'
+    - 'traces_span_metrics_calls_total{service_name="checkout",span_kind="SPAN_KIND_SERVER",status_code="STATUS_CODE_UNSET"} 0+100x120'
+    - 'traces_span_metrics_calls_total{service_name="checkout",span_kind="SPAN_KIND_CLIENT",status_code="STATUS_CODE_ERROR"} 0+100x120'
+expected_result:
+  critical:
+    '{}': "5-29"

@@ -81,7 +81,9 @@ The PromQL writer applies an entry's transforms (design: [docs/design/mapping-tr
 
 A mapped metric gets the note `METRIC_MAPPED`, listing each transform, instead of `METRIC_NAME_UNMAPPED`. Grades do not change: a translated query is `approximate` until fixture evaluation earns `exact`.
 
-What the writer cannot apply stays unmapped and is listed as `needs_transform`: a distribution to a histogram, a count or rate to a gauge, and a gauge to a monotonic sum without `read`. `Entry.Simple()` still means the name is the only change; nothing depends on it for writing any more.
+- a distribution to a histogram: percentiles become `histogram_quantile` over `_bucket`, avg the `_sum` rate over the `_count` rate, sum the `_sum` increase; min and max are manual ([design](../docs/design/distributions.md)).
+
+What the writer cannot apply stays unmapped and is listed as `needs_transform`: a count or rate to a gauge, a distribution to anything but a histogram, and a gauge to a monotonic sum without `read`. `Entry.Simple()` still means the name is the only change; nothing depends on it for writing any more.
 
 ## Adding entries
 

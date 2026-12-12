@@ -27,8 +27,8 @@ func TestUnmapped(t *testing.T) {
 	p.Metrics = append(p.Metrics,
 		// The writer applies a scale, so b.percent is not listed.
 		Metric{From: "b.percent", FromType: "gauge", To: "b.ratio", ToType: "gauge", Unit: "1", Scale: 0.01, Sources: []string{"src"}},
-		// A distribution to a histogram is beyond the writer.
-		Metric{From: "f.latency", FromType: "distribution", To: "f.duration", ToType: "histogram", Unit: "s", Scale: 0.001, Sources: []string{"src"}},
+		// A distribution to a gauge is beyond the writer.
+		Metric{From: "f.latency", FromType: "distribution", To: "f.duration", ToType: "gauge", Unit: "s", Scale: 0.001, Sources: []string{"src"}},
 	)
 	s, err := NewSet(p)
 	if err != nil {
@@ -53,7 +53,7 @@ func TestUnmapped(t *testing.T) {
 	want := []Unmapped{
 		{Name: "c.unknown", Kind: KindUnmapped, Assets: 7, AssetIDs: []string{"d-1", "m-extra-0", "m-extra-1", "m-extra-2", "m-extra-3"}},
 		{Name: "e.other", Kind: KindUnmapped, Assets: 1, AssetIDs: []string{"d-1"}},
-		{Name: "f.latency", Kind: KindNeedsTransform, Transforms: []string{"scale by 0.001", "convert distribution to histogram"}, Assets: 1, AssetIDs: []string{"m-blocked"}},
+		{Name: "f.latency", Kind: KindNeedsTransform, Transforms: []string{"scale by 0.001", "convert distribution to gauge"}, Assets: 1, AssetIDs: []string{"m-blocked"}},
 	}
 	if got := s.Unmapped(snap); !reflect.DeepEqual(got, want) {
 		t.Errorf("got\n %+v\nwant\n %+v", got, want)

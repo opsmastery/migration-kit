@@ -4,6 +4,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- Mapping packs `datadog-apm` (APM hits and errors of HTTP server spans to the spanmetrics connector's calls) and `datadog-integrations` (Redis memory, PostgreSQL connections, JVM heap). Unmapped metric names in the synthetic corpus drop from 11 to 6.
+- The PromQL writer translates a Datadog distribution mapped to a Prometheus histogram: percentiles with `histogram_quantile`, avg as sum rate over count rate, sum as the sum's increase. min and max stay manual.
+
 ### Security
 
 - CI runs govulncheck and gitleaks over the full history on every change. Before, both ran only by hand. Known gitleaks false positives are listed in `.gitleaksignore`.
@@ -22,6 +27,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- The synthetic corpus queries p99 on the latency distribution `trace.http.request`, not the legacy `trace.http.request.duration` gauge, which Datadog does not allow percentiles on.
 - `opsmk mcp`, `opsmk serve` and `opsmk parity slo` are hidden from `--help` until they are built; they still exit with "not implemented yet".
 - The example workflow uses the Action at a release tag instead of `main`, and checks rules with promtool 3.16.0, the version CI uses.
 - README quickstart: clone the repository for the synthetic estate, which is not in the release archive. Known limitations: `opsmk prune` does not follow dependencies.
