@@ -61,7 +61,7 @@ These do not block the M1 gate, but each one limits real-world results:
 | Record the pack format's `sources:` list (the original brief said `source:`) | C | Keep `mappings/README.md` and the brief consistent |
 | Counter range independent of `--step`, with a scrape-interval option | A | Done ([design](design/counter-range.md)): `--sample-interval` (default 1m); counter and difference reads cover at least 4 samples (`COUNTER_RANGE_WIDENED`). Found by fixture evaluation: `rate()`/`increase()` use a range of one step (1m), which holds a single sample at a 60s scrape or export interval (the OTel SDK default), so counter rules return nothing. Today the workaround is `--step 4m`, which also coarsens the subquery step |
 | Prune follows dependencies: keep a monitor that a kept SLO (`monitor_ids`) or dashboard widget (`alert_id`) uses | A, design first | The reader drops both references today, so the fix touches the reader and the IR. Listed in [limitations](limitations.md) until then (found 2026-12-12) |
-| Earn `exact` for proven shapes | A | Fixtures exist; deciding which shapes (if any) are exact, given subquery resampling, is a separate design |
+| Earn `exact` for proven shapes | A | Decided in [ADR 0009](adr/0009-when-exact.md) (proposed, needs sign-off): no translated query is exact, because Datadog rolls up before it aggregates and the target resamples; `exact` stays for assets with no query semantics, and parity is the proof for queries |
 
 ## M2: Dashboards and assess (week 6 to 7)
 

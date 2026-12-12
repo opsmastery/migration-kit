@@ -5,7 +5,7 @@ Read these before you rely on a result. opsmk is a release candidate, and its gr
 ## What was tested
 
 - It was tested against a lab Datadog account and a synthetic estate. It has not been run on a production estate.
-- On the synthetic snapshot of 240 monitors, 0 assets are graded exact, 216 approximate and 24 manual. An asset is graded exact only when a fixture proves it, and few have fixtures yet.
+- On the synthetic snapshot of 240 monitors, 0 assets are graded exact, 216 approximate and 24 manual. A translated query is never graded exact ([ADR 0009](adr/0009-when-exact.md), proposed): Datadog rolls points up before it aggregates and the target resamples at its own interval, so no query shape behaves identically in general. Parity on your own data is the proof.
 - The effort estimate uses default hours per item. It is a starting point, not a measurement.
 
 ## What it reads and writes

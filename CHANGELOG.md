@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- ADR 0009 (proposed): a translated query is never graded exact; parity on the user's data is the proof. `docs/limitations.md` says why the corpus shows 0 exact.
+
 ### Security
 
 - CI runs govulncheck and gitleaks over the full history on every change. Before, both ran only by hand. Known gitleaks false positives are listed in `.gitleaksignore`.
