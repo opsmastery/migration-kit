@@ -53,6 +53,62 @@ func TestMatchingIsOneToOne(t *testing.T) {
 	}
 }
 
+// Taking the nearest new firing first would match old 0 with new 3 and
+// leave old 4 with nothing in range; both pair (0 with -4, 4 with 3).
+func TestMatchingIsMaximal(t *testing.T) {
+	got := CompareFirings(fire(0, 4), fire(3, -4), DefaultRule)
+	if got.Matched != 2 || got.Missed != 0 || got.Extra != 0 || got.Status != StatusPass {
+		t.Errorf("want both firings matched: %+v", got)
+	}
+}
+
+// Against a brute-force maximum over every pairing, on random small cases.
+func TestMatchingAgainstBruteForce(t *testing.T) {
+	rng := uint64(1)
+	next := func(n int) int { rng = rng*6364136223846793005 + 1442695040888963407; return int(rng>>33) % n }
+	var best func(o, n []Interval, used []bool) int
+	best = func(o, n []Interval, used []bool) int {
+		if len(o) == 0 {
+			return 0
+		}
+		top := best(o[1:], n, used) // leave o[0] unmatched
+		for j := range n {
+			if !used[j] && abs(n[j].Start.Sub(o[0].Start)) <= DefaultRule.MatchWithin {
+				used[j] = true
+				if v := 1 + best(o[1:], n, used); v > top {
+					top = v
+				}
+				used[j] = false
+			}
+		}
+		return top
+	}
+	for i := 0; i < 2000; i++ {
+		var om, nm []int
+		for k := next(6); k > 0; k-- {
+			om = append(om, next(30))
+		}
+		for k := next(6); k > 0; k-- {
+			nm = append(nm, next(30))
+		}
+		o, n := fire(om...), fire(nm...)
+		sorted := append([]Interval(nil), o...)
+		sortIntervals(sorted)
+		want := best(sorted, n, make([]bool, len(n)))
+		if got := CompareFirings(o, n, DefaultRule); got.Matched != want {
+			t.Fatalf("old %v new %v: matched %d, maximum is %d", om, nm, got.Matched, want)
+		}
+	}
+}
+
+func sortIntervals(s []Interval) {
+	for i := 1; i < len(s); i++ {
+		for j := i; j > 0 && s[j].Start.Before(s[j-1].Start); j-- {
+			s[j], s[j-1] = s[j-1], s[j]
+		}
+	}
+}
+
 func TestCompareDoesNotMutateInputs(t *testing.T) {
 	old, nw := fire(60, 0), fire(0, 60)
 	first := old[0].Start

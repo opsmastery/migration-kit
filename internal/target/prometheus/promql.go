@@ -534,6 +534,21 @@ func mmFold(mm *ir.MetricMapping) map[string]string {
 // leaf builds the selector for a metric and applies any pending range mode
 // and, for a mapped metric, the mapping's transforms.
 func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
+	// mk builds a matcher. A value Prometheus refuses (a regex that does not
+	// compile, for example a wildcard value that is not valid UTF-8) makes
+	// the query manual instead of panicking; the stand-in matcher is never
+	// used, as leaf returns the error before building the selector.
+	var bad error
+	mk := func(mt labels.MatchType, name, value string) *labels.Matcher {
+		lm, err := labels.NewMatcher(mt, name, value)
+		if err != nil {
+			if bad == nil {
+				bad = t.unsupported(NoteUnsupportedCombination, "Metric %q: the value %q for label %s cannot be written as a PromQL matcher (%v).", metric.Name, value, name, err)
+			}
+			return &labels.Matcher{Type: labels.MatchEqual, Name: name, Value: value}
+		}
+		return lm
+	}
 	mm, mapped := t.mapping(metric.Name)
 	var name string
 	if mapped {
@@ -545,12 +560,12 @@ func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
 			t.note(NoteMetricNameUnmapped, "Datadog metric %q was written as %q without a mapping; metric and tag names are assumed to match the target.", metric.Name, name)
 		}
 	}
-	matchers := []*labels.Matcher{labels.MustNewMatcher(labels.MatchEqual, model.MetricNameLabel, name)}
+	matchers := []*labels.Matcher{mk(labels.MatchEqual, model.MetricNameLabel, name)}
 	seen := map[string]string{}
 	var done []string // transforms applied, in words, for the note
 	if mapped {
 		for _, k := range sortedKeys(mm.Where) {
-			matchers = append(matchers, labels.MustNewMatcher(labels.MatchEqual, k, mm.Where[k]))
+			matchers = append(matchers, mk(labels.MatchEqual, k, mm.Where[k]))
 			seen[k] = mm.Where[k]
 			done = append(done, fmt.Sprintf("selects %s=%q", k, mm.Where[k]))
 		}
@@ -579,17 +594,17 @@ func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
 		if strings.Contains(v, "*") && !templateVarRE.MatchString(v) {
 			re := wildcardRegex(v)
 			t.note(NoteTagWildcard, "Tag filter %s:%s has a wildcard; it was written as the regex matcher %s=~%q, which PromQL anchors to the whole value.", k, v, ln, re)
-			matchers = append(matchers, labels.MustNewMatcher(labels.MatchRegexp, ln, re))
+			matchers = append(matchers, mk(labels.MatchRegexp, ln, re))
 			continue
 		}
 		if templateVarRE.MatchString(v) {
 			// A dashboard template variable: the dashboard tool substitutes
 			// it, possibly with several values or the all value ".*".
 			t.note(NoteTemplateVariable, "Tag %s:%s is a dashboard template variable; it was written as the regex matcher %s=~%q, which the dashboard tool fills in.", k, v, ln, v)
-			matchers = append(matchers, labels.MustNewMatcher(labels.MatchRegexp, ln, v))
+			matchers = append(matchers, mk(labels.MatchRegexp, ln, v))
 			continue
 		}
-		matchers = append(matchers, labels.MustNewMatcher(labels.MatchEqual, ln, v))
+		matchers = append(matchers, mk(labels.MatchEqual, ln, v))
 	}
 	for _, k := range sortedExcludeKeys(metric.Exclude) {
 		ln := t.tagLabel(mm, metric.Name, k)
@@ -621,12 +636,15 @@ func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
 		}
 		if regex {
 			re := strings.Join(parts, "|")
-			matchers = append(matchers, labels.MustNewMatcher(labels.MatchNotRegexp, ln, re))
+			matchers = append(matchers, mk(labels.MatchNotRegexp, ln, re))
 			t.note(NoteTagExcluded, "Negated tag filters on %s were written as %s!~%q; like Datadog, it also keeps series without the label.", k, ln, re)
 		} else {
-			matchers = append(matchers, labels.MustNewMatcher(labels.MatchNotEqual, ln, vals[0]))
+			matchers = append(matchers, mk(labels.MatchNotEqual, ln, vals[0]))
 			t.note(NoteTagExcluded, "Negated tag filter !%s:%s was written as %s!=%q; like Datadog, it also keeps series without the label.", k, vals[0], ln, vals[0])
 		}
+	}
+	if bad != nil {
+		return nil, bad
 	}
 	vs := &parser.VectorSelector{Name: name, LabelMatchers: matchers, OriginalOffset: m.offset}
 

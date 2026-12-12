@@ -67,6 +67,13 @@ func abs(d time.Duration) time.Duration {
 
 // CompareFirings matches firings one to one by start time and applies the
 // rule. An alert that never fired in the window is "unproven", not passed.
+//
+// The pairing matches as many firings as possible: old firings in start
+// order each take the earliest unused new firing within MatchWithin. Every
+// window has the same width, so a new firing passed over now can never
+// suit a later old firing better, and this greedy choice is optimal. (Taking
+// the nearest new firing instead can strand a later old firing: old at 0
+// and 4 minutes, new at -4 and 3.) MaxDrift is for the pairs chosen.
 func CompareFirings(old, new []Interval, r Rule) Result {
 	o := append([]Interval(nil), old...)
 	n := append([]Interval(nil), new...)
@@ -75,18 +82,16 @@ func CompareFirings(old, new []Interval, r Rule) Result {
 
 	res := Result{Old: len(o), New: len(n)}
 	used := make([]bool, len(n))
+	first := 0 // new firings before this start too early for every later old firing
 	for _, of := range o {
-		best, bestDiff := -1, time.Duration(0)
-		for j, nf := range n {
-			if used[j] {
-				continue
-			}
-			d := abs(nf.Start.Sub(of.Start))
-			if d > r.MatchWithin {
-				continue
-			}
-			if best == -1 || d < bestDiff {
-				best, bestDiff = j, d
+		for first < len(n) && n[first].Start.Before(of.Start.Add(-r.MatchWithin)) {
+			first++
+		}
+		best := -1
+		for j := first; j < len(n) && !n[j].Start.After(of.Start.Add(r.MatchWithin)); j++ {
+			if !used[j] {
+				best = j
+				break
 			}
 		}
 		if best == -1 {
@@ -95,8 +100,8 @@ func CompareFirings(old, new []Interval, r Rule) Result {
 		}
 		used[best] = true
 		res.Matched++
-		if bestDiff > res.MaxDrift {
-			res.MaxDrift = bestDiff
+		if d := abs(n[best].Start.Sub(of.Start)); d > res.MaxDrift {
+			res.MaxDrift = d
 		}
 	}
 	res.Extra = len(n) - res.Matched

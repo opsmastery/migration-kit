@@ -14,6 +14,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- `opsmk parity alerts`: firings are now paired to match as many as possible. Pairing each old firing with the nearest new one could leave a later firing unmatched (old at 0 and 4 minutes, new at -4 and 3) and report a false fail.
+- `opsmk parity alerts`: a Datadog group with two tags that become one label with different values (`a-b:1,a_b:2`) is no longer merged with another group; it is reported as a missing group under `datadog_group`.
+- `opsmk translate`: a tag value Prometheus cannot take as a matcher (a wildcard value that is not valid UTF-8) now grades the query manual instead of crashing. Found by a new fuzz test of the parser and PromQL writer.
+- `opsmk --version` and the `toolVersion` in reports said `dev` for a binary built with `go install` (and so in the GitHub Action); they now show the module version.
 - `opsmk parity panels`: two Datadog tags that sanitise to the same Prometheus label (for example `k8s-pod` and `k8s_pod`) with different values used to overwrite each other in map order, so a run could differ from the last. The panel is now reported unproven with the two tags named.
 
 ### Changed
