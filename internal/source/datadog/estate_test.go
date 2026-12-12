@@ -7,8 +7,10 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -108,6 +110,35 @@ func TestPrototypeEstate(t *testing.T) {
 	}
 	if kinds[ir.KindMonitor] != 22 || kinds[ir.KindDashboard] != 5 || kinds[ir.KindSLO] != 3 {
 		t.Errorf("asset kinds = %v, want 22 monitors, 5 dashboards, 3 SLOs", kinds)
+	}
+
+	// References between assets are recorded for prune.
+	if !snap.DependenciesRecorded {
+		t.Error("snapshot does not say dependencies are recorded")
+	}
+	deps := map[string][]string{}
+	for _, a := range snap.Assets {
+		if len(a.DependsOn) > 0 {
+			deps[a.ID] = a.DependsOn
+		}
+	}
+	wantDeps := map[string][]string{
+		"datadog-monitor-300014":                       {"datadog-monitor-300003", "datadog-monitor-300004"},
+		"datadog-slo-c3d4e5f60718293a4b5c6d7e8f90a1b2": {"datadog-monitor-300001"},
+	}
+	for id, want := range wantDeps {
+		if got := deps[id]; !slices.Equal(got, want) {
+			t.Errorf("%s dependsOn = %v, want %v", id, got, want)
+		}
+	}
+	widgetDeps := 0
+	for id, d := range deps {
+		if strings.HasPrefix(id, "datadog-dashboard-") {
+			widgetDeps += len(d)
+		}
+	}
+	if widgetDeps != 3 { // two alert widgets and one SLO widget in the estate
+		t.Errorf("dashboard dependencies = %d, want 3: %v", widgetDeps, deps)
 	}
 
 	panels := 0

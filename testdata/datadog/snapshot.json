@@ -2,6 +2,7 @@
   "schemaVersion": "opsmk.dev/ir/v1alpha1",
   "vendor": "datadog",
   "extractedAt": "2026-12-09T00:00:00Z",
+  "dependenciesRecorded": true,
   "assets": [
     {
       "id": "datadog-monitor-100000",
@@ -5579,6 +5580,10 @@
           "language": "datadog-query",
           "text": "1001 && 1002"
         }
+      ],
+      "dependsOn": [
+        "datadog-monitor-1001",
+        "datadog-monitor-1002"
       ],
       "grade": "manual",
       "notes": [
@@ -12659,6 +12664,10 @@
           "text": "1001 && 1002"
         }
       ],
+      "dependsOn": [
+        "datadog-monitor-1001",
+        "datadog-monitor-1002"
+      ],
       "grade": "manual",
       "notes": [
         {
@@ -19724,6 +19733,10 @@
           "language": "datadog-query",
           "text": "1001 && 1002"
         }
+      ],
+      "dependsOn": [
+        "datadog-monitor-1001",
+        "datadog-monitor-1002"
       ],
       "grade": "manual",
       "notes": [

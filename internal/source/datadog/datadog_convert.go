@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
+	"slices"
 	"strconv"
 
 	"github.com/opsmastery/migration-kit/internal/ir"
@@ -26,6 +28,13 @@ func (c *Client) monitorToAsset(_ context.Context, monitor Monitor) (*ir.Asset, 
 	asset.Origin.Tags = append([]string(nil), monitor.Tags...)
 	addQuery(asset, monitor.Query, monitorSignal(monitor.Type))
 	gradeQueries(asset)
+	if monitor.Type == "composite" {
+		var ids []string
+		for _, id := range compositeMember.FindAllString(monitor.Query, -1) {
+			ids = append(ids, monitorAssetID(id))
+		}
+		asset.DependsOn = sortedUnique(ids)
+	}
 	return asset, setRaw(asset, monitor)
 }
 
@@ -33,6 +42,7 @@ func (c *Client) monitorToAsset(_ context.Context, monitor Monitor) (*ir.Asset, 
 func (c *Client) dashboardToAsset(_ context.Context, dashboard Dashboard) (*ir.Asset, error) {
 	asset := newAsset(ir.KindDashboard, dashboard.ID, dashboard.Name, c.app()+"/dashboard/%s")
 	asset.Panels, asset.Variables, asset.Queries = dashboardPanels(dashboard)
+	asset.DependsOn = sortedUnique(widgetRefs(dashboard.Widgets, nil))
 	if asset.Queries == nil {
 		asset.Queries = []ir.Query{}
 	}
@@ -50,6 +60,11 @@ func (c *Client) sloToAsset(_ context.Context, slo SLO) (*ir.Asset, error) {
 		addQuery(asset, slo.Query.Denominator, ir.SignalMetrics)
 	}
 	gradeQueries(asset)
+	var ids []string
+	for _, id := range slo.MonitorIDs {
+		ids = append(ids, monitorAssetID(strconv.FormatInt(id, 10)))
+	}
+	asset.DependsOn = sortedUnique(ids)
 	if slo.Type == "monitor" || slo.Type == "time_slice" {
 		addNote(asset, noteSLOType, fmt.Sprintf("A %s SLO has no metric query to translate; it is rebuilt by hand (OpenSLO translation covers metric SLOs).", slo.Type))
 	}
@@ -141,4 +156,35 @@ func monitorSignal(monitorType string) ir.Signal {
 		return ir.SignalTraces
 	}
 	return ""
+}
+
+// compositeMember finds the monitor ids in a composite monitor's query,
+// such as "300003 && !(300004 || 300005)".
+var compositeMember = regexp.MustCompile(`\b[0-9]+\b`)
+
+func monitorAssetID(id string) string { return "datadog-" + string(ir.KindMonitor) + "-" + id }
+
+// widgetRefs collects the monitors and SLOs that widgets show, groups
+// included.
+func widgetRefs(ws []Widget, ids []string) []string {
+	for _, w := range ws {
+		d := w.Definition
+		if d.AlertID != "" {
+			ids = append(ids, monitorAssetID(d.AlertID))
+		}
+		if d.SLOID != "" {
+			ids = append(ids, "datadog-"+string(ir.KindSLO)+"-"+d.SLOID)
+		}
+		ids = widgetRefs(d.Widgets, ids)
+	}
+	return ids
+}
+
+// sortedUnique sorts ids and drops repeats; nil for none.
+func sortedUnique(ids []string) []string {
+	if len(ids) == 0 {
+		return nil
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids)
 }
