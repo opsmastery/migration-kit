@@ -24,16 +24,16 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - `opsmk mcp`, `opsmk serve` and `opsmk parity slo` are hidden from `--help` until they are built; they still exit with "not implemented yet".
 - The example workflow uses the Action at a release tag instead of `main`, and checks rules with promtool 3.16.0, the version CI uses.
+- The product spec and the AI-assistance notes moved out of the repository, with the spec sync script and `make spec-check`. Milestones stay in `docs/PLAN.md`. ADR 0004 no longer describes a hosted service.
 - README quickstart: clone the repository for the synthetic estate, which is not in the release archive. Known limitations: `opsmk prune` does not follow dependencies.
 
 ## [0.1.0-rc.1] - 2026-12-11
 
-First release candidate. It is lab-validated: tested against a lab Datadog account (88% of the seeded estate translates as exact or approximate, against a 70% gate). One pilot customer's real estate is the gate for 1.0, not for this release.
+First release candidate. It is lab-validated: tested against a lab Datadog account (88% of the seeded estate translates as exact or approximate, against a 70% gate). A run on one real estate is the gate for 1.0, not for this release.
 
 
 ### Changed
 
-- `docs/SPEC.md` synced from the Spec doc: MVP criteria ticked, the IaC catalog and delivery sections and roadmap weeks 11 to 14 added, and the release candidate stated as lab-validated (a pilot estate is the 1.0 gate).
 
 ### Security
 
