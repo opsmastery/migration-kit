@@ -26,7 +26,7 @@ func TestIngestVendorDatadog(t *testing.T) {
 		for m := 10; m >= 1; m-- {
 			pts = append(pts, fmt.Sprintf("[%d,60]", end.Add(-time.Duration(m)*time.Minute).UnixMilli()))
 		}
-		fmt.Fprintf(w, `{"status":"ok","series":[{"metric":"opsmk_canary","pointlist":[%s]}]}`, strings.Join(pts, ","))
+		_, _ = fmt.Fprintf(w, `{"status":"ok","series":[{"metric":"opsmk_canary","pointlist":[%s]}]}`, strings.Join(pts, ","))
 	}))
 	defer dd.Close()
 	prom := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

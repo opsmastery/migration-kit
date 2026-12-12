@@ -209,7 +209,7 @@ func TestDatadogCanaryCount(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		query = r.URL.Query().Get("query")
 		ms := func(m int) int64 { return start.Add(time.Duration(m) * time.Minute).UnixMilli() }
-		fmt.Fprintf(w, `{"status":"ok","series":[
+		_, _ = fmt.Fprintf(w, `{"status":"ok","series":[
 			{"metric":"opsmk_canary","tag_set":["series:0"],"pointlist":[[%d,6],[%d,6],[%d,6]]},
 			{"metric":"opsmk_canary","tag_set":["series:1"],"pointlist":[[%d,6],[%d,null],[%d,99]]}]}`,
 			ms(0), ms(1), ms(-1), ms(0), ms(1), ms(10))

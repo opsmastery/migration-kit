@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- `opsmk parity ingest --vendor datadog` reads the vendor side from Datadog: the canary is counted there per minute of the window. The top-N check is unproven on Datadog, whose query API gives no per-window series count.
 - `--api-url` and `--ca-file` on `opsmk extract`, `opsmk parity alerts` and `opsmk parity panels`: reach Datadog through a proxy, and trust a proxy's CA. The URL must be https; redirects are still never followed.
 
 ### Security
