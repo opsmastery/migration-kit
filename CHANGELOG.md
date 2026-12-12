@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- `lab/mockdd`: a mock Datadog API (https, loopback only) serving the synthetic estate, for trying `extract` and `parity alerts` without an account. Ported from the internal prototype's mock lab.
 - `--api-url` and `--ca-file` on `opsmk extract`, `opsmk parity alerts` and `opsmk parity panels`: reach Datadog through a proxy, and trust a proxy's CA. The URL must be https; redirects are still never followed.
 
 ### Security
