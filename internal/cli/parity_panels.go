@@ -25,6 +25,7 @@ import (
 
 type panelsFlags struct {
 	translateFlags
+	conn     ddConn
 	open     string
 	from, to string
 	window   time.Duration
@@ -55,6 +56,7 @@ default on both sides (or match everything).`,
 	}
 	fl := cmd.Flags()
 	fl.StringVarP(&f.input, "input", "i", "snapshot.json", "snapshot file written by opsmk extract")
+	f.conn.addFlags(fl)
 	fl.StringVar(&f.open, "open", "", "open backend query URL (Prometheus API)")
 	fl.StringVar(&f.from, "from", "", "window start, RFC 3339 (default: --window before --to)")
 	fl.StringVar(&f.to, "to", "", "window end, RFC 3339 (default: now)")
@@ -202,7 +204,7 @@ func panelsRun(ctx context.Context, f panelsFlags, out io.Writer, getenv func(st
 	if err != nil {
 		return err
 	}
-	dd, err := datadogQuerier(getenv)
+	dd, err := datadogQuerier(getenv, f.conn)
 	if err != nil {
 		return err
 	}

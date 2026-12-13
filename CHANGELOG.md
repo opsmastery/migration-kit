@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- `--api-url` and `--ca-file` on `opsmk extract`, `opsmk parity alerts` and `opsmk parity panels`: reach Datadog through a proxy, and trust a proxy's CA. The URL must be https; redirects are still never followed.
+
 ### Security
 
 - CI runs govulncheck and gitleaks over the full history on every change. Before, both ran only by hand. Known gitleaks false positives are listed in `.gitleaksignore`.
