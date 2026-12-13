@@ -1,6 +1,6 @@
 # 0009. When a translation may be graded exact
 
-Status: proposed, 2026-12-12
+Status: accepted, 2026-12-12
 
 ## Context
 

@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
-- ADR 0009 (proposed): a translated query is never graded exact; parity on the user's data is the proof. `docs/limitations.md` says why the corpus shows 0 exact.
+- ADR 0009: a translated query is never graded exact; parity on the user's data is the proof. `docs/limitations.md` says why the corpus shows 0 exact.
 
 ### Security
 
