@@ -1,20 +1,16 @@
 # Makefile for Observability Migration Kit
 
-.PHONY: promtool-check promtool-test slo-check collector-validate all build test vet lint guard spec-check ci clean dashboards-lint integration-test datadog-test demo check-go ci-check
+.PHONY: promtool-check promtool-test slo-check collector-validate all build test vet lint guard ci clean dashboards-lint integration-test datadog-test demo check-go ci-check
 
 # Default target
 all: ci
 
 # Run all checks
-ci: vet test lint guard spec-check
+ci: vet test lint guard
 
 # Fail if business content has leaked into the repo (ADR 0007)
 guard:
 	bash scripts/no-business-guard.sh
-
-# Fail if docs/SPEC.md was edited by hand
-spec-check:
-	bash scripts/check-spec-hash.sh
 
 # Build the binary
 build:

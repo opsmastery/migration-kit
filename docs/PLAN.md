@@ -1,6 +1,6 @@
 # Development plan (open-source track)
 
-Technical milestones for `opsmk`. Each task carries an LLM tier (A, B, C) as defined in [AI-DEVELOPMENT.md](AI-DEVELOPMENT.md). The product Spec is [SPEC.md](SPEC.md); design decisions are in [adr/](adr/).
+Technical milestones for `opsmk`. Each task carries a tier for how much review it needs: A (design first, careful review), B (standard), C (mechanical). Design decisions are in [adr/](adr/).
 
 Rule for every milestone: it ends with a demo and a gate that a script can check. No milestone is "done" on opinion.
 
@@ -20,7 +20,6 @@ Rule for every milestone: it ends with a demo and a gate that a script can check
 | Scaffold complete: IR, grade, prune, firing comparison | done | unit tests pass |
 | Lab compose stack: OTel demo, gateway Collector, open backend | B | `docker compose up` shows data in Grafana |
 | Branching Collector config (ADR 0003) with persistent queues | A | failure-injection test: blackhole one branch, other keeps receiving (done: `lab/scripts/failure-injection.sh`; each backend stopped in turn, the other keeps its rate, the outage is replayed from the file-storage queue) |
-| Spec sync script and hash check in CI | done | `make spec-check` passes |
 
 ## M1: Extract and translate Datadog monitors (week 3 to 5)
 
@@ -112,11 +111,11 @@ Security review (A), docs and guides (B, with C for examples), signed releases, 
 
 ## M7: Control-plane hooks (later)
 
-`serve` mode and the agent protocol from ADR 0004. Product work for the hosted side lives outside this repository.
+`serve` mode and the agent protocol from ADR 0004.
 
 ## Release candidate (RC) checklist
 
-The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog monitors and dashboards to Prometheus rules and Perses, with grades, pruning and alert parity, tested on the lab. Status 2026-12-11.
+The RC is the MVP: Datadog monitors and dashboards to Prometheus rules and Perses, with grades, pruning and alert parity, tested on the lab. Status 2026-12-11.
 
 **M1: monitors**
 - [x] `opsmk extract` for Datadog, read-only, matching the documented API
@@ -133,11 +132,11 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 **M2: dashboards and assess**
 - [x] Dashboard reader fetches each dashboard's widgets (the list endpoint has none)
 - [x] Dashboard queries parsed and graded per widget
-- [x] Perses writer, valid under `percli lint` (default target in the spec)
+- [x] Perses writer, valid under `percli lint` (the default target)
 - [x] Grafana writer, imported into the lab Grafana
 - [x] Template-variable and unit mapping
 - [x] `opsmk assess`
-- [x] Decide the spec's open question: Perses or Grafana JSON as the default target. Perses ([ADR 0008](adr/0008-perses-default.md)); `--dashboards grafana|both` for Grafana
+- [x] Decide the default dashboard target: Perses or Grafana JSON as the default target. Perses ([ADR 0008](adr/0008-perses-default.md)); `--dashboards grafana|both` for Grafana
 
 **M3: prune and parity**
 - [x] `opsmk prune` CLI over the existing usage logic, CSV input (retired assets are reported by translate, not translated)
@@ -153,11 +152,11 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [x] `opsmk check` and the GitHub Action, with an example workflow
 - [x] Fixture evaluation in the conformance suite, so `exact` can be earned ([design](design/fixture-evaluation.md)): 7 cases carry fixtures with hand-derived Datadog results; the writer does not emit `exact` yet
 
-**Other spec criteria**
+**Other MVP criteria**
 - [x] SLOs to OpenSLO: in the RC (decided 2026-12-09). Metric SLOs to OpenSLO v1, one file per time window, checked with `oslo validate` in CI ([design](design/slo-openslo.md)); monitor and time-slice SLOs are manual
 - [x] M0 failure-injection test for the branching Collector (`lab/scripts/failure-injection.sh`)
 - [x] Lab gate: 70% of the lab estate exact or approximate (met 2026-12-10: 88% on the seeded lab account, 123 approximate and 17 manual of 140)
-- [x] The RC is lab-validated (decided 2026-12-11): tested on the lab account, 88% exact or approximate. One pilot estate is the gate for 1.0, not for the RC.
+- [x] The RC is lab-validated (decided 2026-12-11): tested on the lab account, 88% exact or approximate. A run on one real estate is the gate for 1.0, not for the RC.
 
 **Release hardening (from M6)**
 - [x] Security review of the reader, the CLI file handling and report escaping (2026-12-10; [findings and fixes](security-review.md))

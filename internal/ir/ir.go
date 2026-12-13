@@ -38,7 +38,7 @@ func (k AssetKind) Valid() bool {
 // Grade is the fidelity grade of a translated asset.
 type Grade string
 
-// Fidelity grades. See docs/SPEC.md, "Fidelity grade for every asset".
+// Fidelity grades. See docs/commands/translate.md and docs/limitations.md.
 const (
 	GradeExact       Grade = "exact"
 	GradeApproximate Grade = "approximate"
