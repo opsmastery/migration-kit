@@ -20,6 +20,10 @@ services:
       OPEN_METRICS_ENDPOINT: ${OPEN_METRICS_ENDPOINT:?set in the lab env file}
       OPEN_LOGS_ENDPOINT: ${OPEN_LOGS_ENDPOINT:?set in the lab env file}
       OPEN_TRACES_ENDPOINT: ${OPEN_TRACES_ENDPOINT:-http://tempo:4318/v1/traces}
+      # Only overlay-datadog.yaml reads these. Passed from the shell, never
+      # written to an env file.
+      DD_API_KEY: ${DD_API_KEY:-}
+      DD_SITE: ${DD_SITE:-datadoghq.com}
     volumes:
       - ./collector:/etc/otelcol:ro
     # Sending queues (file_storage/queue). The image runs as uid 10001.
@@ -64,6 +68,9 @@ services:
       OPEN_METRICS_ENDPOINT: ${OPEN_METRICS_ENDPOINT:?}
       OPEN_LOGS_ENDPOINT: ${OPEN_LOGS_ENDPOINT:?}
       OPEN_TRACES_ENDPOINT: ${OPEN_TRACES_ENDPOINT:-http://tempo:4318/v1/traces}
+      # validate checks the config only; a dummy key in the right shape.
+      DD_API_KEY: ${DD_API_KEY:-00000000000000000000000000000000}
+      DD_SITE: ${DD_SITE:-datadoghq.com}
     volumes:
       - ./collector:/etc/otelcol:ro
     tmpfs: ["/var/lib/otelcol:uid=10001,gid=10001"]
