@@ -1,6 +1,6 @@
 # Prune what nobody uses
 
-`opsmk prune` grades an asset `retire` when its usage evidence says nobody has used it for longer than `--idle-days` (90 by default). `opsmk translate` then lists retired assets for sign-off and does not translate them. An asset with no evidence is never retired.
+`opsmk prune` grades an asset `retire` when its usage evidence says nobody has used it for longer than `--idle-days` (90 by default). `opsmk translate` then lists retired assets for sign-off and does not translate them. An asset with no evidence is never retired. Neither is an asset that a kept asset depends on: a monitor that a used SLO is computed from, a member of a kept composite monitor, or a monitor a used dashboard shows ([design](../design/prune-dependencies.md)).
 
 ## 1. Get usage evidence
 

@@ -112,6 +112,8 @@ func (c *Client) Snapshot(ctx context.Context) (*ir.Snapshot, error) {
 		Vendor:        "datadog",
 		ExtractedAt:   time.Now().UTC(),
 		Assets:        []ir.Asset{},
+
+		DependenciesRecorded: true,
 	}
 
 	monitors, err := c.listMonitors(ctx)
@@ -368,7 +370,9 @@ type SLO struct {
 		Numerator   string `json:"numerator"`
 		Denominator string `json:"denominator"`
 	} `json:"query,omitempty"`
-	Tags       []string `json:"tags,omitempty"`
+	Tags []string `json:"tags,omitempty"`
+	// MonitorIDs are the monitors a monitor SLO is computed from.
+	MonitorIDs []int64 `json:"monitor_ids,omitempty"`
 	Thresholds []struct {
 		Target    float64  `json:"target"`
 		Timeframe string   `json:"timeframe"`
@@ -412,3 +416,17 @@ func checkSite(site string) error {
 // custom headers such as DD-API-KEY to the redirect target, and the
 // Datadog API does not redirect.
 func NoRedirect(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+
+// WithEndpoint points the client at base, an API base URL such as a proxy
+// in front of Datadog, and sends requests through hc when it is not nil.
+// The caller checks base (see the CLI's --api-url). Links back to assets
+// still use the site's web UI.
+func (c *Client) WithEndpoint(base string, hc *http.Client) *Client {
+	if base != "" {
+		c.baseURL = strings.TrimRight(base, "/")
+	}
+	if hc != nil {
+		c.httpClient = hc
+	}
+	return c
+}

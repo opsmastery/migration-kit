@@ -2,6 +2,7 @@
   "schemaVersion": "opsmk.dev/ir/v1alpha1",
   "vendor": "datadog",
   "extractedAt": "2026-12-09T00:00:00Z",
+  "dependenciesRecorded": true,
   "assets": [
     {
       "id": "datadog-slo-a1b2c3d4e5f60718293a4b5c6d7e8f90",
@@ -227,6 +228,9 @@
         ],
         "url": "https://app.datadoghq.com/slo/c3d4e5f60718293a4b5c6d7e8f90a1b2"
       },
+      "dependsOn": [
+        "datadog-monitor-300001"
+      ],
       "grade": "manual",
       "notes": [
         {
@@ -244,6 +248,9 @@
         "type": "monitor",
         "tags": [
           "team:platform"
+        ],
+        "monitor_ids": [
+          300001
         ],
         "thresholds": [
           {

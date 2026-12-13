@@ -21,7 +21,7 @@ Move the assets locked inside an observability vendor (dashboards, monitors and 
 | Today | Datadog | Prometheus rules, Perses, Grafana JSON, OpenSLO, OpenTelemetry Collector config |
 | Next | Grafana, New Relic, Splunk, Prometheus-compatible stores | Alertmanager routes |
 
-The full list, with phases, is in [docs/SPEC.md](docs/SPEC.md).
+Milestones are in [docs/PLAN.md](docs/PLAN.md).
 
 ## Commands
 
@@ -78,10 +78,8 @@ Requires Go 1.26.12 or later (`go.mod`; an older Go 1.21+ downloads it).
 - [docs/commands/](docs/commands/README.md): one page per command
 - [docs/reference.md](docs/reference.md): environment variables, file formats and exit codes
 - [docs/limitations.md](docs/limitations.md): known limitations
-- [docs/SPEC.md](docs/SPEC.md): what we are building and why (generated from the Spec; do not edit by hand)
 - [docs/PLAN.md](docs/PLAN.md): milestones and exit gates
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): the IR, packages and dual-write design
-- [docs/AI-DEVELOPMENT.md](docs/AI-DEVELOPMENT.md): how AI assistance is used on this project, and its limits
 - [docs/adr/](docs/adr/): decisions and their reasons
 - [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md)
 

@@ -20,11 +20,11 @@ import (
 	"github.com/opsmastery/migration-kit/internal/parity/backend"
 	"github.com/opsmastery/migration-kit/internal/parity/promtest"
 	"github.com/opsmastery/migration-kit/internal/report"
-	"github.com/opsmastery/migration-kit/internal/source/datadog"
 	"github.com/opsmastery/migration-kit/internal/target/prometheus"
 )
 
 type alertsFlags struct {
+	conn     ddConn
 	rules    string
 	open     string
 	from, to string
@@ -60,6 +60,7 @@ rule when --open is not given, which needs no network).`,
 		},
 	}
 	fl := cmd.Flags()
+	f.conn.addFlags(fl)
 	fl.StringVar(&f.rules, "rules", "", "Prometheus rule file written by opsmk translate")
 	fl.StringVar(&f.open, "open", "", "open backend query URL (Prometheus API)")
 	fl.StringVar(&f.from, "from", "", "window start, RFC 3339 (default: --window before --to)")
@@ -142,7 +143,7 @@ func parseWindow(from, to string, length time.Duration, now func() time.Time) (p
 // datadogBaseOverride replaces the Datadog API base URL in tests.
 var datadogBaseOverride string
 
-func datadogQuerier(getenv func(string) string) (*backend.Datadog, error) {
+func datadogQuerier(getenv func(string) string, conn ddConn) (*backend.Datadog, error) {
 	api, app := getenv("DATADOG_API_KEY"), getenv("DATADOG_APP_KEY")
 	if api == "" || app == "" {
 		return nil, errors.New("DATADOG_API_KEY and DATADOG_APP_KEY must be set (read-only keys)")
@@ -151,14 +152,18 @@ func datadogQuerier(getenv func(string) string) (*backend.Datadog, error) {
 	if site == "" {
 		site = getenv("DATADOG_SITE")
 	}
-	base, err := datadog.BaseURL(site)
+	base, err := conn.base(site)
 	if err != nil {
 		return nil, err
 	}
 	if datadogBaseOverride != "" {
 		base = datadogBaseOverride
 	}
-	return &backend.Datadog{BaseURL: base, APIKey: api, AppKey: app}, nil
+	hc, err := conn.httpClient()
+	if err != nil {
+		return nil, err
+	}
+	return &backend.Datadog{BaseURL: base, APIKey: api, AppKey: app, HTTP: hc}, nil
 }
 
 func alertsRun(ctx context.Context, f alertsFlags, out io.Writer, getenv func(string) string, now func() time.Time) error {
@@ -186,7 +191,7 @@ func alertsRun(ctx context.Context, f alertsFlags, out io.Writer, getenv func(st
 			return err
 		}
 		rep.Window = w
-		dd, err := datadogQuerier(getenv)
+		dd, err := datadogQuerier(getenv, f.conn)
 		if err != nil {
 			return err
 		}

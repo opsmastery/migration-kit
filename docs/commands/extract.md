@@ -11,8 +11,10 @@ opsmk extract -o snapshot.json
 |---|---|---|
 | `-o, --output` | `snapshot.json` | File to write, owner-only. `-` writes to standard output. |
 | `--source` | `datadog` | Source system. Datadog is the only one today. |
+| `--api-url` | the site's | API base URL to use instead of the site's, for a proxy in front of Datadog. https only, no user information or query. |
+| `--ca-file` | none | PEM file of extra CA certificates to trust, for a proxy that inspects TLS. The system roots stay trusted. |
 
-Credentials come from the environment and never from flags. The application key needs `monitors_read`, `dashboards_read` and `slos_read`. `DD_SITE` must be a Datadog domain, and redirects are never followed, so the keys only go to Datadog.
+Credentials come from the environment and never from flags. The application key needs `monitors_read`, `dashboards_read` and `slos_read`. `DD_SITE` must be a Datadog domain, and redirects are never followed, so the keys only go to Datadog, or to the `--api-url` you name.
 
 The snapshot holds full configuration, including notification text. Treat it like the account. Do not commit it to a shared repository.
 
