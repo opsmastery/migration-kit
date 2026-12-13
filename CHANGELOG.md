@@ -18,6 +18,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- `opsmk prune` and `opsmk assess` no longer propose retiring an asset that a kept asset uses: a monitor behind a monitor SLO, a member of a composite monitor, or a monitor or SLO a dashboard widget shows. Kept assets carry a `KEPT_FOR_DEPENDENT` note. The reader records these references in a new `dependsOn` field; prune warns about snapshots extracted without it.
 - `opsmk parity alerts`: firings are now paired to match as many as possible. Pairing each old firing with the nearest new one could leave a later firing unmatched (old at 0 and 4 minutes, new at -4 and 3) and report a false fail.
 - `opsmk parity alerts`: a Datadog group with two tags that become one label with different values (`a-b:1,a_b:2`) is no longer merged with another group; it is reported as a missing group under `datadog_group`.
 - `opsmk translate`: a tag value Prometheus cannot take as a matcher (a wildcard value that is not valid UTF-8) now grades the query manual instead of crashing. Found by a new fuzz test of the parser and PromQL writer.

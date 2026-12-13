@@ -2,6 +2,7 @@
   "schemaVersion": "opsmk.dev/ir/v1alpha1",
   "vendor": "datadog",
   "extractedAt": "2026-12-09T00:00:00Z",
+  "dependenciesRecorded": true,
   "assets": [
     {
       "id": "datadog-dashboard-otd-apm-002",
@@ -278,6 +279,10 @@
           "default": "prod"
         }
       ],
+      "dependsOn": [
+        "datadog-monitor-300003",
+        "datadog-slo-a1b2c3d4e5f60718293a4b5c6d7e8f90"
+      ],
       "grade": "manual",
       "notes": [
         {
@@ -378,7 +383,8 @@
           {
             "definition": {
               "type": "slo",
-              "title": "Checkout availability"
+              "title": "Checkout availability",
+              "slo_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90"
             },
             "layout": {
               "x": 0,
@@ -390,7 +396,8 @@
           {
             "definition": {
               "type": "alert_graph",
-              "title": "Frontend error rate alert"
+              "title": "Frontend error rate alert",
+              "alert_id": "300003"
             },
             "layout": {
               "x": 4,
@@ -914,6 +921,9 @@
           ]
         }
       ],
+      "dependsOn": [
+        "datadog-monitor-300001"
+      ],
       "grade": "manual",
       "notes": [
         {
@@ -1028,7 +1038,8 @@
           {
             "definition": {
               "type": "alert_value",
-              "title": "CPU alert value"
+              "title": "CPU alert value",
+              "alert_id": "300001"
             }
           }
         ]

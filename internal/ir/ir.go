@@ -184,13 +184,18 @@ type Variable struct {
 
 // Asset is one dashboard, monitor, SLO or notification route.
 type Asset struct {
-	ID        string          `json:"id"`
-	Kind      AssetKind       `json:"kind"`
-	Title     string          `json:"title,omitempty"`
-	Origin    Origin          `json:"origin"`
-	Queries   []Query         `json:"queries,omitempty"`
-	Panels    []Panel         `json:"panels,omitempty"`
-	Variables []Variable      `json:"variables,omitempty"`
+	ID        string     `json:"id"`
+	Kind      AssetKind  `json:"kind"`
+	Title     string     `json:"title,omitempty"`
+	Origin    Origin     `json:"origin"`
+	Queries   []Query    `json:"queries,omitempty"`
+	Panels    []Panel    `json:"panels,omitempty"`
+	Variables []Variable `json:"variables,omitempty"`
+	// DependsOn lists the ids of other assets this asset uses: an SLO's
+	// monitors, a composite monitor's members, a dashboard's alert and
+	// SLO widgets. Sorted, no repeats. Prune keeps every asset that a
+	// kept asset depends on. An id may name an asset the snapshot lacks.
+	DependsOn []string        `json:"dependsOn,omitempty"`
 	Grade     Grade           `json:"grade,omitempty"`
 	Notes     []Note          `json:"notes,omitempty"`
 	Raw       json.RawMessage `json:"raw,omitempty"`
@@ -263,7 +268,11 @@ type Snapshot struct {
 	SchemaVersion string    `json:"schemaVersion"`
 	Vendor        string    `json:"vendor"`
 	ExtractedAt   time.Time `json:"extractedAt"`
-	Assets        []Asset   `json:"assets"`
+	// DependenciesRecorded is true when the reader filled in each asset's
+	// DependsOn. Snapshots from before it was added lack it, and prune
+	// warns that it cannot follow dependencies for them.
+	DependenciesRecorded bool    `json:"dependenciesRecorded,omitempty"`
+	Assets               []Asset `json:"assets"`
 }
 
 // Validate checks the version, vendor and that asset ids are unique.
