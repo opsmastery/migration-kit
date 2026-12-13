@@ -9,6 +9,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Mapping packs `datadog-apm` (APM hits and errors of HTTP server spans to the spanmetrics connector's calls) and `datadog-integrations` (Redis memory, PostgreSQL connections, JVM heap). Unmapped metric names in the synthetic corpus drop from 11 to 6.
 - The PromQL writer translates a Datadog distribution mapped to a Prometheus histogram: percentiles with `histogram_quantile`, avg as sum rate over count rate, sum as the sum's increase. min and max stay manual.
 - `--api-url` and `--ca-file` on `opsmk extract`, `opsmk parity alerts` and `opsmk parity panels`: reach Datadog through a proxy, and trust a proxy's CA. The URL must be https; redirects are still never followed.
+- ADR 0009: a translated query is never graded exact; parity on the user's data is the proof. `docs/limitations.md` says why the corpus shows 0 exact.
 
 ### Security
 
