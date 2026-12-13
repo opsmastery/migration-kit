@@ -81,4 +81,14 @@ With `env.parity`, it stops the vendor stand-in for 3 minutes, then the open Pro
 
 ## Seeding a lab Datadog account
 
+`lab/mockdd` serves a mock Datadog API on loopback over https, holding the synthetic estate in `testdata/datadog/estate` (monitors, dashboards, SLOs and monitor events), so `opsmk extract` and `opsmk parity alerts` run with no Datadog account. It writes a throwaway CA to `.mockdd/ca.pem` and takes fixed test keys:
+
+```bash
+go run ./lab/mockdd -dir .mockdd &
+export DATADOG_API_KEY=mockdd-api-key-not-a-secret DATADOG_APP_KEY=mockdd-app-key-not-a-secret
+opsmk extract --api-url https://127.0.0.1:8443 --ca-file .mockdd/ca.pem -o snapshot.json
+```
+
+It answers GET only, refuses any other key, and returns no series for metric queries. It is a test tool, not part of the release.
+
 `lab/ddseed` creates synthetic monitors, dashboards and SLOs in a lab Datadog account, so `opsmk extract` and `translate` can run against the real API at a realistic size. See [ddseed/README.md](ddseed/README.md).

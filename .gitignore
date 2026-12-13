@@ -30,3 +30,4 @@ packs.local/
 
 # Tool cache for scripts/lint-dashboards.sh
 .cache/
+.mockdd/
