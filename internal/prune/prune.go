@@ -149,23 +149,83 @@ func Candidates(assets []ir.Asset, u Usage, now time.Time, idle time.Duration) [
 	return out
 }
 
-// NoteRetire is the note on an asset marked for retirement.
-const NoteRetire = "RETIRE_UNUSED"
+// Kept is a retirement candidate that stays because an asset that is not
+// retired uses it, directly or through other assets.
+type Kept struct {
+	AssetID string
+	By      string // the asset that uses it
+	Reason  string // why it was a candidate
+}
+
+// KeepDependencies removes from cands every asset that an asset staying
+// in the estate depends on (ir.Asset.DependsOn), following chains: a used
+// dashboard keeps its SLO widget's SLO, and that SLO keeps its monitors.
+// Retiring a monitor that a kept SLO is computed from would break the SLO.
+// Assets are walked in snapshot order, so the result is deterministic.
+func KeepDependencies(assets []ir.Asset, cands []Candidate) ([]Candidate, []Kept) {
+	retire := map[string]Candidate{}
+	for _, c := range cands {
+		retire[c.AssetID] = c
+	}
+	byID := make(map[string]ir.Asset, len(assets))
+	var queue []string
+	for _, a := range assets {
+		byID[a.ID] = a
+		if _, ok := retire[a.ID]; !ok {
+			queue = append(queue, a.ID)
+		}
+	}
+	var kept []Kept
+	for len(queue) > 0 {
+		id := queue[0]
+		queue = queue[1:]
+		for _, dep := range byID[id].DependsOn {
+			c, ok := retire[dep]
+			if !ok {
+				continue
+			}
+			delete(retire, dep)
+			kept = append(kept, Kept{AssetID: dep, By: id, Reason: c.Reason})
+			queue = append(queue, dep)
+		}
+	}
+	var out []Candidate
+	for _, c := range cands {
+		if _, ok := retire[c.AssetID]; ok {
+			out = append(out, c)
+		}
+	}
+	return out, kept
+}
+
+// Note codes written by Mark.
+const (
+	NoteRetire        = "RETIRE_UNUSED"
+	NoteKeptDependent = "KEPT_FOR_DEPENDENT"
+)
 
 // Mark returns a copy of the snapshot's assets with each candidate graded
-// retire and noted with its reason. Other assets are unchanged.
-func Mark(assets []ir.Asset, cands []Candidate) []ir.Asset {
-	why := map[string]string{}
+// retire and noted with its reason, and each kept dependency noted with
+// the asset that keeps it. Other assets are unchanged.
+func Mark(assets []ir.Asset, cands []Candidate, kept []Kept) []ir.Asset {
+	notes := map[string]ir.Note{}
 	for _, c := range cands {
-		why[c.AssetID] = c.Reason
+		notes[c.AssetID] = ir.Note{Code: NoteRetire, Message: "Proposed for retirement instead of migration: " + c.Reason + "."}
+	}
+	for _, k := range kept {
+		notes[k.AssetID] = ir.Note{Code: NoteKeptDependent, Message: "Kept, not retired: " + k.By + " uses it, though it was " + k.Reason + "."}
 	}
 	out := make([]ir.Asset, len(assets))
 	for i, a := range assets {
 		out[i] = a
-		if r, ok := why[a.ID]; ok {
-			out[i].Grade = ir.GradeRetire
-			out[i].Notes = append(append([]ir.Note(nil), a.Notes...), ir.Note{Code: NoteRetire, Message: "Proposed for retirement instead of migration: " + r + "."})
+		n, ok := notes[a.ID]
+		if !ok {
+			continue
 		}
+		if n.Code == NoteRetire {
+			out[i].Grade = ir.GradeRetire
+		}
+		out[i].Notes = append(append([]ir.Note(nil), a.Notes...), n)
 	}
 	return out
 }

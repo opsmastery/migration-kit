@@ -3,6 +3,7 @@ package prune
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -101,5 +102,62 @@ func TestEstateUsage(t *testing.T) {
 	}
 	if len(u) == 0 {
 		t.Fatal("no usage rows")
+	}
+}
+
+func TestKeepDependencies(t *testing.T) {
+	assets := []ir.Asset{
+		{ID: "dash-used", DependsOn: []string{"slo-a"}},
+		{ID: "slo-a", DependsOn: []string{"mon-1", "mon-missing"}},
+		{ID: "mon-1"},
+		{ID: "comp", DependsOn: []string{"mon-2"}},
+		{ID: "mon-2"},
+		{ID: "dash-stale", DependsOn: []string{"mon-3"}},
+		{ID: "mon-3"},
+		{ID: "loop-a", DependsOn: []string{"loop-b"}},
+		{ID: "loop-b", DependsOn: []string{"loop-a"}},
+	}
+	cands := []Candidate{
+		{AssetID: "slo-a", Reason: "r-slo"},
+		{AssetID: "mon-1", Reason: "r1"},
+		{AssetID: "mon-2", Reason: "r2"},
+		{AssetID: "dash-stale", Reason: "r-dash"},
+		{AssetID: "mon-3", Reason: "r3"},
+		{AssetID: "loop-a", Reason: "ra"},
+		{AssetID: "loop-b", Reason: "rb"},
+	}
+	left, kept := KeepDependencies(assets, cands)
+	var gotLeft []string
+	for _, c := range left {
+		gotLeft = append(gotLeft, c.AssetID)
+	}
+	// A stale dashboard retires with the monitor it alone uses; a cycle
+	// of candidates retires together.
+	if want := []string{"dash-stale", "mon-3", "loop-a", "loop-b"}; !slices.Equal(gotLeft, want) {
+		t.Errorf("left = %v, want %v", gotLeft, want)
+	}
+	// The used dashboard keeps its SLO, the SLO its monitor (a chain), and
+	// the composite (no evidence, so kept) its member.
+	want := []Kept{
+		{AssetID: "slo-a", By: "dash-used", Reason: "r-slo"},
+		{AssetID: "mon-2", By: "comp", Reason: "r2"},
+		{AssetID: "mon-1", By: "slo-a", Reason: "r1"},
+	}
+	if !slices.Equal(kept, want) {
+		t.Errorf("kept = %+v, want %+v", kept, want)
+	}
+
+	marked := Mark(assets, left, kept)
+	for _, a := range marked {
+		switch a.ID {
+		case "mon-1":
+			if a.Grade == ir.GradeRetire || len(a.Notes) != 1 || a.Notes[0].Code != NoteKeptDependent || !strings.Contains(a.Notes[0].Message, "slo-a uses it") {
+				t.Errorf("mon-1 = %+v", a)
+			}
+		case "mon-3":
+			if a.Grade != ir.GradeRetire {
+				t.Errorf("mon-3 grade %q, want retire", a.Grade)
+			}
+		}
 	}
 }

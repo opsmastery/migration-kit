@@ -1,0 +1,9 @@
+name: "JVM heap selects heap memory and sums the pools"
+mappings: builtin
+source:
+  query: "avg(last_5m):avg:jvm.heap_memory{*} by {host} > 1000000000"
+expected:
+  expr: "avg_over_time((avg by (host_name) (sum without (jvm_memory_pool_name) (jvm_memory_used_bytes{jvm_memory_type=\"heap\"})))[5m:1m]) > 1000000000"
+  grade: approximate
+  notes: [METRIC_MAPPED, RESOURCE_ATTRIBUTE_LABEL, TIME_AGG_SUBQUERY]
+  labels: "host=host_name"

@@ -112,6 +112,8 @@ func (c *Client) Snapshot(ctx context.Context) (*ir.Snapshot, error) {
 		Vendor:        "datadog",
 		ExtractedAt:   time.Now().UTC(),
 		Assets:        []ir.Asset{},
+
+		DependenciesRecorded: true,
 	}
 
 	monitors, err := c.listMonitors(ctx)
@@ -368,7 +370,9 @@ type SLO struct {
 		Numerator   string `json:"numerator"`
 		Denominator string `json:"denominator"`
 	} `json:"query,omitempty"`
-	Tags       []string `json:"tags,omitempty"`
+	Tags []string `json:"tags,omitempty"`
+	// MonitorIDs are the monitors a monitor SLO is computed from.
+	MonitorIDs []int64 `json:"monitor_ids,omitempty"`
 	Thresholds []struct {
 		Target    float64  `json:"target"`
 		Timeframe string   `json:"timeframe"`

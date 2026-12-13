@@ -28,7 +28,8 @@ import (
 type promqlCase struct {
 	Name string `yaml:"name"`
 	// Mappings: "" for none (names are only sanitised), "builtin" for the
-	// shipped mapping packs (mappings/), applied by the writer.
+	// shipped mapping packs (mappings/), "testdata" for the test-only packs
+	// in testdata-packs/, applied by the writer.
 	Mappings string `yaml:"mappings"`
 	// SampleInterval is the writer's sample interval; default the writer's.
 	SampleInterval string `yaml:"sample_interval"`
@@ -111,8 +112,19 @@ func runPromQLCase(t *testing.T, c promqlCase) {
 			t.Fatal(err)
 		}
 		opts.Names = namer
+	case "testdata":
+		// Test-only packs for transforms no shipped entry uses yet.
+		set, err := mapping.Load(os.DirFS("testdata-packs"), ".")
+		if err != nil {
+			t.Fatal(err)
+		}
+		namer, err := set.Namer("datadog", mapping.UnderscoreEscapingWithSuffixes, prometheus.SanitisingMapper{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		opts.Names = namer
 	default:
-		t.Fatalf("mappings: %q is not one of \"\" or builtin", c.Mappings)
+		t.Fatalf("mappings: %q is not one of \"\", builtin or testdata", c.Mappings)
 	}
 	if c.SampleInterval != "" {
 		d, err := model.ParseDuration(c.SampleInterval)

@@ -1,0 +1,9 @@
+name: "avg of a distribution is the histogram's sum rate over its count rate"
+mappings: testdata
+source:
+  query: "avg(last_5m):avg:test.latency{*} by {service} > 0.5"
+expected:
+  expr: "avg_over_time((sum by (service_name) (rate(traces_span_metrics_duration_milliseconds_sum{span_kind=\"SPAN_KIND_SERVER\"}[4m])) / sum by (service_name) (rate(traces_span_metrics_duration_milliseconds_count{span_kind=\"SPAN_KIND_SERVER\"}[4m])) / 1000)[5m:1m]) > 0.5"
+  grade: approximate
+  notes: [COUNTER_RANGE_WIDENED, HISTOGRAM_AVERAGE, METRIC_MAPPED, RESOURCE_ATTRIBUTE_LABEL, TIME_AGG_SUBQUERY]
+  labels: "service=service_name"

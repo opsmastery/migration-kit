@@ -1,0 +1,33 @@
+name: "p99 of a distribution mapped to a histogram"
+mappings: testdata
+source:
+  query: "avg(last_5m):p99:test.latency{service:checkout} > 2"
+expected:
+  expr: "avg_over_time((histogram_quantile(0.99, sum by (le) (rate(traces_span_metrics_duration_milliseconds_bucket{service_name=\"checkout\",span_kind=\"SPAN_KIND_SERVER\"}[4m]))) / 1000)[5m:1m]) > 2"
+  grade: approximate
+  notes: [COUNTER_RANGE_WIDENED, HISTOGRAM_QUANTILE, METRIC_MAPPED, RESOURCE_ATTRIBUTE_LABEL, TIME_AGG_SUBQUERY]
+  labels: "service=service_name"
+# Datadog: test.latency is in seconds (the test pack assumes it; the target
+# histogram is in ms). Until minute 10 every request takes under 100 ms;
+# from minute 10 every request takes 2.5 to 5 s, at the same rate.
+# Translation: rate() over 4m per bucket (COUNTER_RANGE_WIDENED). Before
+# minute 10, p99 interpolates inside (0, 100] to 99 ms = 0.099 s. At
+# minute 10+x the window holds 4-x minutes of fast and x of slow requests,
+# so p99 = 2500 + 2500 * (0.99*4 - (4-x)) / x ms: 4.9 s at 11, 4.95 s at
+# 12, 4.967 s at 13, 4.975 s from 14. The 5m average of the 1m points:
+# (4 * 0.099 + 4.9) / 5 = 1.06 at 11, (3 * 0.099 + 4.9 + 4.95) / 5 = 2.03
+# at 12. So it fires from minute 12. A client span must not count.
+fixture:
+  interval: 15s
+  series:
+    - 'traces_span_metrics_duration_milliseconds_bucket{service_name="checkout",span_kind="SPAN_KIND_SERVER",le="100"} 0+10x40 400+0x79'
+    - 'traces_span_metrics_duration_milliseconds_bucket{service_name="checkout",span_kind="SPAN_KIND_SERVER",le="500"} 0+10x40 400+0x79'
+    - 'traces_span_metrics_duration_milliseconds_bucket{service_name="checkout",span_kind="SPAN_KIND_SERVER",le="1000"} 0+10x40 400+0x79'
+    - 'traces_span_metrics_duration_milliseconds_bucket{service_name="checkout",span_kind="SPAN_KIND_SERVER",le="2500"} 0+10x40 400+0x79'
+    - 'traces_span_metrics_duration_milliseconds_bucket{service_name="checkout",span_kind="SPAN_KIND_SERVER",le="5000"} 0+10x40 410+10x79'
+    - 'traces_span_metrics_duration_milliseconds_bucket{service_name="checkout",span_kind="SPAN_KIND_SERVER",le="+Inf"} 0+10x40 410+10x79'
+    - 'traces_span_metrics_duration_milliseconds_bucket{service_name="checkout",span_kind="SPAN_KIND_CLIENT",le="100"} 0+0x120'
+    - 'traces_span_metrics_duration_milliseconds_bucket{service_name="checkout",span_kind="SPAN_KIND_CLIENT",le="+Inf"} 0+100x120'
+expected_result:
+  critical:
+    '{}': "12-29"

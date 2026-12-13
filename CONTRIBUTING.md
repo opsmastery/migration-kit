@@ -25,8 +25,6 @@ Go 1.24 or later. CI runs vet, tests (Linux and macOS), lint and two guards.
 6. **Humans decide cutover.** No command switches a vendor off.
 7. **No business content.** Pricing, prospects and partner terms don't belong in this
    repository. `scripts/no-business-guard.sh` fails the build if they appear.
-8. **`docs/SPEC.md` is generated.** Change the Spec at its source and run
-   `scripts/sync-spec.sh`. A hand edit fails `scripts/check-spec-hash.sh`.
 
 ## Making a change
 
@@ -40,8 +38,9 @@ Go 1.24 or later. CI runs vet, tests (Linux and macOS), lint and two guards.
 
 ## Using AI assistance
 
-Fine, with rules. Read [docs/AI-DEVELOPMENT.md](docs/AI-DEVELOPMENT.md): generated code
-passes the same deterministic checks as any other, and you are responsible for what you submit.
+Fine, with rules. Generated code passes the same deterministic checks as any other
+(`make ci` and the conformance corpus), prompts and fixtures never hold real telemetry or
+credentials, and you are responsible for what you submit.
 
 ## Licensing
 

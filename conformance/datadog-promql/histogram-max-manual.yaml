@@ -1,0 +1,7 @@
+name: "max of a distribution is manual: a histogram keeps no max"
+mappings: testdata
+source:
+  query: "avg(last_5m):max:test.latency{*} > 3"
+expected:
+  grade: manual
+  notes: [UNSUPPORTED_FUNCTION]
