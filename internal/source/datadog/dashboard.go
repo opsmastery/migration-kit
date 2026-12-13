@@ -49,6 +49,10 @@ type WidgetDefinition struct {
 	Markers            json.RawMessage `json:"markers,omitempty"`
 	Yaxis              json.RawMessage `json:"yaxis,omitempty"`
 	ConditionalFormats json.RawMessage `json:"conditional_formats,omitempty"`
+	// AlertID is the monitor an alert_graph or alert_value widget shows.
+	AlertID string `json:"alert_id,omitempty"`
+	// SLOID is the SLO an slo widget shows.
+	SLOID string `json:"slo_id,omitempty"`
 }
 
 type widgetRequest struct {

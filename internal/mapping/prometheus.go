@@ -115,7 +115,8 @@ func (e Entry) Mapping(s Strategy) (ir.MetricMapping, error) {
 		return l, nil
 	}
 	m := ir.MetricMapping{Name: name, Pack: e.Pack, Scale: e.Scale, Read: e.read(),
-		Gauge: e.ToType == "gauge" || (e.ToType == "sum" && !e.Monotonic)}
+		Gauge:     e.ToType == "gauge" || (e.ToType == "sum" && !e.Monotonic),
+		Histogram: e.ToType == "histogram" && e.FromType == "distribution"}
 	if m.Scale == 0 {
 		m.Scale = 1
 	}

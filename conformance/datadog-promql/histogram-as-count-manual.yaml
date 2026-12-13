@@ -1,0 +1,7 @@
+name: "as_count() on a distribution mapped to a histogram is manual"
+mappings: testdata
+source:
+  query: "sum(last_5m):sum:test.latency{*}.as_count() > 3"
+expected:
+  grade: manual
+  notes: [UNSUPPORTED_COMBINATION]

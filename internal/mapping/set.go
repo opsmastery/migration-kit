@@ -114,6 +114,7 @@ func (s *Set) Lookup(vendor, name string) (Entry, bool) {
 // mappings/README.md for why each condition matters.
 func (e Entry) Simple() bool {
 	return e.Scale == 1 &&
+		e.ToType != "histogram" &&
 		len(e.Where) == 0 &&
 		len(e.Attributes) == 0 &&
 		len(e.PackAttributes) == 0 &&
@@ -183,6 +184,8 @@ func (e Entry) typesCompatible() bool {
 		return e.ToType == "gauge" || (e.ToType == "sum" && !e.Monotonic) || (e.ToType == "sum" && e.Monotonic && e.Read == "rate")
 	case "count", "rate":
 		return e.ToType == "sum" && e.Monotonic
+	case "distribution":
+		return e.ToType == "histogram"
 	default:
 		return false
 	}
@@ -208,6 +211,9 @@ func (e Entry) Transforms() []string {
 	}
 	if r := e.counterRead(); r != "" {
 		t = append(t, r)
+	}
+	if e.FromType == "distribution" && e.ToType == "histogram" {
+		t = append(t, "read the histogram's buckets, sum and count")
 	}
 	for _, k := range sortedKeys(e.Fold) {
 		t = append(t, e.Fold[k]+" over "+k)

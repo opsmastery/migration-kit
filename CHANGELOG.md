@@ -7,6 +7,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Added
 
 - `opsmk parity ingest --vendor datadog` reads the vendor side from Datadog: the canary is counted there per minute of the window. The top-N check is unproven on Datadog, whose query API gives no per-window series count. `lab/scripts/datadog-canary.sh` runs it live through the lab gateway.
+- Mapping packs `datadog-apm` (APM hits and errors of HTTP server spans to the spanmetrics connector's calls) and `datadog-integrations` (Redis memory, PostgreSQL connections, JVM heap). Unmapped metric names in the synthetic corpus drop from 11 to 6.
+- The PromQL writer translates a Datadog distribution mapped to a Prometheus histogram: percentiles with `histogram_quantile`, avg as sum rate over count rate, sum as the sum's increase. min and max stay manual.
 - `--api-url` and `--ca-file` on `opsmk extract`, `opsmk parity alerts` and `opsmk parity panels`: reach Datadog through a proxy, and trust a proxy's CA. The URL must be https; redirects are still never followed.
 
 ### Security
@@ -19,6 +21,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- `opsmk prune` and `opsmk assess` no longer propose retiring an asset that a kept asset uses: a monitor behind a monitor SLO, a member of a composite monitor, or a monitor or SLO a dashboard widget shows. Kept assets carry a `KEPT_FOR_DEPENDENT` note. The reader records these references in a new `dependsOn` field; prune warns about snapshots extracted without it.
 - `opsmk parity alerts`: firings are now paired to match as many as possible. Pairing each old firing with the nearest new one could leave a later firing unmatched (old at 0 and 4 minutes, new at -4 and 3) and report a false fail.
 - `opsmk parity alerts`: a Datadog group with two tags that become one label with different values (`a-b:1,a_b:2`) is no longer merged with another group; it is reported as a missing group under `datadog_group`.
 - `opsmk translate`: a tag value Prometheus cannot take as a matcher (a wildcard value that is not valid UTF-8) now grades the query manual instead of crashing. Found by a new fuzz test of the parser and PromQL writer.
@@ -27,18 +30,19 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- The synthetic corpus queries p99 on the latency distribution `trace.http.request`, not the legacy `trace.http.request.duration` gauge, which Datadog does not allow percentiles on.
 - `opsmk mcp`, `opsmk serve` and `opsmk parity slo` are hidden from `--help` until they are built; they still exit with "not implemented yet".
 - The example workflow uses the Action at a release tag instead of `main`, and checks rules with promtool 3.16.0, the version CI uses.
+- The product spec and the AI-assistance notes moved out of the repository, with the spec sync script and `make spec-check`. Milestones stay in `docs/PLAN.md`. ADR 0004 no longer describes a hosted service.
 - README quickstart: clone the repository for the synthetic estate, which is not in the release archive. Known limitations: `opsmk prune` does not follow dependencies.
 
 ## [0.1.0-rc.1] - 2026-12-11
 
-First release candidate. It is lab-validated: tested against a lab Datadog account (88% of the seeded estate translates as exact or approximate, against a 70% gate). One pilot customer's real estate is the gate for 1.0, not for this release.
+First release candidate. It is lab-validated: tested against a lab Datadog account (88% of the seeded estate translates as exact or approximate, against a 70% gate). A run on one real estate is the gate for 1.0, not for this release.
 
 
 ### Changed
 
-- `docs/SPEC.md` synced from the Spec doc: MVP criteria ticked, the IaC catalog and delivery sections and roadmap weeks 11 to 14 added, and the release candidate stated as lab-validated (a pilot estate is the 1.0 gate).
 
 ### Security
 

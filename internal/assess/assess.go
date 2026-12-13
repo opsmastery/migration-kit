@@ -162,7 +162,8 @@ func Run(snap ir.Snapshot, opts Options) (Assessment, error) {
 		byID[a.ID] = a
 	}
 	if opts.Usage != nil {
-		for _, c := range prune.Candidates(snap.Assets, opts.Usage, opts.Now, opts.Idle) {
+		cands, _ := prune.KeepDependencies(snap.Assets, prune.Candidates(snap.Assets, opts.Usage, opts.Now, opts.Idle))
+		for _, c := range cands {
 			a := byID[c.AssetID]
 			retired[c.AssetID] = true
 			res.Retire = append(res.Retire, Retirement{AssetID: a.ID, Kind: a.Kind, Title: a.Title, Reason: c.Reason})

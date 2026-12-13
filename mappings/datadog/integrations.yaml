@@ -1,0 +1,60 @@
+# Datadog integration and runtime metrics → OpenTelemetry Collector receivers
+# and semantic conventions. Format and rules: mappings/README.md.
+apiVersion: opsmk.dev/mapping/v1alpha1
+kind: MappingPack
+metadata:
+  name: datadog-integrations
+  vendor: datadog
+  description: Datadog Redis, PostgreSQL and Java runtime metrics to the OpenTelemetry redis and postgresql receivers and the JVM semantic conventions
+  sources:
+    - id: datadog-redis
+      title: Datadog Redis integration metrics
+      url: https://docs.datadoghq.com/integrations/redisdb/
+    - id: otel-redis
+      title: OpenTelemetry Collector redis receiver metadata.yaml
+      url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/47ef7e8039f028e7597c358204651ec447ef4c56/receiver/redisreceiver/metadata.yaml
+    - id: datadog-postgres
+      title: Datadog PostgreSQL integration metrics
+      url: https://docs.datadoghq.com/integrations/postgres/
+    - id: otel-postgresql
+      title: OpenTelemetry Collector postgresql receiver metadata.yaml
+      url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/7a645bc7a5a18c9088edc04f7d72209117f9848f/receiver/postgresqlreceiver/metadata.yaml
+    - id: datadog-java-runtime
+      title: Datadog Java runtime metrics
+      url: https://docs.datadoghq.com/tracing/metrics/runtime_metrics/java/
+    - id: otel-jvm
+      title: OpenTelemetry semantic conventions for JVM metrics
+      url: https://opentelemetry.io/docs/specs/semconv/runtime/jvm-metrics/
+attributes:
+  - from: host
+    to: host.name
+    resource: true
+metrics:
+  - from: jvm.heap_memory
+    from_type: gauge
+    to: jvm.memory.used
+    to_type: sum
+    unit: By
+    where:
+      jvm.memory.type: heap
+    fold:
+      jvm.memory.pool.name: sum
+    sources: [datadog-java-runtime, otel-jvm]
+    note: Bytes in both. Datadog reports total heap used; OTel reports it per memory pool, summed here. jvm.memory.used is an UpDownCounter, which Prometheus stores as a gauge.
+  - from: postgresql.connections
+    from_type: gauge
+    to: postgresql.backends
+    to_type: sum
+    unit: '{process}'
+    attributes:
+      - from: db
+        to: db.namespace
+    sources: [datadog-postgres, otel-postgresql]
+    note: Close, not equal. Datadog counts active connections to the database; OTel counts backend processes per database in every state, including autovacuum and parallel workers, so it reads higher.
+  - from: redis.mem.used
+    from_type: gauge
+    to: redis.memory.used
+    to_type: gauge
+    unit: By
+    sources: [datadog-redis, otel-redis]
+    note: Bytes allocated by Redis in both.

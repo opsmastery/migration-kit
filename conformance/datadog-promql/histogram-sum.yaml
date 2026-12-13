@@ -1,0 +1,8 @@
+name: "sum of a distribution reads the increase of the histogram's sum"
+mappings: testdata
+source:
+  query: "sum(last_5m):sum:test.latency{*} > 100"
+expected:
+  expr: "sum_over_time((sum(rate(traces_span_metrics_duration_milliseconds_sum{span_kind=\"SPAN_KIND_SERVER\"}[4m]) * 60) / 1000)[5m:1m]) > 100"
+  grade: approximate
+  notes: [COUNTER_RANGE_WIDENED, METRIC_MAPPED, TIME_AGG_SUBQUERY]
