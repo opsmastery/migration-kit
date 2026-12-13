@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- `opsmk parity ingest --vendor datadog` reads the vendor side from Datadog: the canary is counted there per minute of the window. The top-N check is unproven on Datadog, whose query API gives no per-window series count. `lab/scripts/datadog-canary.sh` runs it live through the lab gateway.
 - Mapping packs `datadog-apm` (APM hits and errors of HTTP server spans to the spanmetrics connector's calls) and `datadog-integrations` (Redis memory, PostgreSQL connections, JVM heap). Unmapped metric names in the synthetic corpus drop from 11 to 6.
 - The PromQL writer translates a Datadog distribution mapped to a Prometheus histogram: percentiles with `histogram_quantile`, avg as sum rate over count rate, sum as the sum's increase. min and max stay manual.
 - `--api-url` and `--ca-file` on `opsmk extract`, `opsmk parity alerts` and `opsmk parity panels`: reach Datadog through a proxy, and trust a proxy's CA. The URL must be https; redirects are still never followed.

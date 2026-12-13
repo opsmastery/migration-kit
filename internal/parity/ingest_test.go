@@ -286,3 +286,22 @@ func TestSinceStartDropsOldProcess(t *testing.T) {
 		t.Errorf("without the limit the old value should carry over: %v", got)
 	}
 }
+
+// fakeCounter counts the canary its own way, as Datadog does.
+type fakeCounter struct {
+	fakeQ
+	n float64
+}
+
+func (f fakeCounter) CanaryCount(context.Context, string, time.Time, time.Time) (float64, error) {
+	return f.n, nil
+}
+
+// A side with its own canary count is asked for it, not sent PromQL.
+func TestCheckCanaryCounter(t *testing.T) {
+	prom := fakeQ{rules: []fakeRule{{"opsmk_canary", []backend.Series{val(nil, 600)}}}}
+	c := CheckCanary(context.Background(), map[string]backend.Querier{"open": prom, "vendor": fakeCounter{fakeQ: fakeQ{err: errors.New("no PromQL here")}, n: 540}}, "r1", 600, win, DefaultIngestRule)
+	if c.Status != StatusFail || !strings.Contains(strings.Join(c.Details, "\n"), "vendor holds 540 of 600") {
+		t.Errorf("%+v", c)
+	}
+}
