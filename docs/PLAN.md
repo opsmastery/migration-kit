@@ -162,6 +162,7 @@ The RC is the MVP: Datadog monitors and dashboards to Prometheus rules and Perse
 - [x] Security review of the reader, the CLI file handling and report escaping (2026-12-10; [findings and fixes](security-review.md))
 - [x] Release workflow (`.github/workflows/release.yml`): a `v*` tag builds a draft release signed with keyless cosign, with SBOMs; a pull request that changes the release setup builds a snapshot
 - [x] First tagged release: v0.1.0-rc.1 (2026-12-11), lab-validated, signed with keyless cosign and verified, published as a pre-release
+- [ ] Second release candidate: v0.1.0-rc.2 (2026-12-12): prune dependencies, APM and integration packs, distributions to histograms, proxy flags, Datadog canary, mockdd, ADR 0009
 - [x] Guides in `docs/guides`, README quickstart, name and trademark re-check (2026-12-10: `opsmk` is free in the package registries checked; the trademark notes are kept outside this repo)
 
 ## Development log
