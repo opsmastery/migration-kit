@@ -1,6 +1,6 @@
 # Development plan (open-source track)
 
-Technical milestones for `opsmk`. Each task carries an LLM tier (A, B, C) as defined in [AI-DEVELOPMENT.md](AI-DEVELOPMENT.md). The product Spec is [SPEC.md](SPEC.md); design decisions are in [adr/](adr/).
+Technical milestones for `opsmk`. Each task carries a tier for how much review it needs: A (design first, careful review), B (standard), C (mechanical). Design decisions are in [adr/](adr/).
 
 Rule for every milestone: it ends with a demo and a gate that a script can check. No milestone is "done" on opinion.
 
@@ -20,7 +20,6 @@ Rule for every milestone: it ends with a demo and a gate that a script can check
 | Scaffold complete: IR, grade, prune, firing comparison | done | unit tests pass |
 | Lab compose stack: OTel demo, gateway Collector, open backend | B | `docker compose up` shows data in Grafana |
 | Branching Collector config (ADR 0003) with persistent queues | A | failure-injection test: blackhole one branch, other keeps receiving (done: `lab/scripts/failure-injection.sh`; each backend stopped in turn, the other keeps its rate, the outage is replayed from the file-storage queue) |
-| Spec sync script and hash check in CI | done | `make spec-check` passes |
 
 ## M1: Extract and translate Datadog monitors (week 3 to 5)
 
@@ -52,15 +51,15 @@ These do not block the M1 gate, but each one limits real-world results:
 
 | Item | Tier | Why it matters |
 |---|---|---|
-| Writer applies mapping transforms: scale (thresholds), `where` splits, label renames, type changes | A, design first | Done ([design](design/mapping-transforms.md)): name, `where` matchers, renames, counter reads (`read: rate` for per-second gauges), `fold` and scale (values kept in the vendor's unit). Every host-pack entry is applied; 57 of the 240 corpus monitors use a mapped metric. Distributions to histograms stay unmapped |
+| Writer applies mapping transforms: scale (thresholds), `where` splits, label renames, type changes | A, design first | Done ([design](design/mapping-transforms.md)): name, `where` matchers, renames, counter reads (`read: rate` for per-second gauges), `fold` and scale (values kept in the vendor's unit). Every host-pack entry is applied. Distributions to histograms: done ([design](design/distributions.md)), no shipped entry yet (the unit of Datadog's latency distribution is not in a source) |
 | Query-aware "simple": ignore a rename when the query doesn't use that tag | A | Superseded: the writer applies renames, so unused ones no longer block an entry |
 | Negated tag filters (`{!env:dev}`) in the parser | A | Done: negated filters become `!=` or `!~` matchers (`TAG_EXCLUDED`), and wildcard values become anchored regexes (`TAG_WILDCARD`) |
 | Keyword arguments (`interval="60m"`) and `next_*` windows in the parser | A | Done: both parse; the writer grades them manual with `KEYWORD_ARGUMENT` or `FORECAST_WINDOW` |
-| More mapping packs: APM `trace.*` to span metrics, common integrations | B | App metrics are the bulk of unmapped names |
+| More mapping packs: APM `trace.*` to span metrics, common integrations | B | Done for what sources confirm: `datadog-apm` (hits and errors of HTTP server spans to spanmetrics calls) and `datadog-integrations` (Redis memory, PostgreSQL connections, JVM heap). Unmapped in the corpus: custom `shop.*` metrics, `system.disk.in_use` (Datadog's docs say both percent and fraction), `nginx.net.request` (not a real Datadog metric) and the legacy `trace.*.duration` gauge |
 | `promtool check rules` on generated rules in CI | C | Done: the `promtool` CI job runs `make promtool-check` and `make promtool-test` with promtool 3.16.0 (matching the module in `go.mod`), downloaded and checksum-verified by `scripts/install-promtool.sh` |
 | Record the pack format's `sources:` list (the original brief said `source:`) | C | Keep `mappings/README.md` and the brief consistent |
 | Counter range independent of `--step`, with a scrape-interval option | A | Done ([design](design/counter-range.md)): `--sample-interval` (default 1m); counter and difference reads cover at least 4 samples (`COUNTER_RANGE_WIDENED`). Found by fixture evaluation: `rate()`/`increase()` use a range of one step (1m), which holds a single sample at a 60s scrape or export interval (the OTel SDK default), so counter rules return nothing. Today the workaround is `--step 4m`, which also coarsens the subquery step |
-| Prune follows dependencies: keep a monitor that a kept SLO (`monitor_ids`) or dashboard widget (`alert_id`) uses | A, design first | The reader drops both references today, so the fix touches the reader and the IR. Listed in [limitations](limitations.md) until then (found 2026-12-12) |
+| Prune follows dependencies: keep a monitor that a kept SLO (`monitor_ids`) or dashboard widget (`alert_id`) uses | A, design first | Done ([design](design/prune-dependencies.md)): the reader records `dependsOn` (monitor SLOs, composite members, alert and SLO widgets) and prune keeps what kept assets use, with a note |
 | Earn `exact` for proven shapes | A | Decided in [ADR 0009](adr/0009-when-exact.md) (accepted 2026-12-12): no translated query is exact, because Datadog rolls up before it aggregates and the target resamples; `exact` stays for assets with no query semantics, and parity is the proof for queries |
 
 ## M2: Dashboards and assess (week 6 to 7)
@@ -112,11 +111,11 @@ Security review (A), docs and guides (B, with C for examples), signed releases, 
 
 ## M7: Control-plane hooks (later)
 
-`serve` mode and the agent protocol from ADR 0004. Product work for the hosted side lives outside this repository.
+`serve` mode and the agent protocol from ADR 0004.
 
 ## Release candidate (RC) checklist
 
-The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog monitors and dashboards to Prometheus rules and Perses, with grades, pruning and alert parity, tested on the lab. Status 2026-12-11.
+The RC is the MVP: Datadog monitors and dashboards to Prometheus rules and Perses, with grades, pruning and alert parity, tested on the lab. Status 2026-12-11.
 
 **M1: monitors**
 - [x] `opsmk extract` for Datadog, read-only, matching the documented API
@@ -133,11 +132,11 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 **M2: dashboards and assess**
 - [x] Dashboard reader fetches each dashboard's widgets (the list endpoint has none)
 - [x] Dashboard queries parsed and graded per widget
-- [x] Perses writer, valid under `percli lint` (default target in the spec)
+- [x] Perses writer, valid under `percli lint` (the default target)
 - [x] Grafana writer, imported into the lab Grafana
 - [x] Template-variable and unit mapping
 - [x] `opsmk assess`
-- [x] Decide the spec's open question: Perses or Grafana JSON as the default target. Perses ([ADR 0008](adr/0008-perses-default.md)); `--dashboards grafana|both` for Grafana
+- [x] Decide the default dashboard target: Perses or Grafana JSON as the default target. Perses ([ADR 0008](adr/0008-perses-default.md)); `--dashboards grafana|both` for Grafana
 
 **M3: prune and parity**
 - [x] `opsmk prune` CLI over the existing usage logic, CSV input (retired assets are reported by translate, not translated)
@@ -153,11 +152,11 @@ The RC is the MVP in [SPEC.md](SPEC.md) ("MVP acceptance criteria"): Datadog mon
 - [x] `opsmk check` and the GitHub Action, with an example workflow
 - [x] Fixture evaluation in the conformance suite, so `exact` can be earned ([design](design/fixture-evaluation.md)): 7 cases carry fixtures with hand-derived Datadog results; the writer does not emit `exact` yet
 
-**Other spec criteria**
+**Other MVP criteria**
 - [x] SLOs to OpenSLO: in the RC (decided 2026-12-09). Metric SLOs to OpenSLO v1, one file per time window, checked with `oslo validate` in CI ([design](design/slo-openslo.md)); monitor and time-slice SLOs are manual
 - [x] M0 failure-injection test for the branching Collector (`lab/scripts/failure-injection.sh`)
 - [x] Lab gate: 70% of the lab estate exact or approximate (met 2026-12-10: 88% on the seeded lab account, 123 approximate and 17 manual of 140)
-- [x] The RC is lab-validated (decided 2026-12-11): tested on the lab account, 88% exact or approximate. One pilot estate is the gate for 1.0, not for the RC.
+- [x] The RC is lab-validated (decided 2026-12-11): tested on the lab account, 88% exact or approximate. A run on one real estate is the gate for 1.0, not for the RC.
 
 **Release hardening (from M6)**
 - [x] Security review of the reader, the CLI file handling and report escaping (2026-12-10; [findings and fixes](security-review.md))

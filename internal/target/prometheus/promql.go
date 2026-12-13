@@ -56,6 +56,8 @@ const (
 	NoteForecastWindow         = "FORECAST_WINDOW"
 	NoteKeywordArgument        = "KEYWORD_ARGUMENT"
 	NoteCounterRangeWidened    = "COUNTER_RANGE_WIDENED"
+	NoteHistogramQuantile      = "HISTOGRAM_QUANTILE"
+	NoteHistogramAverage       = "HISTOGRAM_AVERAGE"
 )
 
 // templateVarRE matches a whole tag value that is a dashboard template
@@ -231,6 +233,7 @@ type rangeMode struct {
 	rollup      string // "", or avg/sum/min/max/count
 	rollupRange time.Duration
 	offset      time.Duration
+	hist        string // "bucket", "sum" or "count": which series of a histogram to read
 }
 
 func (m rangeMode) pending() bool { return m.counter != "" || m.rollup != "" }
@@ -280,6 +283,10 @@ func (t *translator) translate(e ir.Expr, m rangeMode) (node, error) {
 		}
 		return node{expr: &parser.NumberLiteral{Val: v}, scalar: true}, nil
 	case ir.ExprMetric:
+		if mm, ok := t.mapping(e.Name); ok && mm.Histogram {
+			t.note(NoteDefaultSpaceAggAvg, "Metric %q has no space aggregator; Datadog's default avg was used.", e.Name)
+			return t.histogramAggregate(e, "avg", nil, mm, m)
+		}
 		leaf, err := t.leaf(e, m)
 		if err != nil {
 			return node{}, err
@@ -301,6 +308,11 @@ func (t *translator) translate(e ir.Expr, m rangeMode) (node, error) {
 }
 
 func (t *translator) spaceAggregate(e ir.Expr, m rangeMode) (node, error) {
+	if len(e.Args) > 0 && e.Args[0].Kind == ir.ExprMetric {
+		if mm, ok := t.mapping(e.Args[0].Name); ok && mm.Histogram {
+			return t.histogramAggregate(e.Args[0], e.Name, e.Args[1:], mm, m)
+		}
+	}
 	op, ok := spaceAggs[e.Name]
 	if !ok {
 		return node{}, t.unsupported(NoteUnsupportedFunction, "Aggregator %q has no PromQL translation yet.", e.Name)
@@ -551,9 +563,15 @@ func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
 	}
 	mm, mapped := t.mapping(metric.Name)
 	var name string
-	if mapped {
+	switch {
+	case mapped && mm.Histogram:
+		if m.hist == "" {
+			return nil, t.unsupported(NoteUnsupportedCombination, "Metric %q is a distribution that maps to a histogram; only avg, sum, count and percentile aggregators translate.", metric.Name)
+		}
+		name = mm.Name + "_" + m.hist
+	case mapped:
 		name = mm.Name
-	} else {
+	default:
 		var nameMapped bool
 		name, nameMapped = t.opts.Names.MapMetric(metric.Name)
 		if !nameMapped {
@@ -648,7 +666,7 @@ func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
 	}
 	vs := &parser.VectorSelector{Name: name, LabelMatchers: matchers, OriginalOffset: m.offset}
 
-	if mapped {
+	if mapped && !mm.Histogram {
 		switch {
 		case mm.Read != "" && m.counter == "":
 			// The vendor value is a per-interval count or per-second rate of
@@ -730,6 +748,11 @@ func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
 	if !mapped {
 		return out, nil
 	}
+	if mm.Histogram {
+		// The caller aggregates and scales the histogram series.
+		t.note(NoteMetricMapped, "Datadog metric %q was written as the histogram %q (mapping pack %s); the query reads its %s series.", metric.Name, mm.Name, mm.Pack, "_"+m.hist)
+		return out, nil
+	}
 
 	if len(mm.Fold) > 0 {
 		var op string
@@ -748,16 +771,9 @@ func (t *translator) leaf(metric ir.Expr, m rangeMode) (parser.Expr, error) {
 		done = append(done, fmt.Sprintf("%s over %s (labels the vendor metric does not have)", op, strings.Join(ls, ", ")))
 	}
 	if mm.Scale != 1 && m.rollup != "count" {
-		// Back to the vendor's unit, so thresholds and panel units keep
-		// their meaning: vendor = target / scale.
-		inv := 1 / mm.Scale
-		if inv*mm.Scale == 1 && len(strconv.FormatFloat(inv, 'g', -1, 64)) <= len(strconv.FormatFloat(mm.Scale, 'g', -1, 64)) {
-			out = binaryExpr(parser.MUL, out, &parser.NumberLiteral{Val: inv}, false)
-			done = append(done, fmt.Sprintf("multiplies by %s to keep Datadog's unit", strconv.FormatFloat(inv, 'g', -1, 64)))
-		} else {
-			out = binaryExpr(parser.DIV, out, &parser.NumberLiteral{Val: mm.Scale}, false)
-			done = append(done, fmt.Sprintf("divides by %s to keep Datadog's unit", strconv.FormatFloat(mm.Scale, 'g', -1, 64)))
-		}
+		var how string
+		out, how = toVendorUnit(out, mm.Scale)
+		done = append(done, how)
 	}
 	msg := fmt.Sprintf("Datadog metric %q was written as %q (mapping pack %s)", metric.Name, name, mm.Pack)
 	if len(done) > 0 {
@@ -947,4 +963,86 @@ func canonical(e parser.Expr) string {
 	default:
 		return e.String()
 	}
+}
+
+// toVendorUnit converts a value in the target's unit back to the vendor's,
+// so thresholds and panel units keep their meaning: vendor = target /
+// scale. It returns the expression and the change in words.
+func toVendorUnit(out parser.Expr, scale float64) (parser.Expr, string) {
+	inv := 1 / scale
+	if inv*scale == 1 && len(strconv.FormatFloat(inv, 'g', -1, 64)) <= len(strconv.FormatFloat(scale, 'g', -1, 64)) {
+		return binaryExpr(parser.MUL, out, &parser.NumberLiteral{Val: inv}, false), fmt.Sprintf("multiplies by %s to keep Datadog's unit", strconv.FormatFloat(inv, 'g', -1, 64))
+	}
+	return binaryExpr(parser.DIV, out, &parser.NumberLiteral{Val: scale}, false), fmt.Sprintf("divides by %s to keep Datadog's unit", strconv.FormatFloat(scale, 'g', -1, 64))
+}
+
+// histogramAggregate translates a space aggregation of a Datadog
+// distribution whose mapping is a Prometheus histogram
+// (docs/design/distributions.md):
+//
+//	pNN   histogram_quantile(0.NN, sum by (g, le) (rate(m_bucket[r])))
+//	avg   sum by (g) (rate(m_sum[r])) / sum by (g) (rate(m_count[r]))
+//	sum   sum by (g) (increase(m_sum[r]))
+//
+// min and max are not kept by Prometheus histograms, so they are manual.
+// The result is converted back to the vendor's unit.
+func (t *translator) histogramAggregate(metric ir.Expr, op string, groupArgs []ir.Expr, mm *ir.MetricMapping, m rangeMode) (node, error) {
+	if m.pending() {
+		return node{}, t.unsupported(NoteUnsupportedCombination, "%s on the distribution %q cannot be translated: the target is a histogram.", m.describe(), metric.Name)
+	}
+	var groups []string
+	for _, g := range groupArgs {
+		ln := t.tagLabel(mm, metric.Name, g.Value)
+		if _, folded := mmFold(mm)[ln]; folded {
+			return node{}, t.unsupported(NoteUnsupportedCombination, "The query groups %q by %s, which the mapping (pack %s) collapses; the vendor metric has no such tag.", metric.Name, g.Value, mm.Pack)
+		}
+		groups = append(groups, ln)
+	}
+	sorted := append([]string(nil), groups...)
+	sort.Strings(sorted)
+	series := func(hist, counter string, by []string) (parser.Expr, error) {
+		rm := m
+		rm.hist, rm.counter, rm.counterFrom = hist, counter, "the mapping"
+		leaf, err := t.leaf(metric, rm)
+		if err != nil {
+			return nil, err
+		}
+		return &parser.AggregateExpr{Op: parser.SUM, Expr: leaf, Grouping: by}, nil
+	}
+	var out parser.Expr
+	switch {
+	case len(op) == 3 && op[0] == 'p' && op[1] >= '0' && op[1] <= '9' && op[2] >= '0' && op[2] <= '9':
+		q, _ := strconv.ParseFloat(op[1:], 64)
+		in, err := series("bucket", "rate", append(append([]string(nil), groups...), "le"))
+		if err != nil {
+			return node{}, err
+		}
+		t.note(NoteHistogramQuantile, "%s of %q became histogram_quantile(%s) over the bucket rates. It interpolates inside the target's buckets, so its accuracy depends on the bucket bounds; Datadog computes percentiles from a sketch with 1%% relative error.", op, metric.Name, strconv.FormatFloat(q/100, 'g', -1, 64))
+		out = call("histogram_quantile", &parser.NumberLiteral{Val: q / 100}, in)
+	case op == "avg":
+		sum, err := series("sum", "rate", groups)
+		if err != nil {
+			return node{}, err
+		}
+		cnt, err := series("count", "rate", groups)
+		if err != nil {
+			return node{}, err
+		}
+		t.note(NoteHistogramAverage, "avg of %q became the histogram's sum rate over its count rate: the mean of the values recorded in the window.", metric.Name)
+		out = binaryExpr(parser.DIV, sum, cnt, len(groups) > 0)
+	case op == "sum":
+		s, err := series("sum", "count", groups)
+		if err != nil {
+			return node{}, err
+		}
+		out = s
+	default:
+		return node{}, t.unsupported(NoteUnsupportedFunction, "%s of the distribution %q has no translation: a Prometheus histogram keeps no %s.", op, metric.Name, op)
+	}
+	if mm.Scale != 1 {
+		var how string
+		out, how = toVendorUnit(out, mm.Scale)
+		t.note(NoteMetricMapped, "The result for %q %s.", metric.Name, how)
+	}
+	return node{expr: out, groups: sorted}, nil
 }

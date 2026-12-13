@@ -25,7 +25,8 @@ func pruneCmd() *cobra.Command {
 		Short: "Mark assets for retirement from usage evidence",
 		Long: `Prune reads a snapshot and a usage export and writes a new snapshot in which
 every asset unused for longer than --idle-days is graded retire, with a note
-giving the evidence. "opsmk translate" then reports retired assets for sign-off
+giving the evidence. An asset that another kept asset uses (a monitor behind
+an SLO, a composite monitor or a dashboard widget) is kept, with a note. "opsmk translate" then reports retired assets for sign-off
 and does not translate them.
 
 The usage export is a CSV with "asset_id,last_used" or "kind,id,last_used[,source]"
@@ -76,7 +77,8 @@ func pruneRun(f pruneFlags, out io.Writer) error {
 		}
 	}
 	cands := prune.Candidates(snap.Assets, u, now, time.Duration(f.idle)*24*time.Hour)
-	snap.Assets = prune.Mark(snap.Assets, cands)
+	cands, kept := prune.KeepDependencies(snap.Assets, cands)
+	snap.Assets = prune.Mark(snap.Assets, cands, kept)
 	if err := snap.Validate(); err != nil {
 		return err
 	}
@@ -94,6 +96,9 @@ func pruneRun(f pruneFlags, out io.Writer) error {
 		}
 	}
 	var b strings.Builder
+	if !snap.DependenciesRecorded {
+		fmt.Fprintf(&b, "Warning: %s does not record which assets use which (it was extracted by an older opsmk).\nA monitor that a kept SLO, composite monitor or dashboard uses can be proposed for retirement.\nExtract again to have prune keep them.\n", f.input)
+	}
 	fmt.Fprintf(&b, "Usage evidence for %d of %d assets. %d proposed for retirement (unused for more than %d days):\n", evidence, len(snap.Assets), len(cands), f.idle)
 	byID := map[string]string{}
 	for _, a := range snap.Assets {
@@ -101,6 +106,12 @@ func pruneRun(f pruneFlags, out io.Writer) error {
 	}
 	for _, c := range cands {
 		fmt.Fprintf(&b, "  - %s %q: %s\n", c.AssetID, byID[c.AssetID], c.Reason)
+	}
+	if len(kept) > 0 {
+		fmt.Fprintf(&b, "%d kept because an asset that stays uses them:\n", len(kept))
+		for _, k := range kept {
+			fmt.Fprintf(&b, "  - %s %q: used by %s\n", k.AssetID, byID[k.AssetID], k.By)
+		}
 	}
 	fmt.Fprintf(&b, "Wrote %s. Translate it to report the retirements for sign-off.\n", f.out)
 	_, err = io.WriteString(out, b.String())

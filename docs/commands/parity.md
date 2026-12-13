@@ -32,7 +32,7 @@ opsmk parity alerts --rules migration/prometheus/datadog-monitors.rules.yaml \
 
 Evaluates each rule on the open backend (`--open`) and matches its firings with the Datadog monitor's events, by the rule's `opsmk_source_id` label. Needs `DATADOG_API_KEY`, `DATADOG_APP_KEY` with `events_read`, and `DD_SITE`. An alert passes when every old firing has a new one starting within 5 minutes, and new firings with no match are at most 10% of the old ones. An alert that fired on neither side is unproven.
 
-`--tests DIR` writes a promtool test file for the unproven alerts, or for every rule when `--open` is not given, which needs no network. `--html FILE` writes a self-contained report with no scripts. Window flags: `--window` (336h), `--from`, `--to` (RFC 3339), `--step` (1m).
+`--tests DIR` writes a promtool test file for the unproven alerts, or for every rule when `--open` is not given, which needs no network. `--html FILE` writes a self-contained report with no scripts. Window flags: `--window` (336h), `--from`, `--to` (RFC 3339), `--step` (1m). `--api-url` and `--ca-file` work as in [extract](extract.md).
 
 ## parity panels
 
@@ -40,6 +40,6 @@ Evaluates each rule on the open backend (`--open`) and matches its firings with 
 opsmk parity panels -i snapshot.json --open http://prometheus:9090 --window 24h --json parity/panels.json
 ```
 
-Queries every translated panel on both sides for the same window. Needs a key with `timeseries_query`. A panel passes when the median relative difference is under 5%. It is unproven below 90% coverage, and fails when more than 10% of the Datadog series have no partner. Other flags: `--dashboard` (Datadog ids), `--window` (1h), `--step`, `--mappings`, `--no-mappings`, `--strategy`, `--sample-interval`, `--json`.
+Queries every translated panel on both sides for the same window. Needs a key with `timeseries_query`. A panel passes when the median relative difference is under 5%. It is unproven below 90% coverage, and fails when more than 10% of the Datadog series have no partner. Other flags: `--api-url` and `--ca-file` (as in [extract](extract.md)), `--dashboard` (Datadog ids), `--window` (1h), `--step`, `--mappings`, `--no-mappings`, `--strategy`, `--sample-interval`, `--json`.
 
 Exit code 1 when a check fails. Commit the JSON results under `parity/` in the migration repo, where `opsmk check` reads them. See the [parity guide](../guides/dual-write-and-parity.md).

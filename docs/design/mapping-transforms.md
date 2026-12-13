@@ -36,7 +36,7 @@ Grades do not change: a translated query is still `approximate` until fixture ev
 
 An entry is used when every difference is one of the above. These remain listed as `needs_transform` in `unmapped-metrics.json` and the metric is written unmapped, as before:
 
-- incompatible types without a defined read: a distribution to a histogram (needs `histogram_quantile` and bucket handling), a gauge to a monotonic sum without `read`, a count or rate to a gauge;
+- incompatible types without a defined read: a gauge to a monotonic sum without `read`, a count or rate to a gauge (a distribution to a histogram is applied since 2026-12-12, see [distributions.md](distributions.md));
 - an entry whose fold attributes mix operations.
 
 `Entry.Simple()` keeps its meaning (the name is the only change). `Entry.Blockers()` lists what the writer cannot apply; `Transforms()` lists, in words, what it applies.

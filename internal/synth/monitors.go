@@ -53,7 +53,7 @@ var (
 		{"query alert", "avg(last_4h):anomalies(avg:system.cpu.user{env:prod}, 'basic', 2) >= 1"},
 		{"query alert", "max(next_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95"}, // forecasts look ahead
 		{"query alert", "avg(last_15m):outliers(avg:system.load.1{*} by {host}, 'DBSCAN', 3) > 0"},
-		{"metric alert", "avg(last_5m):p99:trace.http.request.duration{env:prod} > 2"},
+		{"metric alert", "avg(last_5m):p99:trace.http.request{env:prod} > 2"},
 		{"log alert", `logs("service:checkout status:error").index("*").rollup("count").last("5m") > 50`},
 		{"trace-analytics alert", `trace-analytics("service:payments @http.status_code:5*").rollup("count").last("10m") > 20`},
 		{"service check", `"http.can_connect".over("env:prod").by("host").last(3).count_by_status()`},
