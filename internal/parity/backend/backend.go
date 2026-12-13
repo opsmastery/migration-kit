@@ -418,3 +418,23 @@ func (e *eventTime) UnmarshalJSON(b []byte) error {
 	e.t = time.UnixMilli(ms)
 	return nil
 }
+
+// CanaryCount returns how many opsmk_canary samples for run Datadog holds
+// in [start, end): the canary rolled up to counts per minute, summed over
+// every series. Only whole minutes inside the window count, so a window
+// that does not start on a minute boundary loses its first part minute.
+func (d *Datadog) CanaryCount(ctx context.Context, run string, start, end time.Time) (float64, error) {
+	ss, err := d.QueryRange(ctx, fmt.Sprintf("sum:opsmk_canary{run:%s}.rollup(count, 60)", run), start, end, time.Minute)
+	if err != nil {
+		return 0, err
+	}
+	total := 0.0
+	for _, s := range ss {
+		for _, p := range s.Points {
+			if !p.T.Before(start) && p.T.Before(end) {
+				total += p.V
+			}
+		}
+	}
+	return total, nil
+}

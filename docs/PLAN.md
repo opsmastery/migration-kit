@@ -60,7 +60,7 @@ These do not block the M1 gate, but each one limits real-world results:
 | Record the pack format's `sources:` list (the original brief said `source:`) | C | Keep `mappings/README.md` and the brief consistent |
 | Counter range independent of `--step`, with a scrape-interval option | A | Done ([design](design/counter-range.md)): `--sample-interval` (default 1m); counter and difference reads cover at least 4 samples (`COUNTER_RANGE_WIDENED`). Found by fixture evaluation: `rate()`/`increase()` use a range of one step (1m), which holds a single sample at a 60s scrape or export interval (the OTel SDK default), so counter rules return nothing. Today the workaround is `--step 4m`, which also coarsens the subquery step |
 | Prune follows dependencies: keep a monitor that a kept SLO (`monitor_ids`) or dashboard widget (`alert_id`) uses | A, design first | Done ([design](design/prune-dependencies.md)): the reader records `dependsOn` (monitor SLOs, composite members, alert and SLO widgets) and prune keeps what kept assets use, with a note |
-| Earn `exact` for proven shapes | A | Fixtures exist; deciding which shapes (if any) are exact, given subquery resampling, is a separate design |
+| Earn `exact` for proven shapes | A | Decided in [ADR 0009](adr/0009-when-exact.md) (accepted 2026-12-12): no translated query is exact, because Datadog rolls up before it aggregates and the target resamples; `exact` stays for assets with no query semantics, and parity is the proof for queries |
 
 ## M2: Dashboards and assess (week 6 to 7)
 
@@ -84,7 +84,7 @@ Design: [design/dashboards.md](design/dashboards.md). Status 2026-12-09: all gat
 | Panel parity (data comparison) | A | tolerance rules documented (done: `opsmk parity panels`, rules in design/parity.md) |
 | `opsmk prune` with usage export | B | CSV and TVT inputs (both done; TVT's `tvt usage --source datadog` writes the CSV, see the [prune guide](guides/prune.md)) |
 
-Design: [design/parity.md](design/parity.md). Status 2026-12-11: gates met, including the TVT input. The v2 events filter (`@monitor.id:<id>`) is not documented by Datadog; it was checked live on 2026-12-10; ingest checks run against two Prometheus-compatible backends (the lab), and Datadog-side canary and top-N reads are not built.
+Design: [design/parity.md](design/parity.md). Status 2026-12-11: gates met, including the TVT input. The v2 events filter (`@monitor.id:<id>`) is not documented by Datadog; it was checked live on 2026-12-10; ingest checks run against two Prometheus-compatible backends (the lab). `--vendor datadog` (2026-12-12) counts the canary on Datadog, tested against a mocked API only; the top-N check stays unproven on Datadog, whose query API has no per-window series count.
 
 ## M4: Collector config and GitOps check (week 11 to 12)
 

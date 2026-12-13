@@ -1,0 +1,22 @@
+# Overlay for a live ingest-parity run against Datadog: the vendor metrics
+# branch goes to Datadog with the datadog exporter. The key is read from the
+# gateway's environment (DD_API_KEY, passed through from the shell by
+# compose), never from a file. Metrics only; logs and traces stay on debug.
+exporters:
+  datadog/metrics-vendor:
+    api:
+      key: ${env:DD_API_KEY}
+      site: ${env:DD_SITE}
+    sending_queue:
+      enabled: true
+      storage: file_storage/queue
+      queue_size: 5000
+    retry_on_failure:
+      max_elapsed_time: 15m
+
+service:
+  pipelines:
+    metrics/vendor:
+      receivers: [forward/metrics-vendor]
+      processors: [cumulativetodelta, batch]
+      exporters: [datadog/metrics-vendor]

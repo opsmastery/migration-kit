@@ -40,6 +40,8 @@ With `LAB_HOST` set, `lab.sh` copies `lab/` to that host with rsync and runs com
 | `collector/overlay-parity.yaml`, `env.parity` | the vendor metrics branch writes to `prometheus-vendor` |
 | `collector/overlay-parity-loss.yaml`, `env.parity-loss` | the same, plus a filter on the open branch that drops 10 of every 50 canary series |
 | `scripts/parity-gate.sh` | the M3 ingest gate: the clean run must pass, the loss run must fail; restores `env.example` after |
+| `collector/overlay-datadog.yaml`, `env.datadog` | the vendor metrics branch writes to Datadog; the key comes from the shell (`DD_API_KEY`), never a file |
+| `scripts/datadog-canary.sh` | live ingest parity against Datadog: canary through the gateway, counted on the lab Prometheus and on Datadog; restores `env.example` after |
 | `scripts/failure-injection.sh` | the M0 gate: stops each backend in turn; the other must keep its rate, and the stopped one must be replayed from the queue; restores `env.example` after |
 
 Gateway OTLP is on `127.0.0.1:14317` (gRPC) and `14318` (HTTP), and its own metrics, including per-branch `otelcol_exporter_sent_*` counts, are on `127.0.0.1:18888`.
@@ -52,6 +54,16 @@ lab/scripts/parity-gate.sh
 ```
 
 It runs `opsmk parity ingest` twice, with a canary written through the gateway: once with `env.parity` (expect PASS) and once with `env.parity-loss` (expect FAIL on canary, exporter counters and top-N). Passed on 2026-12-09.
+
+## Datadog canary
+
+```sh
+export DATADOG_API_KEY=... DATADOG_APP_KEY=...   # the app key needs timeseries_query
+make lab-up
+lab/scripts/datadog-canary.sh
+```
+
+It checks the API key, switches the gateway's vendor metrics branch to Datadog, writes a canary of 10 series for 5 minutes, waits 3 minutes for Datadog to index it, and runs `opsmk parity ingest --vendor datadog`. The canary and exporter-counter checks must pass; top-N is unproven on Datadog. The canary is billed as custom metrics (`CANARY_SERIES`, default 10).
 
 ## Failure-injection gate
 

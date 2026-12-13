@@ -200,3 +200,32 @@ func TestSameHostRefusesSchemeChange(t *testing.T) {
 		t.Errorf("http to https on the same host refused: %v", err)
 	}
 }
+
+// The canary count sums the per-minute counts of every series inside the
+// window and asks Datadog for the run's canary only.
+func TestDatadogCanaryCount(t *testing.T) {
+	start := time.Date(2026, 12, 12, 10, 0, 0, 0, time.UTC)
+	var query string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.Query().Get("query")
+		ms := func(m int) int64 { return start.Add(time.Duration(m) * time.Minute).UnixMilli() }
+		_, _ = fmt.Fprintf(w, `{"status":"ok","series":[
+			{"metric":"opsmk_canary","tag_set":["series:0"],"pointlist":[[%d,6],[%d,6],[%d,6]]},
+			{"metric":"opsmk_canary","tag_set":["series:1"],"pointlist":[[%d,6],[%d,null],[%d,99]]}]}`,
+			ms(0), ms(1), ms(-1), ms(0), ms(1), ms(10))
+	}))
+	defer srv.Close()
+	d := &Datadog{BaseURL: srv.URL, APIKey: "k", AppKey: "a"}
+	n, err := d.CanaryCount(context.Background(), "r1", start, start.Add(10*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Inside [start, end): 6+6 for series 0, 6 for series 1. The minute
+	// before the window and the one at its end do not count.
+	if n != 18 {
+		t.Errorf("count = %v, want 18", n)
+	}
+	if query != "sum:opsmk_canary{run:r1}.rollup(count, 60)" {
+		t.Errorf("query = %q", query)
+	}
+}

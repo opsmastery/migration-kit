@@ -59,6 +59,28 @@ func instant(ctx context.Context, q backend.Querier, query string, at time.Time)
 	return q.QueryRange(ctx, query, at.Add(-time.Minute), at, time.Minute)
 }
 
+// CanaryCounter is a side that counts canary samples its own way, such as
+// Datadog, which has no PromQL.
+type CanaryCounter interface {
+	CanaryCount(ctx context.Context, run string, start, end time.Time) (float64, error)
+}
+
+// CanaryCount is how many canary samples for run side holds in the window.
+func CanaryCount(ctx context.Context, side backend.Querier, run string, w Window) (float64, error) {
+	if cc, ok := side.(CanaryCounter); ok {
+		return cc.CanaryCount(ctx, run, w.Start, w.End)
+	}
+	ss, err := instant(ctx, side, fmt.Sprintf(`sum(count_over_time(opsmk_canary{run=%q}[%s]))`, run, w.promRange()), w.End)
+	if err != nil {
+		return 0, err
+	}
+	got := 0.0
+	for _, v := range last(ss) {
+		got += v
+	}
+	return got, nil
+}
+
 // CheckCanary checks each side holds the canary samples written for run.
 // expected is the number of samples written in the window.
 func CheckCanary(ctx context.Context, sides map[string]backend.Querier, run string, expected int, w Window, r IngestRule) Check {
@@ -67,18 +89,13 @@ func CheckCanary(ctx context.Context, sides map[string]backend.Querier, run stri
 		c.Status, c.Summary = StatusUnproven, "no canary samples were written in the window"
 		return c
 	}
-	query := fmt.Sprintf(`sum(count_over_time(opsmk_canary{run=%q}[%s]))`, run, w.promRange())
 	worst := 1.0
 	names := sortedNames(sides)
 	for _, name := range names {
-		ss, err := instant(ctx, sides[name], query, w.End)
+		got, err := CanaryCount(ctx, sides[name], run, w)
 		if err != nil {
 			c.Status, c.Summary = StatusUnproven, fmt.Sprintf("%s: %v", name, err)
 			return c
-		}
-		got := 0.0
-		for _, v := range last(ss) {
-			got += v
 		}
 		share := got / float64(expected)
 		worst = math.Min(worst, share)
