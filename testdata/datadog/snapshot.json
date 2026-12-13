@@ -2828,7 +2828,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "avg(last_5m):p99:trace.http.request.duration{env:prod} > 2",
+          "text": "avg(last_5m):p99:trace.http.request{env:prod} > 2",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -2844,7 +2844,7 @@
                     "args": [
                       {
                         "kind": "metric",
-                        "name": "trace.http.request.duration",
+                        "name": "trace.http.request",
                         "labels": {
                           "env": "prod"
                         }
@@ -2875,7 +2875,7 @@
         "id": 100031,
         "name": "[payments] needs review (31)",
         "type": "metric alert",
-        "query": "avg(last_5m):p99:trace.http.request.duration{env:prod} \u003e 2",
+        "query": "avg(last_5m):p99:trace.http.request{env:prod} \u003e 2",
         "tags": [
           "team:payments",
           "corpus:synthetic"
@@ -9900,7 +9900,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "avg(last_5m):p99:trace.http.request.duration{env:prod} > 2",
+          "text": "avg(last_5m):p99:trace.http.request{env:prod} > 2",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -9916,7 +9916,7 @@
                     "args": [
                       {
                         "kind": "metric",
-                        "name": "trace.http.request.duration",
+                        "name": "trace.http.request",
                         "labels": {
                           "env": "prod"
                         }
@@ -9947,7 +9947,7 @@
         "id": 100111,
         "name": "[payments] needs review (111)",
         "type": "metric alert",
-        "query": "avg(last_5m):p99:trace.http.request.duration{env:prod} \u003e 2",
+        "query": "avg(last_5m):p99:trace.http.request{env:prod} \u003e 2",
         "tags": [
           "team:payments",
           "corpus:synthetic"
@@ -16984,7 +16984,7 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "avg(last_5m):p99:trace.http.request.duration{env:prod} > 2",
+          "text": "avg(last_5m):p99:trace.http.request{env:prod} > 2",
           "signal": "metrics",
           "expr": {
             "kind": "binary",
@@ -17000,7 +17000,7 @@
                     "args": [
                       {
                         "kind": "metric",
-                        "name": "trace.http.request.duration",
+                        "name": "trace.http.request",
                         "labels": {
                           "env": "prod"
                         }
@@ -17031,7 +17031,7 @@
         "id": 100191,
         "name": "[payments] needs review (191)",
         "type": "metric alert",
-        "query": "avg(last_5m):p99:trace.http.request.duration{env:prod} \u003e 2",
+        "query": "avg(last_5m):p99:trace.http.request{env:prod} \u003e 2",
         "tags": [
           "team:payments",
           "corpus:synthetic"

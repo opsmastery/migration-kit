@@ -1,0 +1,28 @@
+# Test-only pack for the distribution to histogram path. Not shipped: the
+# unit of Datadog's trace.<span> latency distribution is not stated in a
+# source yet (mappings/README.md, "Adding entries"). The scale here is an
+# assumption made for the test.
+apiVersion: opsmk.dev/mapping/v1alpha1
+kind: MappingPack
+metadata:
+  name: conformance-latency
+  vendor: datadog
+  description: Test-only distribution to histogram entries
+  sources:
+    - id: spanmetrics
+      title: OpenTelemetry Collector spanmetrics connector
+      url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/3e3376dd243eafa24c914f9acdc9ad37d2714fd0/connector/spanmetricsconnector/connector.go
+attributes:
+  - from: service
+    to: service.name
+    resource: true
+metrics:
+  - from: test.latency
+    from_type: distribution
+    to: traces.span.metrics.duration
+    to_type: histogram
+    unit: ms
+    scale: 1000
+    where:
+      span.kind: SPAN_KIND_SERVER
+    sources: [spanmetrics]

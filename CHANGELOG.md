@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- Mapping packs `datadog-apm` (APM hits and errors of HTTP server spans to the spanmetrics connector's calls) and `datadog-integrations` (Redis memory, PostgreSQL connections, JVM heap). Unmapped metric names in the synthetic corpus drop from 11 to 6.
+- The PromQL writer translates a Datadog distribution mapped to a Prometheus histogram: percentiles with `histogram_quantile`, avg as sum rate over count rate, sum as the sum's increase. min and max stay manual.
 - `--api-url` and `--ca-file` on `opsmk extract`, `opsmk parity alerts` and `opsmk parity panels`: reach Datadog through a proxy, and trust a proxy's CA. The URL must be https; redirects are still never followed.
 
 ### Security
@@ -27,6 +29,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- The synthetic corpus queries p99 on the latency distribution `trace.http.request`, not the legacy `trace.http.request.duration` gauge, which Datadog does not allow percentiles on.
 - `opsmk mcp`, `opsmk serve` and `opsmk parity slo` are hidden from `--help` until they are built; they still exit with "not implemented yet".
 - The example workflow uses the Action at a release tag instead of `main`, and checks rules with promtool 3.16.0, the version CI uses.
 - The product spec and the AI-assistance notes moved out of the repository, with the spec sync script and `make spec-check`. Milestones stay in `docs/PLAN.md`. ADR 0004 no longer describes a hosted service.

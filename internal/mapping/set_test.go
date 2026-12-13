@@ -114,7 +114,8 @@ func TestSimple(t *testing.T) {
 		{"gauge to monotonic sum", func(e *Entry) { e.ToType, e.Monotonic = "sum", true }, false, []string{"convert gauge to monotonic sum"}},
 		{"count to non-monotonic sum", func(e *Entry) { e.FromType, e.ToType = "count", "sum" }, false, []string{"convert count to non-monotonic sum"}},
 		{"count to gauge", func(e *Entry) { e.FromType = "count" }, false, []string{"convert count to gauge"}},
-		{"distribution to histogram", func(e *Entry) { e.FromType, e.ToType = "distribution", "histogram" }, false, []string{"convert distribution to histogram"}},
+		{"distribution to histogram", func(e *Entry) { e.FromType, e.ToType = "distribution", "histogram" }, false, []string{"read the histogram's buckets, sum and count"}},
+		{"distribution to gauge", func(e *Entry) { e.FromType = "distribution" }, false, []string{"convert distribution to gauge"}},
 		{"several", func(e *Entry) { e.Scale, e.Where = 1024, map[string]string{"direction": "read"} }, false, []string{"scale by 1024", "select direction=read"}},
 	}
 	for _, tt := range tests {

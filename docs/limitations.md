@@ -15,7 +15,8 @@ Read these before you rely on a result. opsmk is a release candidate, and its gr
 - Composite monitors and monitors whose query does not parse are graded manual.
 - Monitor SLOs and time-slice SLOs are manual and get no file. Only metric SLOs translate.
 - Notification routes (who gets paged) are counted and skipped. Alertmanager routes are not generated.
-- A metric with no mapping keeps its Datadog name and is listed in `report/unmapped-metrics.json`. Built-in mapping packs cover common integrations only.
+- A metric with no mapping keeps its Datadog name and is listed in `report/unmapped-metrics.json`. Built-in mapping packs cover host metrics, APM hits and errors of HTTP server spans, Redis memory, PostgreSQL connections and JVM heap only.
+- APM: Datadog's operation name (`http.request`) has no published mapping to OTel spans, so the APM pack selects server spans. A service with other server spans (gRPC) is counted together; add a `span.name` filter. No latency (`trace.<span>` distribution) entry ships yet; the writer handles distributions to histograms, but the distribution's unit is not stated in a source.
 - A dashboard panel that cannot be translated becomes a text panel with the original query, and the dashboard takes the grade of its worst panel.
 - `opsmk prune` keeps a monitor that a kept SLO, composite monitor or dashboard alert widget uses, but it does not follow monitor summary widgets (they select monitors by search) or references from outside the snapshot, such as Terraform or runbooks. Snapshots extracted before 0.1.0-rc.2 do not record references; extract again.
 

@@ -1,0 +1,51 @@
+# Datadog APM trace metrics → OpenTelemetry Collector spanmetrics connector.
+# Format and rules: mappings/README.md. Canonical form: mapping.Marshal.
+apiVersion: opsmk.dev/mapping/v1alpha1
+kind: MappingPack
+metadata:
+  name: datadog-apm
+  vendor: datadog
+  description: Datadog APM trace metrics (hits and errors of HTTP server spans) to the OpenTelemetry Collector spanmetrics connector, default namespace
+  sources:
+    - id: datadog-trace-metrics
+      title: Datadog trace metrics namespace (types and tags of trace.<SPAN_NAME>.hits and .errors)
+      url: https://docs.datadoghq.com/tracing/metrics/metrics_namespace/
+    - id: datadog-service-entry
+      title: Datadog, mapping OpenTelemetry semantic conventions to service-entry spans (server and consumer spans carry trace metrics)
+      url: https://docs.datadoghq.com/opentelemetry/guide/service_entry_spans_mapping/
+    - id: otel-spanmetrics
+      title: OpenTelemetry Collector spanmetrics connector (calls is a monotonic sum with span.name, span.kind and status.code dimensions)
+      url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/3e3376dd243eafa24c914f9acdc9ad37d2714fd0/connector/spanmetricsconnector/connector.go
+    - id: otel-traceutil
+      title: OpenTelemetry Collector traceutil (SPAN_KIND_SERVER and STATUS_CODE_ERROR values)
+      url: https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/3e3376dd243eafa24c914f9acdc9ad37d2714fd0/internal/coreinternal/traceutil/traceutil.go
+attributes:
+  - from: host
+    to: host.name
+    resource: true
+  - from: service
+    to: service.name
+  - from: resource_name
+    to: span.name
+metrics:
+  - from: trace.http.request.errors
+    from_type: count
+    to: traces.span.metrics.calls
+    to_type: sum
+    monotonic: true
+    unit: '{call}'
+    where:
+      span.kind: SPAN_KIND_SERVER
+      status.code: STATUS_CODE_ERROR
+    sources: [datadog-trace-metrics, datadog-service-entry, otel-spanmetrics, otel-traceutil]
+    note: Datadog names HTTP server spans http.request in most tracers; no published rule maps that operation name to OTel spans, so this selects server spans. Datadog counts spans flagged as errors; OTel HTTP server spans get STATUS_CODE_ERROR for 5xx responses only. The connector sets no unit on calls; {call} is an annotation and does not change the Prometheus name. Datadog's resource_name and OTel's span.name match only when the span name is the route (GET /cart).
+  - from: trace.http.request.hits
+    from_type: count
+    to: traces.span.metrics.calls
+    to_type: sum
+    monotonic: true
+    unit: '{call}'
+    where:
+      span.kind: SPAN_KIND_SERVER
+    sources: [datadog-trace-metrics, datadog-service-entry, otel-spanmetrics, otel-traceutil]
+    note: Datadog names HTTP server spans http.request in most tracers; no published rule maps that operation name to OTel spans, so this selects server spans, which Datadog lists as service-entry spans that carry trace metrics. A service with other server spans (gRPC) is counted too; add a span.name filter if so. The connector sets no unit on calls; {call} is an annotation and does not change the Prometheus name.
