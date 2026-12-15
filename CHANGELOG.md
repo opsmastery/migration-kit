@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.1.0-rc.2] - 2026-12-12
+
+Second release candidate. Prune keeps what kept assets depend on, APM and integration mapping packs, distributions translated to histograms, Datadog proxy flags, and the ingest canary counted on Datadog. Still lab-validated: a run on one real estate is the gate for 1.0.
+
 ### Added
 
 - `lab/mockdd`: a mock Datadog API (https, loopback only) serving the synthetic estate, for trying `extract` and `parity alerts` without an account. Ported from the internal prototype's mock lab.
@@ -36,7 +40,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `opsmk mcp`, `opsmk serve` and `opsmk parity slo` are hidden from `--help` until they are built; they still exit with "not implemented yet".
 - The example workflow uses the Action at a release tag instead of `main`, and checks rules with promtool 3.16.0, the version CI uses.
 - The product spec and the AI-assistance notes moved out of the repository, with the spec sync script and `make spec-check`. Milestones stay in `docs/PLAN.md`. ADR 0004 no longer describes a hosted service.
-- README quickstart: clone the repository for the synthetic estate, which is not in the release archive. Known limitations: `opsmk prune` does not follow dependencies.
+- README quickstart: clone the repository for the synthetic estate, which is not in the release archive.
 
 ## [0.1.0-rc.1] - 2026-12-11
 
