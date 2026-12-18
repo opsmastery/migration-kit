@@ -23,16 +23,17 @@ checksum:
 sboms:
   - artifacts: archive
 
+# One Sigstore bundle (signature, certificate and transparency log entry)
+# next to checksums.txt. cosign 3 refuses the separate --output-signature
+# and --output-certificate files unless a bundle is also written.
 signs:
   - cmd: cosign
     artifacts: checksum
-    certificate: "${artifact}.pem"
-    signature: "${artifact}.sig"
+    signature: "${artifact}.sigstore.json"
     args:
       - sign-blob
       - --yes
-      - --output-certificate=${certificate}
-      - --output-signature=${signature}
+      - --bundle=${signature}
       - ${artifact}
 
 # Draft first: a person reads the release and publishes it. A tag with a
