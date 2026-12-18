@@ -16,12 +16,12 @@ tar -xzf opsmk_<version>_<os>_<arch>.tar.gz opsmk
 
 ```bash
 cosign verify-blob checksums.txt \
-  --certificate checksums.txt.pem --signature checksums.txt.sig \
+  --bundle checksums.txt.sigstore.json \
   --certificate-identity-regexp 'https://github.com/opsmastery/migration-kit/' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-A successful check prints `Verified OK`. Newer cosign versions warn that `--certificate` and `--signature` are deprecated in favor of bundles; the check still works.
+A successful check prints `Verified OK`. The bundle holds the signature, the signing certificate and the transparency log entry in one file. `v0.1.0-rc.1` was signed the older way: for that release, pass `--certificate checksums.txt.pem --signature checksums.txt.sig` in place of `--bundle`.
 
 From source (Go 1.26 or later): `make build` writes `bin/opsmk`.
 

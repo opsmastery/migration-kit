@@ -4,7 +4,17 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Fixed
+
+- Release signing writes one Sigstore bundle, `checksums.txt.sigstore.json`, in place of the separate `checksums.txt.sig` and `checksums.txt.pem`. The cosign version the release workflow now installs refuses the two separate files, which failed the `v0.1.0-rc.2` release run at the signing step.
+
+### Changed
+
+- The install guide verifies `checksums.txt` with `cosign verify-blob --bundle checksums.txt.sigstore.json`. `v0.1.0-rc.1` keeps its `.sig` and `.pem` files.
+
 ## [0.1.0-rc.2] - 2026-12-12
+
+Tagged on 2026-12-18 but never published: the release run failed at signing, so this tag has no archives. The changes below ship in the next release candidate.
 
 Second release candidate. Prune keeps what kept assets depend on, APM and integration mapping packs, distributions translated to histograms, Datadog proxy flags, and the ingest canary counted on Datadog. Still lab-validated: a run on one real estate is the gate for 1.0.
 
