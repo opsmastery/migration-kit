@@ -162,8 +162,8 @@ The RC is the MVP: Datadog monitors and dashboards to Prometheus rules and Perse
 - [x] Security review of the reader, the CLI file handling and report escaping (2026-12-10; [findings and fixes](security-review.md))
 - [x] Release workflow (`.github/workflows/release.yml`): a `v*` tag builds a draft release signed with keyless cosign, with SBOMs; a pull request that changes the release setup builds a snapshot
 - [x] First tagged release: v0.1.0-rc.1 (2026-12-11), lab-validated, signed with keyless cosign and verified, published as a pre-release
-- [ ] Second release candidate: v0.1.0-rc.2 (2026-12-12): prune dependencies, APM and integration packs, distributions to histograms, proxy flags, Datadog canary, mockdd, ADR 0009
-  - `v0.1.0-rc.2` was tagged on 2026-12-18 and its release run failed at signing (cosign 3 needs `--bundle`). Fixed in OMK-REL-3; the next tag is `v0.1.0-rc.3`.
+- [x] Second published release candidate: v0.1.0-rc.3 (2026-12-18): prune dependencies, APM and integration packs, distributions to histograms, proxy flags, Datadog canary, mockdd, ADR 0009
+  - `v0.1.0-rc.2` was tagged on 2026-12-18 and its release run failed at signing (cosign 3 needs `--bundle`). Fixed in OMK-REL-3. The rc.2 tag was removed and never had a release.
 - [x] Guides in `docs/guides`, README quickstart, name and trademark re-check (2026-12-10: `opsmk` is free in the package registries checked; the trademark notes are kept outside this repo)
 
 ## Development log
@@ -174,6 +174,7 @@ The RC is the MVP: Datadog monitors and dashboards to Prometheus rules and Perse
 | 2026-12-11 | govulncheck before tagging: three standard-library advisories reachable from the code (GO-2026-7049, 7051, 7052), fixed by raising `go` in `go.mod` to 1.26.12. gitleaks over the full history: one hit, a false positive (a Prometheus strategy name in a help string). |
 | 2026-12-11 | Repository made public. `v0.1.0-rc.1` tagged on `b7165f7` and published as a pre-release: four archives and SBOMs, checksums and the cosign signature verified against the release workflow identity. Ruleset on main: pull request, one code-owner approval, CI required, no force-push or deletion. |
 | 2026-12-12 | Deep review before the next RC: hand-read parity, grading, prune, `check` and the Action; fuzzed the query parser and PromQL writer (about 12 million inputs over three runs); checked every CLI flag against the docs and translate output for byte-identical reruns. Fixed in #41: alert firings paired to match as many as possible (nearest-first pairing could report a false fail), a crash on a tag value Prometheus refuses as a matcher, colliding group keys, and `dev` as the version of `go install` builds. This change: govulncheck, gitleaks and the Action itself run in CI, the Action pins `setup-go` by SHA, unbuilt commands are hidden, docs updated. Open: prune dependencies (above). |
+| 2026-12-18 | CI moved to a local runner (`scripts/ci.sh`, pre-push hook). `v0.1.0-rc.2` tagged, release run failed at signing; signing switched to one Sigstore bundle (OMK-REL-3) and the rc.2 tag removed. `v0.1.0-rc.3` tagged on `374e48e` and published as a pre-release: four archives and SBOMs, checksums and the cosign bundle verified against the release workflow identity. |
 
 ## Working agreements
 
