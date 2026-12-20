@@ -4,19 +4,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
-### Fixed
+## [0.1.0-rc.3] - 2026-12-18
 
-- Release signing writes one Sigstore bundle, `checksums.txt.sigstore.json`, in place of the separate `checksums.txt.sig` and `checksums.txt.pem`. The cosign version the release workflow now installs refuses the two separate files, which failed the `v0.1.0-rc.2` release run at the signing step.
-
-### Changed
-
-- The install guide verifies `checksums.txt` with `cosign verify-blob --bundle checksums.txt.sigstore.json`. `v0.1.0-rc.1` keeps its `.sig` and `.pem` files.
-
-## [0.1.0-rc.2] - 2026-12-12
-
-Tagged on 2026-12-18 but never published: the release run failed at signing, so this tag has no archives. The changes below ship in the next release candidate.
-
-Second release candidate. Prune keeps what kept assets depend on, APM and integration mapping packs, distributions translated to histograms, Datadog proxy flags, and the ingest canary counted on Datadog. Still lab-validated: a run on one real estate is the gate for 1.0.
+Third release candidate, and the second one published. `v0.1.0-rc.2` was tagged on 2026-12-18 but never published: its release run failed at signing, and the tag was removed. Everything prepared for it ships here. Prune keeps what kept assets depend on, APM and integration mapping packs, distributions translated to histograms, Datadog proxy flags, and the ingest canary counted on Datadog. Still lab-validated: a run on one real estate is the gate for 1.0.
 
 ### Added
 
@@ -43,6 +33,7 @@ Second release candidate. Prune keeps what kept assets depend on, APM and integr
 - `opsmk translate`: a tag value Prometheus cannot take as a matcher (a wildcard value that is not valid UTF-8) now grades the query manual instead of crashing. Found by a new fuzz test of the parser and PromQL writer.
 - `opsmk --version` and the `toolVersion` in reports said `dev` for a binary built with `go install` (and so in the GitHub Action); they now show the module version.
 - `opsmk parity panels`: two Datadog tags that sanitise to the same Prometheus label (for example `k8s-pod` and `k8s_pod`) with different values used to overwrite each other in map order, so a run could differ from the last. The panel is now reported unproven with the two tags named.
+- Release signing writes one Sigstore bundle, `checksums.txt.sigstore.json`, in place of the separate `checksums.txt.sig` and `checksums.txt.pem`. The cosign version the release workflow now installs refuses the two separate files, which failed the `v0.1.0-rc.2` release run at the signing step.
 
 ### Changed
 
@@ -51,6 +42,7 @@ Second release candidate. Prune keeps what kept assets depend on, APM and integr
 - The example workflow uses the Action at a release tag instead of `main`, and checks rules with promtool 3.16.0, the version CI uses.
 - The product spec and the AI-assistance notes moved out of the repository, with the spec sync script and `make spec-check`. Milestones stay in `docs/PLAN.md`. ADR 0004 no longer describes a hosted service.
 - README quickstart: clone the repository for the synthetic estate, which is not in the release archive.
+- The install guide verifies `checksums.txt` with `cosign verify-blob --bundle checksums.txt.sigstore.json`. `v0.1.0-rc.1` keeps its `.sig` and `.pem` files.
 
 ## [0.1.0-rc.1] - 2026-12-11
 
