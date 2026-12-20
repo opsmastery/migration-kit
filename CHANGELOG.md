@@ -4,6 +4,14 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- `opsmk prune --usage` reads Dynatrace rows from `tvt usage --source dynatrace` (`dynatrace:query-log-view`) for a Dynatrace snapshot. opsmk has no Dynatrace extract yet, so no snapshot matches them today.
+
+### Changed
+
+- `opsmk prune` and `opsmk assess` refuse a usage row whose source names another vendor than the snapshot's. Before, the row was read as the snapshot's vendor and matched nothing.
+
 ## [0.1.0-rc.3] - 2026-12-18
 
 Third release candidate, and the second one published. `v0.1.0-rc.2` was tagged on 2026-12-18 but never published: its release run failed at signing, and the tag was removed. Everything prepared for it ships here. Prune keeps what kept assets depend on, APM and integration mapping packs, distributions translated to histograms, Datadog proxy flags, and the ingest canary counted on Datadog. Still lab-validated: a run on one real estate is the gate for 1.0.
