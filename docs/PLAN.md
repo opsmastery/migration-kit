@@ -101,9 +101,61 @@ Design: [design/collector-config.md](design/collector-config.md). Status 2026-12
 | Task | Tier | Gate |
 |---|---|---|
 | New Relic NRQL reader and parser | A | corpus |
-| Dynatrace DQL/metric selector reader (mark OneAgent estates parity-limited) | A | corpus |
+| Dynatrace DQL/metric selector reader (mark OneAgent estates parity-limited) | A | corpus. Broken into OMK-DT-1 to OMK-DT-6 below |
 | SLO translation to OpenSLO | B | fixtures. Moved into the RC and done: OpenSLO v1, valid under `oslo validate` ([design](design/slo-openslo.md)). Still open: compiling to burn-rate rules (Sloth reads only v1alpha), and SLO parity |
 | MCP server (ADR 0006), read-only tools | B | tool schema tests |
+
+### M5 Dynatrace reader: tasks
+
+Planned 2026-12-20. One pull request per task, in this order. Each task after the first builds on the one before it.
+
+What the plan rests on:
+
+- **Recorded answers, not the docs.** Telemetry Value Tracker (tvt) captured a Dynatrace SaaS trial tenant on 2026-12-19 and recorded what a read-only platform token gets in its [ADR 0015](https://github.com/opsmastery/tvt/blob/main/docs/adr/0015-dynatrace-on-a-platform-only-tenant.md). opsmk builds for that tier: platform APIs and a platform token.
+- **Classic is not covered.** The tenant has no classic dashboards API (404), no objects in the metric events schema and no classic token. Classic dashboards, metric events, classic SLOs and Managed clusters are named gaps until a tenant that has them is captured. No code path for them ships untested.
+- **The trial tenant is temporary.** Every fixture a task needs is captured before the code that reads it. All tests run from scrubbed fixtures: no tenant and no credentials in CI.
+- **Read-only.** GET, and POST only to the Grail query path. No billed query (DQL on logs, spans or events) unless the task names it, with the scanned bytes recorded in the pull request.
+- **One reading of a query across the suite.** tvt owns the metric selector and DQL extractors (`pkg/parse/dtselector`, `pkg/parse/dql`). opsmk imports them and does not fork them.
+
+| ID | Task | Tier | Gate | Status |
+|---|---|---|---|---|
+| OMK-DT-1 | `internal/source/dynatrace`: read-only extract of Davis anomaly detectors, platform SLOs, and the tenant's own Dashboards and Notebooks into a snapshot, and `opsmk extract --source dynatrace` | A, design first | recorded-fixture tests; a request that is not GET fails the test; the snapshot validates; ids match the rows `tvt usage --source dynatrace` writes | Open |
+| OMK-DT-2 | `lab/mockdt`: a mock server on loopback for the endpoints OMK-DT-1 reads, serving the scrubbed fixtures, plus a scrubber check in `make ci` | B | `opsmk extract --source dynatrace` against the mock gives the golden snapshot; the check fails on a token, an email outside `example.com` or a real environment ID | Open |
+| OMK-DT-3 | Query reading: import tvt's extractors, record on each query what it reads (metric keys, tables, dimensions) and whether the reading is assumed | A | the import builds with `CGO_ENABLED=0`; every fixture query has a pinned reading; a query the extractor cannot read is marked assumed, never empty | Open |
+| OMK-DT-4 | Translation: metric selectors and simple DQL `timeseries` to PromQL, DQL log filters to LogQL, each graded exact, approximate or manual (needs a human) | A, design first | conformance corpus with one case per supported shape and one per refused shape; anything not understood is manual with a note, never guessed | Open |
+| OMK-DT-5 | `opsmk assess` and parity for Dynatrace assets: OneAgent estates marked parity-limited, and Dashboard and Notebook use taken from the query log through the usage CSV | A | assess runs on the fixture snapshot; a parity run on an estate fed by OneAgent reports limited, not pass; an asset with no usage row is never retired | Open |
+| OMK-DT-6 | Docs: `docs/commands/`, `docs/limitations.md`, the README sources table, CHANGELOG | B | every flag and gap in the code is in the docs; `make ci` passes | Open |
+
+**OMK-DT-1, the reader.**
+- Endpoints, all recorded in ADR 0015: detectors from `/platform/classic/environment-api/v2/settings/objects` with schema `builtin:davis.anomaly-detectors` (the DQL is in `value.analyzer.input[]` under `query`); SLOs from `/platform/slo/v1/slos` (DQL in `customSli.indicator`); documents from `/platform/document/v1/documents`, then `/{id}/content` (a Dashboard holds DQL in `tiles.<n>.query`, a Notebook in `sections[].state.input.value`).
+- Kinds and ids: a detector is a monitor, an SLO is an SLO, a Dashboard is a dashboard (`dynatrace-dashboard-<document id>`, the id tvt writes in the usage CSV). A Notebook has no IR kind of its own: it is read as a dashboard whose panels are its sections, with the id `dynatrace-notebook-<document id>`, so a future `notebook` usage row matches it and a `dashboard` row never does by accident.
+- A ready-made document (one with an `originAppId`) is counted and not extracted: it belongs to a Dynatrace app, not to the customer. A document the token cannot read is an error that names it, never a silent skip.
+- Same guards as the Datadog reader: https only, hosts under the Dynatrace domains or one the user names, no redirect followed, the token in the Authorization header only and cut out of every error, bounded pages.
+- Credentials from the environment: `DT_ENVIRONMENT` and `DT_PLATFORM_TOKEN`, the names tvt uses.
+- Fixtures: tvt's scrubbed captures of the same endpoints (`testdata/dynatrace/platform` in tvt), copied as they are. Nothing new is needed from the tenant.
+- Not in this task: reading what a query means (OMK-DT-3), any grade (OMK-DT-4).
+
+**OMK-DT-2, the mock.** As `lab/mockdd` does for Datadog: loopback only, https with a generated CA, GET only, the fixture folder as its estate. The scrubber check is a test over the fixture folder with tvt's three rules (no token shape, no email outside `example.com`, no environment ID other than `abc12345`), run by `make ci` and before every commit that adds a fixture.
+
+**OMK-DT-3, query reading.** Two things to settle in the pull request, both found while planning:
+- tvt's extractors are in `github.com/opsmastery/tvt/pkg/parse/dtselector` and `pkg/parse/dql`, not in `pkg/collect/dynatrace`. They use the standard library only. They were merged on 2026-12-19, after tvt's latest tag (v0.1.2), so the import needs a tvt release that holds them, or a pseudo-version of tvt's main until there is one.
+- tvt's `go.mod` asks for Go 1.27.3. Importing it raises opsmk's `go` line from 1.26.12 to at least that.
+
+**OMK-DT-4, translation.** tvt's packages are reference extractors: they return the names a query reads (keys, dimensions, tables, fields), not its structure. Translation needs the structure: the aggregation, the filter conditions with their values, the interval, the arithmetic. This task therefore starts with a request to tvt, not with code here: tvt exports a syntax tree from the same parsers (for a selector: key, transformation chain and arguments; for DQL: commands, parameters and expressions). Until tvt exports it, this task is blocked. opsmk does not write a second parser.
+- In scope once unblocked: one metric key with `sum`, `avg`, `min`, `max` or `count`, `by:`, simple `filter:` equality, and arithmetic between such series (the SLO shape) to PromQL; `fetch logs` with `filter` on equality, `contains` and `matchesPhrase` to a LogQL selector and line filters; selectors with `splitBy`, `filter(eq/ne/in)`, an aggregation and `rate`.
+- Grades follow [ADR 0009](adr/0009-when-exact.md): a translated query is approximate at best, and parity is the proof. Everything else is manual with a note that names what was not understood: `fieldsAdd` with array arithmetic beyond the SLO shape, `join`, `lookup`, `parse`, entity selectors, Davis analyzers other than the static threshold.
+- Metric names: OTLP metrics keep their name in Grail, so the mapping is the OTel to Prometheus naming rule the Datadog writer already applies. `dt.*` built-in keys have no open equivalent unless a mapping pack gives one, and are listed as unmapped.
+- Corpus: the four seeded queries (detector, SLO, two tiles, one notebook section) plus synthetic cases, marked as synthetic. The tenant holds no log tile and no metric selector, so those shapes are synthetic only and the limitation is stated.
+
+**OMK-DT-5, assess and parity.**
+- Assess: counts and grades per kind, ready-made documents counted apart, classic assets listed as not read.
+- Parity-limited: metrics a OneAgent produces (`dt.*`, `builtin:*`) have no second writer in a dual-write setup, so parity cannot compare them. A check over those keys reports limited with the reason, never pass. The trial has no OneAgent host, so the rule is tested on key names, and that is stated.
+- Use: a Dashboard's last view comes from the query log through `tvt usage --source dynatrace` and `opsmk prune --usage`. `last_used` is an upper bound. Detectors, SLOs and Notebooks get no row and are never retired.
+- Fixtures to capture before any code: a `timeseries` result for the seeded metrics over a fixed window (metric queries scanned 0 bytes on Dec 19), for panel parity. Alert parity needs the detector's firing history, which is a query on events and is billed: it is captured only if this task is approved to send it, at the smallest window, with the scanned bytes in the pull request. Without it, Dynatrace alert parity ships as unproven.
+
+**OMK-DT-6, docs.** Command pages for the new source, limitations (platform tier only, classic not covered, masked literals in the query log, OneAgent parity, synthetic-only shapes), the README sources and targets table, CHANGELOG. Each earlier task also updates the docs its own change touches.
+
+**Vendor parity.** Dynatrace is already in tvt (source, usage export). This work is opsmk's side of the same vendor. Each pull request links tvt's matching pull requests.
 
 ## M6: Hardening and 1.0 (week 19 to 22)
 
@@ -175,6 +227,7 @@ The RC is the MVP: Datadog monitors and dashboards to Prometheus rules and Perse
 | 2026-12-11 | Repository made public. `v0.1.0-rc.1` tagged on `b7165f7` and published as a pre-release: four archives and SBOMs, checksums and the cosign signature verified against the release workflow identity. Ruleset on main: pull request, one code-owner approval, CI required, no force-push or deletion. |
 | 2026-12-12 | Deep review before the next RC: hand-read parity, grading, prune, `check` and the Action; fuzzed the query parser and PromQL writer (about 12 million inputs over three runs); checked every CLI flag against the docs and translate output for byte-identical reruns. Fixed in #41: alert firings paired to match as many as possible (nearest-first pairing could report a false fail), a crash on a tag value Prometheus refuses as a matcher, colliding group keys, and `dev` as the version of `go install` builds. This change: govulncheck, gitleaks and the Action itself run in CI, the Action pins `setup-go` by SHA, unbuilt commands are hidden, docs updated. Open: prune dependencies (above). |
 | 2026-12-18 | CI moved to a local runner (`scripts/ci.sh`, pre-push hook). `v0.1.0-rc.2` tagged, release run failed at signing; signing switched to one Sigstore bundle (OMK-REL-3) and the rc.2 tag removed. `v0.1.0-rc.3` tagged on `374e48e` and published as a pre-release: four archives and SBOMs, checksums and the cosign bundle verified against the release workflow identity. |
+| 2026-12-20 | Dynatrace reader planned as OMK-DT-1 to OMK-DT-6 (M5), on what tvt's ADR 0015 recorded from a platform-only trial tenant. Found while planning: tvt's query extractors live in `pkg/parse/dtselector` and `pkg/parse/dql`, are newer than tvt's latest tag, and return names, not a syntax tree, so translation (OMK-DT-4) waits on an export from tvt. |
 
 ## Working agreements
 
