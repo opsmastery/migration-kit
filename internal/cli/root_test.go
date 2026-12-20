@@ -27,8 +27,8 @@ func TestStubsFailClearly(t *testing.T) {
 	root := NewRoot()
 	root.SetArgs([]string{"mcp"})
 	err := root.Execute()
-	if err == nil || !strings.Contains(err.Error(), "M5") {
-		t.Errorf("an unbuilt command must return an error naming its milestone, got %v", err)
+	if err == nil || !strings.Contains(err.Error(), "not implemented yet") {
+		t.Errorf("an unbuilt command must say it is not implemented, got %v", err)
 	}
 }
 

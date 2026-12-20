@@ -64,8 +64,8 @@ dashboards and OpenSLO, not to any one paid platform.`,
 		parityCmd(),
 		collectorConfigCmd(),
 		checkCmd(),
-		stub("mcp", "Run the read-only MCP server", "M5"),
-		stub("serve", "Run as a long-lived agent", "M7"),
+		stub("mcp", "Run the read-only MCP server"),
+		stub("serve", "Run as a long-lived agent"),
 	)
 	return root
 }
@@ -79,7 +79,7 @@ func parityCmd() *cobra.Command {
 		parityIngestCmd(),
 		parityAlertsCmd(),
 		parityPanelsCmd(),
-		stub("slo", "Compare error-budget consumption", "M5"),
+		stub("slo", "Compare error-budget consumption"),
 	)
 	return p
 }
@@ -87,13 +87,13 @@ func parityCmd() *cobra.Command {
 // stub registers a command that is planned but not built yet.
 // stub is a planned command. It is hidden from help, so the command list
 // shows only what works, and says so when run.
-func stub(use, short, milestone string) *cobra.Command {
+func stub(use, short string) *cobra.Command {
 	return &cobra.Command{
 		Use:    use,
 		Short:  short,
 		Hidden: true,
 		RunE: func(*cobra.Command, []string) error {
-			return fmt.Errorf("%s is not implemented yet (planned for %s, see docs/PLAN.md)", use, milestone)
+			return fmt.Errorf("%s is not implemented yet (see docs/limitations.md)", use)
 		},
 	}
 }

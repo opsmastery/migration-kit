@@ -4,5 +4,5 @@
 // tooling (promtool, percli, oslo). Milestones M1, M2.
 //
 // Implemented: prometheus (alerting rules from Datadog monitors, M1). The
-// others are not implemented yet; see docs/PLAN.md.
+// others are not implemented yet; see docs/limitations.md.
 package target

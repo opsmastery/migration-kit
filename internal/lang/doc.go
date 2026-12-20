@@ -4,5 +4,5 @@
 // LogQL come from the upstream parsers. Milestones M1, M5, M6.
 //
 // datadogq (M1) parses a subset of Datadog metric queries; the others are
-// not implemented yet. See docs/PLAN.md.
+// not implemented yet. See docs/limitations.md.
 package lang

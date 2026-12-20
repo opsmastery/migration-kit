@@ -3,5 +3,5 @@
 // writes to a vendor or a backend; writes are pull requests only
 // (docs/adr/0006). Milestone M5.
 //
-// Not implemented yet; see docs/PLAN.md.
+// Not implemented yet; see docs/limitations.md.
 package mcpserver

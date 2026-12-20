@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Changed
+
+- The development plan moved out of the repository. `docs/limitations.md` lists what is built and what is not.
+
 ## [0.1.0-rc.3] - 2026-12-18
 
 Third release candidate, and the second one published. `v0.1.0-rc.2` was tagged on 2026-12-18 but never published: its release run failed at signing, and the tag was removed. Everything prepared for it ships here. Prune keeps what kept assets depend on, APM and integration mapping packs, distributions translated to histograms, Datadog proxy flags, and the ingest canary counted on Datadog. Still lab-validated: a run on one real estate is the gate for 1.0.

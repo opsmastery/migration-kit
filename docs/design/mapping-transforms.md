@@ -1,6 +1,6 @@
 # Design: the writer applies mapping transforms
 
-Status: accepted, implemented with this change. Tier A (PLAN.md, "Carried forward from M1").
+Status: accepted, implemented with this change. Tier A.
 
 ## Problem
 
