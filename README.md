@@ -18,8 +18,8 @@ Move the assets locked inside an observability vendor (dashboards, monitors and 
 
 | | Sources | Targets |
 |---|---|---|
-| Today | Datadog | Prometheus rules, Perses, Grafana JSON, OpenSLO, OpenTelemetry Collector config |
-| Next | Grafana, New Relic, Splunk, Prometheus-compatible stores | Alertmanager routes |
+| Today | Datadog. Dynatrace: extract only (platform APIs, nothing translated yet) | Prometheus rules, Perses, Grafana JSON, OpenSLO, OpenTelemetry Collector config |
+| Next | Dynatrace translation, Grafana, New Relic, Splunk, Prometheus-compatible stores | Alertmanager routes |
 
 Milestones are in [docs/PLAN.md](docs/PLAN.md).
 

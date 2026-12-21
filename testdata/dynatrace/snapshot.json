@@ -1,0 +1,312 @@
+{
+  "schemaVersion": "opsmk.dev/ir/v1alpha1",
+  "vendor": "dynatrace",
+  "extractedAt": "2026-12-20T00:00:00Z",
+  "dependenciesRecorded": true,
+  "assets": [
+    {
+      "id": "dynatrace-monitor-vu9U3hXa3q0AAAABAB9idWlsdGluOmRhdmlzLmFub21hbHktZGV0ZWN0b3JzAAZ0ZW5hbnQABnRlbmFudAAkNzI0YjY0MjgtNzYyYi0zY2Y3LWI3ZjgtMTRmYWQzZmYwMjJhvu9U3hXa3q0",
+      "kind": "monitor",
+      "title": "tvt seed: checkout errors high",
+      "origin": {
+        "vendor": "dynatrace",
+        "id": "vu9U3hXa3q0AAAABAB9idWlsdGluOmRhdmlzLmFub21hbHktZGV0ZWN0b3JzAAZ0ZW5hbnQABnRlbmFudAAkNzI0YjY0MjgtNzYyYi0zY2Y3LWI3ZjgtMTRmYWQzZmYwMjJhvu9U3hXa3q0",
+        "name": "tvt seed: checkout errors high"
+      },
+      "queries": [
+        {
+          "language": "dql",
+          "text": "timeseries sum(tvt.seed.checkout.errors), by: {region}"
+        }
+      ],
+      "grade": "manual",
+      "notes": [
+        {
+          "code": "DQL_NOT_TRANSLATED",
+          "message": "opsmk does not translate DQL yet; rebuild this asset by hand."
+        }
+      ],
+      "raw": {
+        "objectId": "vu9U3hXa3q0AAAABAB9idWlsdGluOmRhdmlzLmFub21hbHktZGV0ZWN0b3JzAAZ0ZW5hbnQABnRlbmFudAAkNzI0YjY0MjgtNzYyYi0zY2Y3LWI3ZjgtMTRmYWQzZmYwMjJhvu9U3hXa3q0",
+        "value": {
+          "enabled": true,
+          "title": "tvt seed: checkout errors high",
+          "description": "Seeded by tvt-lab. Safe to delete.",
+          "analyzer": {
+            "name": "dt.statistics.ui.anomaly_detection.StaticThresholdAnomalyDetectionAnalyzer",
+            "input": [
+              {
+                "key": "query",
+                "value": "timeseries sum(tvt.seed.checkout.errors), by: {region}"
+              },
+              {
+                "key": "threshold",
+                "value": "1000"
+              },
+              {
+                "key": "alertCondition",
+                "value": "ABOVE"
+              },
+              {
+                "key": "alertOnMissingData",
+                "value": "false"
+              },
+              {
+                "key": "violatingSamples",
+                "value": "3"
+              },
+              {
+                "key": "slidingWindow",
+                "value": "5"
+              },
+              {
+                "key": "dealertingSamples",
+                "value": "5"
+              }
+            ]
+          },
+          "eventTemplate": {
+            "properties": [
+              {
+                "key": "event.type",
+                "value": "CUSTOM_ALERT"
+              },
+              {
+                "key": "event.name",
+                "value": "tvt seed: checkout errors high"
+              },
+              {
+                "key": "event.description",
+                "value": "Seeded by tvt-lab. Safe to delete."
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "dynatrace-dashboard-00000000-0000-4000-8000-000000000002",
+      "kind": "dashboard",
+      "title": "tvt seed dashboard",
+      "origin": {
+        "vendor": "dynatrace",
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "tvt seed dashboard",
+        "tags": [
+          "type:dashboard"
+        ]
+      },
+      "queries": [
+        {
+          "language": "dql",
+          "text": "timeseries sum(tvt.seed.checkout.requests), by: {region}"
+        },
+        {
+          "language": "dql",
+          "text": "timeseries avg(tvt.seed.checkout.cart_value), by: {region}"
+        }
+      ],
+      "panels": [
+        {
+          "title": "Checkout requests",
+          "type": "timeseries",
+          "source": "data",
+          "queries": [
+            {
+              "name": "a",
+              "query": {
+                "language": "dql",
+                "text": "timeseries sum(tvt.seed.checkout.requests), by: {region}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 0,
+            "y": 0,
+            "width": 12,
+            "height": 6,
+            "gridWidth": 24
+          }
+        },
+        {
+          "title": "Cart value",
+          "type": "timeseries",
+          "source": "data",
+          "queries": [
+            {
+              "name": "a",
+              "query": {
+                "language": "dql",
+                "text": "timeseries avg(tvt.seed.checkout.cart_value), by: {region}"
+              }
+            }
+          ],
+          "layout": {
+            "x": 12,
+            "y": 0,
+            "width": 12,
+            "height": 6,
+            "gridWidth": 24
+          }
+        }
+      ],
+      "grade": "manual",
+      "notes": [
+        {
+          "code": "DQL_NOT_TRANSLATED",
+          "message": "opsmk does not translate DQL yet; rebuild this asset by hand."
+        }
+      ],
+      "raw": {
+        "document": {
+          "id": "00000000-0000-4000-8000-000000000002",
+          "name": "tvt seed dashboard",
+          "type": "dashboard",
+          "isPrivate": true,
+          "version": 1
+        },
+        "content": {
+          "version": 13,
+          "variables": [],
+          "tiles": {
+            "0": {
+              "type": "data",
+              "title": "Checkout requests",
+              "visualization": "lineChart",
+              "query": "timeseries sum(tvt.seed.checkout.requests), by: {region}"
+            },
+            "1": {
+              "type": "data",
+              "title": "Cart value",
+              "visualization": "lineChart",
+              "query": "timeseries avg(tvt.seed.checkout.cart_value), by: {region}"
+            }
+          },
+          "layouts": {
+            "0": {
+              "x": 0,
+              "y": 0,
+              "w": 12,
+              "h": 6
+            },
+            "1": {
+              "x": 12,
+              "y": 0,
+              "w": 12,
+              "h": 6
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "dynatrace-notebook-00000000-0000-4000-8000-000000000003",
+      "kind": "dashboard",
+      "title": "tvt seed notebook",
+      "origin": {
+        "vendor": "dynatrace",
+        "id": "00000000-0000-4000-8000-000000000003",
+        "name": "tvt seed notebook",
+        "tags": [
+          "type:notebook"
+        ]
+      },
+      "queries": [
+        {
+          "language": "dql",
+          "text": "timeseries avg(tvt.seed.notebook_only.latency_ms), by: {region}"
+        }
+      ],
+      "panels": [
+        {
+          "title": "Latency",
+          "type": "table",
+          "source": "dql",
+          "queries": [
+            {
+              "name": "a",
+              "query": {
+                "language": "dql",
+                "text": "timeseries avg(tvt.seed.notebook_only.latency_ms), by: {region}"
+              }
+            }
+          ]
+        }
+      ],
+      "grade": "manual",
+      "notes": [
+        {
+          "code": "DQL_NOT_TRANSLATED",
+          "message": "opsmk does not translate DQL yet; rebuild this asset by hand."
+        }
+      ],
+      "raw": {
+        "document": {
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "tvt seed notebook",
+          "type": "notebook",
+          "isPrivate": true,
+          "version": 1
+        },
+        "content": {
+          "version": "5",
+          "defaultTimeframe": {
+            "from": "now-2h",
+            "to": "now"
+          },
+          "sections": [
+            {
+              "id": "s1",
+              "type": "dql",
+              "title": "Latency",
+              "state": {
+                "input": {
+                  "value": "timeseries avg(tvt.seed.notebook_only.latency_ms), by: {region}"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "dynatrace-slo-vu9U3hXa3q0AAAABAClidWlsdGluOmludGVybmFsLnNlcnZpY2UubGV2ZWwub2JqZWN0aXZlcwAGdGVuYW50AAZ0ZW5hbnQAJGJlYjYzMGQyLWIzZmMtMzE1Yy05YjViLTFlOGYyYjUxMzMwY77vVN4V2t6t",
+      "kind": "slo",
+      "title": "tvt seed checkout success",
+      "origin": {
+        "vendor": "dynatrace",
+        "id": "vu9U3hXa3q0AAAABAClidWlsdGluOmludGVybmFsLnNlcnZpY2UubGV2ZWwub2JqZWN0aXZlcwAGdGVuYW50AAZ0ZW5hbnQAJGJlYjYzMGQyLWIzZmMtMzE1Yy05YjViLTFlOGYyYjUxMzMwY77vVN4V2t6t",
+        "name": "tvt seed checkout success"
+      },
+      "queries": [
+        {
+          "language": "dql",
+          "text": "timeseries {total = sum(tvt.seed.checkout.requests), errors = sum(tvt.seed.checkout.errors)} | fieldsAdd sli = ((total[] - errors[]) / total[]) * 100 | fieldsRemove total, errors"
+        }
+      ],
+      "grade": "manual",
+      "notes": [
+        {
+          "code": "DQL_NOT_TRANSLATED",
+          "message": "opsmk does not translate DQL yet; rebuild this asset by hand."
+        }
+      ],
+      "raw": {
+        "id": "vu9U3hXa3q0AAAABAClidWlsdGluOmludGVybmFsLnNlcnZpY2UubGV2ZWwub2JqZWN0aXZlcwAGdGVuYW50AAZ0ZW5hbnQAJGJlYjYzMGQyLWIzZmMtMzE1Yy05YjViLTFlOGYyYjUxMzMwY77vVN4V2t6t",
+        "name": "tvt seed checkout success",
+        "description": "Seeded by tvt-lab. Safe to delete.",
+        "criteria": [
+          {
+            "target": 99,
+            "warning": 99.5,
+            "timeframeFrom": "now-7d",
+            "timeframeTo": "now"
+          }
+        ],
+        "customSli": {
+          "indicator": "timeseries {total = sum(tvt.seed.checkout.requests), errors = sum(tvt.seed.checkout.errors)} | fieldsAdd sli = ((total[] - errors[]) / total[]) * 100 | fieldsRemove total, errors"
+        }
+      }
+    }
+  ]
+}

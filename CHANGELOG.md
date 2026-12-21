@@ -4,6 +4,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- `opsmk extract --source dynatrace`: a read-only extract of Davis anomaly detectors, SLOs, and the tenant's own Dashboards and Notebooks through the Dynatrace platform APIs, with a platform token (`DT_ENVIRONMENT`, `DT_PLATFORM_TOKEN`). Built on answers recorded from a SaaS trial tenant. Ready-made documents are counted and left out. Classic dashboards, metric events and classic SLOs are not read. Every asset is graded manual: opsmk does not translate DQL yet, and `translate` and `assess` refuse a Dynatrace snapshot.
+
 ## [0.1.0-rc.3] - 2026-12-18
 
 Third release candidate, and the second one published. `v0.1.0-rc.2` was tagged on 2026-12-18 but never published: its release run failed at signing, and the tag was removed. Everything prepared for it ships here. Prune keeps what kept assets depend on, APM and integration mapping packs, distributions translated to histograms, Datadog proxy flags, and the ingest canary counted on Datadog. Still lab-validated: a run on one real estate is the gate for 1.0.
