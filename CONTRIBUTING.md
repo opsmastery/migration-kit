@@ -36,6 +36,14 @@ Go 1.24 or later. CI runs vet, tests (Linux and macOS), lint and two guards.
   if it changes a decision, an ADR in `docs/adr/`.
 - Run `make ci` before opening the pull request.
 
+## Vendor parity rule
+
+The opsmastery tools share one list of supported observability vendors. When an adapter in any opsmastery tool gets a new vendor, every other opsmastery tool with vendor adapters is updated in the same pass: code, specs, docs, tests, vendor lists, and README or support matrices.
+
+- In opsmk, sources live in `internal/source/<vendor>/`, dual-write exporters in `internal/collector/collector.go`, and usage readers in `internal/prune/`. The "Sources and targets" table in the README is the support matrix.
+- If a vendor does not apply to this tool, the docs say so, with the reason, in the same pass. "Not yet" is not a reason.
+- A PR that adds a vendor links the matching PRs in the other opsmastery repos.
+
 ## Using AI assistance
 
 Fine, with rules. Generated code passes the same deterministic checks as any other
