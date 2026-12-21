@@ -10,7 +10,7 @@ go mod tidy
 make ci
 ```
 
-Go 1.24 or later. CI runs vet, tests (Linux and macOS), lint and two guards.
+Go 1.27 or later. CI runs vet, tests (Linux and macOS), lint and two guards.
 
 ## The rules that matter
 

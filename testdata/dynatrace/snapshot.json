@@ -16,7 +16,18 @@
       "queries": [
         {
           "language": "dql",
-          "text": "timeseries sum(tvt.seed.checkout.errors), by: {region}"
+          "text": "timeseries sum(tvt.seed.checkout.errors), by: {region}",
+          "signal": "metrics",
+          "reads": {
+            "metrics": [
+              {
+                "key": "tvt.seed.checkout.errors",
+                "by": [
+                  "region"
+                ]
+              }
+            ]
+          }
         }
       ],
       "grade": "manual",
@@ -99,11 +110,33 @@
       "queries": [
         {
           "language": "dql",
-          "text": "timeseries sum(tvt.seed.checkout.requests), by: {region}"
+          "text": "timeseries sum(tvt.seed.checkout.requests), by: {region}",
+          "signal": "metrics",
+          "reads": {
+            "metrics": [
+              {
+                "key": "tvt.seed.checkout.requests",
+                "by": [
+                  "region"
+                ]
+              }
+            ]
+          }
         },
         {
           "language": "dql",
-          "text": "timeseries avg(tvt.seed.checkout.cart_value), by: {region}"
+          "text": "timeseries avg(tvt.seed.checkout.cart_value), by: {region}",
+          "signal": "metrics",
+          "reads": {
+            "metrics": [
+              {
+                "key": "tvt.seed.checkout.cart_value",
+                "by": [
+                  "region"
+                ]
+              }
+            ]
+          }
         }
       ],
       "panels": [
@@ -116,7 +149,18 @@
               "name": "a",
               "query": {
                 "language": "dql",
-                "text": "timeseries sum(tvt.seed.checkout.requests), by: {region}"
+                "text": "timeseries sum(tvt.seed.checkout.requests), by: {region}",
+                "signal": "metrics",
+                "reads": {
+                  "metrics": [
+                    {
+                      "key": "tvt.seed.checkout.requests",
+                      "by": [
+                        "region"
+                      ]
+                    }
+                  ]
+                }
               }
             }
           ],
@@ -137,7 +181,18 @@
               "name": "a",
               "query": {
                 "language": "dql",
-                "text": "timeseries avg(tvt.seed.checkout.cart_value), by: {region}"
+                "text": "timeseries avg(tvt.seed.checkout.cart_value), by: {region}",
+                "signal": "metrics",
+                "reads": {
+                  "metrics": [
+                    {
+                      "key": "tvt.seed.checkout.cart_value",
+                      "by": [
+                        "region"
+                      ]
+                    }
+                  ]
+                }
               }
             }
           ],
@@ -214,7 +269,18 @@
       "queries": [
         {
           "language": "dql",
-          "text": "timeseries avg(tvt.seed.notebook_only.latency_ms), by: {region}"
+          "text": "timeseries avg(tvt.seed.notebook_only.latency_ms), by: {region}",
+          "signal": "metrics",
+          "reads": {
+            "metrics": [
+              {
+                "key": "tvt.seed.notebook_only.latency_ms",
+                "by": [
+                  "region"
+                ]
+              }
+            ]
+          }
         }
       ],
       "panels": [
@@ -227,7 +293,18 @@
               "name": "a",
               "query": {
                 "language": "dql",
-                "text": "timeseries avg(tvt.seed.notebook_only.latency_ms), by: {region}"
+                "text": "timeseries avg(tvt.seed.notebook_only.latency_ms), by: {region}",
+                "signal": "metrics",
+                "reads": {
+                  "metrics": [
+                    {
+                      "key": "tvt.seed.notebook_only.latency_ms",
+                      "by": [
+                        "region"
+                      ]
+                    }
+                  ]
+                }
               }
             }
           ]
@@ -281,7 +358,18 @@
       "queries": [
         {
           "language": "dql",
-          "text": "timeseries {total = sum(tvt.seed.checkout.requests), errors = sum(tvt.seed.checkout.errors)} | fieldsAdd sli = ((total[] - errors[]) / total[]) * 100 | fieldsRemove total, errors"
+          "text": "timeseries {total = sum(tvt.seed.checkout.requests), errors = sum(tvt.seed.checkout.errors)} | fieldsAdd sli = ((total[] - errors[]) / total[]) * 100 | fieldsRemove total, errors",
+          "signal": "metrics",
+          "reads": {
+            "metrics": [
+              {
+                "key": "tvt.seed.checkout.errors"
+              },
+              {
+                "key": "tvt.seed.checkout.requests"
+              }
+            ]
+          }
         }
       ],
       "grade": "manual",

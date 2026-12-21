@@ -7,7 +7,13 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Added
 
 - `opsmk extract --source dynatrace`: a read-only extract of Davis anomaly detectors, SLOs, and the tenant's own Dashboards and Notebooks through the Dynatrace platform APIs, with a platform token (`DT_ENVIRONMENT`, `DT_PLATFORM_TOKEN`). Built on answers recorded from a SaaS trial tenant. Ready-made documents are counted and left out. Classic dashboards, metric events and classic SLOs are not read. Every asset is graded manual: opsmk does not translate DQL yet, and `translate` and `assess` refuse a Dynatrace snapshot.
+- Each Dynatrace query in a snapshot now says what it reads (`reads`: metric keys with the dimensions it splits and filters on, and tables) and its signal. The reading comes from Telemetry Value Tracker's DQL extractor, imported as a module, so both tools read a query the same way. A query that is not fully understood is marked assumed with the note `QUERY_READ_ASSUMED`, never read as empty.
 - `lab/mockdt`: a mock of the Dynatrace platform API (https, loopback only, GET only) serving the scrubbed tenant fixtures, for trying `extract --source dynatrace` without a tenant.
+
+### Changed
+
+- Go raised from 1.26.12 to 1.27.5 (`go.mod`, which the release build reads; the GitHub Action's default `go-version` is now 1.27). Telemetry Value Tracker, now a dependency, needs Go 1.27, and 1.27.5 holds the fix for GO-2026-7038.
+- New dependency: `github.com/opsmastery/tvt` (Apache-2.0), for its `pkg/parse/dql` and `pkg/parse/dtselector` packages only. Both use the standard library alone. It is pinned to a commit of tvt's main, since no tvt release holds them yet.
 
 ## [0.1.0-rc.3] - 2026-12-18
 

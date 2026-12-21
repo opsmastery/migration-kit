@@ -5,4 +5,9 @@
 //
 // datadogq (M1) parses a subset of Datadog metric queries; the others are
 // not implemented yet. See docs/PLAN.md.
+//
+// Dynatrace is the exception to "hand-written": ReadDQL and
+// ReadDynatraceSelector list what a query reads through Telemetry Value
+// Tracker's extractors, so the two tools read a query the same way. They
+// return names (ir.Reads), not a syntax tree.
 package lang
