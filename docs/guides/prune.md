@@ -37,3 +37,9 @@ Each retired asset carries the note `RETIRE_UNUSED` with how long ago it was las
 - **History must cover the idle period.** Audit Trail records only from when it was enabled. Until then, an asset that was not viewed has the start of history as its `last_used`, so nothing is retired before history is as long as `--idle-days`.
 - **Some use is invisible.** Views through shared or public links, embeds and API keys are not in Audit Trail. A monitor that never changes state may still route pages. Retirement is a proposal: an owner signs off every asset.
 - **Keep the evidence.** Commit the usage CSV next to the pruned snapshot, so the migration pull request shows why each asset was retired.
+
+## Dynatrace
+
+`tvt usage --source dynatrace` writes the same CSV for Dynatrace dashboards, with `dynatrace:query-log-view` in the source column. `opsmk prune` reads those rows for a Dynatrace snapshot. opsmk has no Dynatrace extract yet, so there is no such snapshot today: the rows are accepted by the format and match nothing until one exists.
+
+A usage file from another vendor than the snapshot's is refused. A row whose source starts with `datadog:` or `dynatrace:` must name the snapshot's vendor.

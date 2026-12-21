@@ -161,3 +161,31 @@ func TestKeepDependencies(t *testing.T) {
 		}
 	}
 }
+
+// tvt usage names the vendor in the source column. A Dynatrace row builds
+// a Dynatrace asset id, and a row from another vendor than the snapshot's
+// is refused rather than read as the snapshot's.
+func TestReadUsageVendorOfTheRow(t *testing.T) {
+	dt := "kind,id,last_used,source\ndashboard,11111111-2222-4333-8444-555555555555,2026-12-20T03:46:09Z,dynatrace:query-log-view\n"
+	u, err := ReadUsage(strings.NewReader(dt), "dynatrace")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := u["dynatrace-dashboard-11111111-2222-4333-8444-555555555555"]; got.Format("2006-01-02") != "2026-12-20" {
+		t.Errorf("usage = %v", u)
+	}
+	if _, err := ReadUsage(strings.NewReader(dt), "datadog"); err == nil || !strings.Contains(err.Error(), "dynatrace usage row") {
+		t.Errorf("a Dynatrace row with a Datadog snapshot: err = %v", err)
+	}
+	dd := "kind,id,last_used,source\nmonitor,42,2026-12-01,datadog:last-state-change\n"
+	if _, err := ReadUsage(strings.NewReader(dd), "dynatrace"); err == nil {
+		t.Error("a Datadog row with a Dynatrace snapshot was accepted")
+	}
+	if _, err := ReadUsage(strings.NewReader(dd), "datadog"); err != nil {
+		t.Errorf("a Datadog row with a Datadog snapshot: %v", err)
+	}
+	// A source that names no known vendor is still just a note.
+	if _, err := ReadUsage(strings.NewReader("kind,id,last_used,source\nmonitor,42,2026-12-01,audit trail: export\n"), "datadog"); err != nil {
+		t.Errorf("a free-text source: %v", err)
+	}
+}
