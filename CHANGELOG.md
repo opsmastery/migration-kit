@@ -7,6 +7,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Added
 
 - `opsmk extract --source dynatrace`: a read-only extract of Davis anomaly detectors, SLOs, and the tenant's own Dashboards and Notebooks through the Dynatrace platform APIs, with a platform token (`DT_ENVIRONMENT`, `DT_PLATFORM_TOKEN`). Built on answers recorded from a SaaS trial tenant. Ready-made documents are counted and left out. Classic dashboards, metric events and classic SLOs are not read. Every asset is graded manual: opsmk does not translate DQL yet, and `translate` and `assess` refuse a Dynatrace snapshot.
+- `lab/mockdt`: a mock of the Dynatrace platform API (https, loopback only, GET only) serving the scrubbed tenant fixtures, for trying `extract --source dynatrace` without a tenant.
 
 ## [0.1.0-rc.3] - 2026-12-18
 

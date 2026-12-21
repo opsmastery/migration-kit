@@ -58,6 +58,10 @@ opsmk does not read or translate DQL yet. Every Dynatrace asset is graded manual
 - An inventory of the tenant's own detectors, SLOs, Dashboards and Notebooks, with their queries.
 - `opsmk prune`, with the usage CSV that `tvt usage --source dynatrace` writes. That file has rows for Dashboards the query log shows opened. A Dashboard's id here is the id in that file. Detectors, SLOs and Notebooks get no row, so they are never proposed for retirement.
 
+## Try it without a tenant
+
+`lab/mockdt` serves the recorded answers on loopback. See [lab/README.md](../../lab/README.md).
+
 ## Limits
 
 Each response is capped at 64 MiB and each listing at 10,000 pages of 500. A 429 is retried after the `Retry-After` it gives, up to five times.
