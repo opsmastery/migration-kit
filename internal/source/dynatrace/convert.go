@@ -8,14 +8,16 @@ import (
 	"strconv"
 
 	"github.com/opsmastery/migration-kit/internal/ir"
+	"github.com/opsmastery/migration-kit/internal/lang"
 )
 
 // LanguageDQL is the language of every query this reader finds.
-const LanguageDQL = "dql"
+const LanguageDQL = lang.LanguageDQL
 
 // Note codes the reader writes.
 const (
 	noteNotTranslated   = "DQL_NOT_TRANSLATED"
+	noteReadAssumed     = "QUERY_READ_ASSUMED"
 	noteNoQuery         = "NO_QUERY"
 	noteDisabled        = "DETECTOR_DISABLED"
 	noteSLONoIndicator  = "SLO_NO_DQL_INDICATOR"
@@ -41,6 +43,22 @@ func newAsset(kind ir.AssetKind, idKind, id, name string) *ir.Asset {
 		Queries: []ir.Query{},
 		Notes:   []ir.Note{},
 	}
+}
+
+// dqlQuery builds a query with what it reads (lang.ReadDQL). A query the
+// extractor could not fully read keeps an assumed reading, and the asset
+// says so.
+func dqlQuery(a *ir.Asset, text string) ir.Query {
+	reads, signal, err := lang.ReadDQL(text)
+	q := ir.Query{Language: LanguageDQL, Text: text, Signal: signal, Reads: &reads}
+	if reads.Assumed {
+		why := "it uses something the extractor does not know"
+		if err != nil {
+			why = err.Error()
+		}
+		addNote(a, noteReadAssumed, fmt.Sprintf("Query %d was not fully read (%s). The metrics and tables listed for it are a lower bound.", len(a.Queries)+1, why))
+	}
+	return q
 }
 
 func addNote(a *ir.Asset, code, message string) {
@@ -72,7 +90,7 @@ func detectorToAsset(d Detector) (*ir.Asset, error) {
 	a := newAsset(ir.KindMonitor, string(ir.KindMonitor), d.ObjectID, d.Value.Title)
 	for _, in := range d.Value.Analyzer.Input {
 		if in.Key == "query" && in.Value != "" {
-			a.Queries = append(a.Queries, ir.Query{Language: LanguageDQL, Text: in.Value})
+			a.Queries = append(a.Queries, dqlQuery(a, in.Value))
 		}
 	}
 	if d.Value.Enabled != nil && !*d.Value.Enabled {
@@ -86,7 +104,7 @@ func detectorToAsset(d Detector) (*ir.Asset, error) {
 func sloToAsset(s SLO) (*ir.Asset, error) {
 	a := newAsset(ir.KindSLO, string(ir.KindSLO), s.ID, s.Name)
 	if s.CustomSLI != nil && s.CustomSLI.Indicator != "" {
-		a.Queries = append(a.Queries, ir.Query{Language: LanguageDQL, Text: s.CustomSLI.Indicator})
+		a.Queries = append(a.Queries, dqlQuery(a, s.CustomSLI.Indicator))
 	} else {
 		addNote(a, noteSLONoIndicator, "The SLO has no customSli.indicator, the one indicator shape opsmk has a recorded answer for.")
 	}
@@ -158,7 +176,7 @@ func dashboardPanels(a *ir.Asset, content json.RawMessage) (ok bool) {
 		}
 		switch {
 		case t.Type == "data" && t.Query != "":
-			q := ir.Query{Language: LanguageDQL, Text: t.Query}
+			q := dqlQuery(a, t.Query)
 			p.Queries = []ir.PanelQuery{{Name: "a", Query: q}}
 			a.Queries = append(a.Queries, q)
 			p.Type = panelType(&p, t.Visualization)
@@ -229,7 +247,7 @@ func notebookPanels(a *ir.Asset, content json.RawMessage) (ok bool) {
 	for i, s := range c.Sections {
 		p := ir.Panel{Title: s.Title, Source: s.Type}
 		if s.Type == "dql" && s.State.Input.Value != "" {
-			q := ir.Query{Language: LanguageDQL, Text: s.State.Input.Value}
+			q := dqlQuery(a, s.State.Input.Value)
 			p.Type = ir.PanelTable
 			p.Queries = []ir.PanelQuery{{Name: "a", Query: q}}
 			a.Queries = append(a.Queries, q)

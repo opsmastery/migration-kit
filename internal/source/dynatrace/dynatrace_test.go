@@ -132,6 +132,11 @@ func TestExtractFixtures(t *testing.T) {
 			if q.Language != LanguageDQL || q.Text == "" {
 				t.Errorf("%s: query %+v", a.ID, q)
 			}
+			// Every query the tenant held is a metric query that reads
+			// fully: a reading, at least one key, nothing assumed.
+			if q.Reads == nil || len(q.Reads.Metrics) == 0 || q.Reads.Assumed || q.Signal != ir.SignalMetrics {
+				t.Errorf("%s: query %q: reads %+v, signal %q", a.ID, q.Text, q.Reads, q.Signal)
+			}
 		}
 	}
 	// The dashboard id is the one "tvt usage --source dynatrace" writes a
@@ -393,6 +398,17 @@ func TestShapesTheReaderDoesNotKnow(t *testing.T) {
 	}
 	if len(a.Queries) != 1 {
 		t.Errorf("queries = %+v", a.Queries)
+	}
+
+	// A query the extractor cannot fully read is kept with an assumed
+	// reading and a note, never an empty one.
+	a, err = documentToAsset(dash, json.RawMessage(`{"tiles":{"0":{"type":"data","visualization":"lineChart","query":"fetch logs | someNewCommand x"},"1":{"type":"data","visualization":"lineChart","query":"timeseries sum("}}}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !note(a.Notes, noteReadAssumed) || len(a.Queries) != 2 || !a.Queries[0].Reads.Assumed || !a.Queries[1].Reads.Assumed ||
+		len(a.Queries[0].Reads.Tables) != 1 || a.Queries[0].Signal != "" {
+		t.Errorf("assumed readings: notes %+v, queries %+v", a.Notes, a.Queries)
 	}
 
 	for _, content := range []string{`{"version":"9"}`, `[]`, `{"tiles":null}`} {

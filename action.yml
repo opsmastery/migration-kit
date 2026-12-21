@@ -23,7 +23,7 @@ inputs:
     default: ""
   go-version:
     description: Go version used to build opsmk.
-    default: "1.26"
+    default: "1.27"
 
 outputs:
   ok:

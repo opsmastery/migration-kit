@@ -56,6 +56,7 @@ A request that fails, or a document in the list whose content cannot be read, fa
 opsmk does not read or translate DQL yet. Every Dynatrace asset is graded manual with the note `DQL_NOT_TRANSLATED`, and `opsmk translate` and `opsmk assess` stop on a Dynatrace snapshot. What the snapshot is good for today:
 
 - An inventory of the tenant's own detectors, SLOs, Dashboards and Notebooks, with their queries.
+- What each query reads. Every query carries `reads`: the metric keys, the dimensions it splits by and filters on, and the tables (`logs`, `spans` and so on), plus its signal when it reads exactly one. This is the reading Telemetry Value Tracker's DQL extractor gives, so `tvt` and `opsmk` agree on what a query touches. It is a list of names, not the query's meaning. A query the extractor does not fully understand is marked `assumed` and the asset gets the note `QUERY_READ_ASSUMED`: the names listed are then a lower bound.
 - `opsmk prune`, with the usage CSV that `tvt usage --source dynatrace` writes. That file has rows for Dashboards the query log shows opened. A Dashboard's id here is the id in that file. Detectors, SLOs and Notebooks get no row, so they are never proposed for retirement.
 
 ## Try it without a tenant

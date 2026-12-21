@@ -70,7 +70,7 @@ make ci              # vet, test, guards
 make build           # bin/opsmk
 ```
 
-Requires Go 1.26.12 or later (`go.mod`; an older Go 1.21+ downloads it).
+Requires Go 1.27.5 or later (`go.mod`; an older Go 1.21+ downloads it).
 
 ## Documents
 
