@@ -10,7 +10,8 @@ Read these before you rely on a result. opsmk is a release candidate, and its gr
 
 ## What it reads and writes
 
-- Datadog is the only source that translates. Dynatrace can be extracted, and nothing more yet: every Dynatrace asset is graded manual, and `translate` and `assess` refuse a Dynatrace snapshot. Other sources are planned, not built.
+- Datadog is the only source that translates. Dynatrace can be extracted and pruned, and nothing more yet: every Dynatrace asset is graded manual, and `translate` and `assess` refuse a Dynatrace snapshot. Other sources are planned, not built.
+- For Dynatrace, `opsmk prune` has evidence for Dashboards only, from views in the query log that `tvt usage --source dynatrace` reads over 30 days. Detectors, SLOs, Notebooks and Dashboards with no logged view are never proposed for retirement.
 - Dynatrace is read through the platform APIs with a platform token, as recorded from one SaaS trial tenant. Classic dashboards, metric events, classic SLOs and Managed clusters are not read. Tiles other than `data` tiles with a line chart, notebook sections other than `dql`, and dashboard variables are kept with a note and not understood. See the [Dynatrace guide](guides/extract-dynatrace.md).
 - Anomaly, outlier and forecast monitors, log monitors and trace-analytics monitors are graded manual and get no rule.
 - Composite monitors and monitors whose query does not parse are graded manual.

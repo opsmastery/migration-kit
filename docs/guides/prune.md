@@ -40,6 +40,19 @@ Each retired asset carries the note `RETIRE_UNUSED` with how long ago it was las
 
 ## Dynatrace
 
-`tvt usage --source dynatrace` writes the same CSV for Dynatrace dashboards, with `dynatrace:query-log-view` in the source column. `opsmk prune` reads those rows for a Dynatrace snapshot. opsmk has no Dynatrace extract yet, so there is no such snapshot today: the rows are accepted by the format and match nothing until one exists.
+`tvt usage --source dynatrace` writes the same CSV for Dynatrace dashboards, with `dynatrace:query-log-view` in the source column. `opsmk prune` reads those rows for a snapshot from `opsmk extract --source dynatrace`: a row's `id` is the Dashboard's document id, which is the id in the asset's name (`dynatrace-dashboard-<id>`).
+
+```sh
+opsmk extract --source dynatrace -o snapshot.json
+tvt usage --source dynatrace --out vendor-usage.csv
+opsmk prune -i snapshot.json --usage vendor-usage.csv -o snapshot.pruned.json
+```
+
+What to expect today:
+
+- tvt writes a row only for a Dashboard the query log shows opened, and the log it reads covers 30 days. With the default `--idle-days 90`, a fresh usage file therefore proposes nothing: it shows which Dashboards are in use. A Dashboard is proposed only when its row is older than the threshold, for example from a usage file you kept.
+- A Dashboard with no row is not proposed. No row means no evidence, not no use.
+- Anomaly detectors, SLOs and Notebooks get no row, so they are never proposed.
+- A pruned Dynatrace snapshot cannot be translated yet: `translate` and `assess` refuse a Dynatrace snapshot.
 
 A usage file from another vendor than the snapshot's is refused. A row whose source starts with `datadog:` or `dynatrace:` must name the snapshot's vendor.
