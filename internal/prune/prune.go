@@ -43,7 +43,10 @@ func ReadUsageCSV(r io.Reader) (Usage, error) { return ReadUsage(r, "") }
 //	kind,id,last_used[,source]       vendor ids, as audit-trail exports list them
 //
 // The second layout needs vendor to build opsmk asset ids
-// ("<vendor>-<kind>-<id>"). Extra columns are ignored. An empty last_used
+// ("<vendor>-<kind>-<id>"). A source that names its vendor ("datadog:...",
+// "dynatrace:...", as "tvt usage" writes it) must name the snapshot's:
+// a row from another vendor is an error, never a silent miss. Other
+// columns are ignored. An empty last_used
 // means no use was observed; when an id repeats, the latest time wins.
 func ReadUsage(r io.Reader, vendor string) (Usage, error) {
 	cr := csv.NewReader(r)
@@ -102,6 +105,9 @@ func ReadUsage(r io.Reader, vendor string) (Usage, error) {
 			if kind == "" || vid == "" {
 				return nil, fmt.Errorf("prune: line %d: empty kind or id", line)
 			}
+			if v, _, ok := strings.Cut(get("source"), ":"); ok && usageVendors[v] && v != vendor {
+				return nil, fmt.Errorf("prune: line %d is a %s usage row, but the snapshot is from %s: use the usage export of the same vendor", line, v, vendor)
+			}
 			id = vendor + "-" + kind + "-" + vid
 		}
 		if id == "" {
@@ -118,6 +124,10 @@ func ReadUsage(r io.Reader, vendor string) (Usage, error) {
 		}
 	}
 }
+
+// usageVendors are the vendors "tvt usage" writes rows for, as the prefix
+// of the source column.
+var usageVendors = map[string]bool{"datadog": true, "dynatrace": true}
 
 // Candidate is an asset proposed for retirement, with the reason.
 type Candidate struct {
