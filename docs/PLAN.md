@@ -165,6 +165,16 @@ Security review (A), docs and guides (B, with C for examples), signed releases, 
 
 `serve` mode and the agent protocol from ADR 0004.
 
+## Later: IaC catalog, delivery and shadow cutover
+
+Carried over from the roadmap of the archived `opsmastery/omk` repository (its OMK-11, OMK-13 and OMK-14), renumbered here so they don't collide with that repository's ids. Not scheduled. Each is tier A and starts with a short design.
+
+| Task | What | Tier | Gate |
+|---|---|---|---|
+| OMK-IAC-1 | IaC catalog: read OpenTofu or Terraform state, plan JSON and HCL, and CloudFormation templates. Match each Datadog dashboard, monitor and SLO to its resource address, file and owners, and classify it as managed, click-ops, drifted or orphaned in code. Write `catalog.json` and a catalog section in `opsmk assess`. Read-only: never runs `plan` or `apply`, and keeps nothing from state beyond ids and the attributes it compares | A | a synthetic state, plan and HCL corpus gives the expected class for every asset; no state value other than ids and compared attributes reaches the output |
+| OMK-IAC-2 | `opsmk deliver`: write IaC-native output (OpenTofu or Terraform Grafana provider, Grafana file provisioning, Git Sync, Perses as code, Prometheus rule files or `PrometheusRule` resources) into the repository the catalog names, as a draft pull request with that repository's reviewers. Stable ids derived from the vendor ids, so a re-run updates instead of duplicating. Validation (`promtool`, `percli lint`, dashboard schema, data source UIDs) before the pull request | A | two runs on the same snapshot give the same files; a failing validation opens no pull request |
+| OMK-IAC-3 | Shadow mode and cutover: deliver into a labeled, read-only migration folder with alerts on a test contact point until `opsmk parity alerts` passes. Cutover is a separate pull request that moves contact points and folders, and the vendor's assets are retired last | A | no cutover pull request is opened while any delivered alert is unproven or failing |
+
 ## Release candidate (RC) checklist
 
 The RC is the MVP: Datadog monitors and dashboards to Prometheus rules and Perses, with grades, pruning and alert parity, tested on the lab. Status 2026-12-11.
