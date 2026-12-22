@@ -24,6 +24,8 @@ const ParitySchema = "opsmk.dev/parity/v1alpha1"
 const (
 	ReportFile = "report/fidelity.json"
 	RulesDir   = "prometheus"
+	// LokiDir holds the Loki ruler file for log monitors.
+	LokiDir    = "loki"
 	PersesDir  = "perses"
 	GrafanaDir = "grafana"
 	OpenSLODir = "openslo"
@@ -189,7 +191,8 @@ func (c *checker) report() (report.Fidelity, bool) {
 	return rep, true
 }
 
-// rules reads every rule file and returns alert names by monitor id.
+// rules reads every rule file, Prometheus and Loki, and returns alert names
+// by monitor id.
 func (c *checker) rules(rep report.Fidelity) map[string][]string {
 	byMonitor := map[string][]string{}
 	rows := map[string]report.Row{}
@@ -198,37 +201,73 @@ func (c *checker) rules(rep report.Fidelity) map[string][]string {
 			rows[r.OriginID] = r
 		}
 	}
-	files, _ := filepath.Glob(filepath.Join(c.root, RulesDir, "*.y*ml"))
-	for _, f := range files {
-		rel := filepath.ToSlash(mustRel(c.root, f))
-		data, err := c.readPath(f)
-		if err != nil {
-			c.add(SevError, rel, "unreadable: %v", err)
-			continue
-		}
-		groups, errs := prometheus.ParseRuleFile(data)
-		if len(errs) > 0 {
-			c.add(SevError, rel, "invalid rule file: %v", errs[0])
-			continue
-		}
-		for _, g := range groups.Groups {
-			for _, r := range g.Rules {
-				if r.Alert == "" {
+	type ruleRef struct {
+		alert  string
+		labels map[string]string
+	}
+	for _, dir := range []string{RulesDir, LokiDir} {
+		files, _ := filepath.Glob(filepath.Join(c.root, dir, "*.y*ml"))
+		for _, f := range files {
+			rel := filepath.ToSlash(mustRel(c.root, f))
+			data, err := c.readPath(f)
+			if err != nil {
+				c.add(SevError, rel, "unreadable: %v", err)
+				continue
+			}
+			var refs []ruleRef
+			if dir == RulesDir {
+				groups, errs := prometheus.ParseRuleFile(data)
+				if len(errs) > 0 {
+					c.add(SevError, rel, "invalid rule file: %v", errs[0])
+					continue
+				}
+				for _, g := range groups.Groups {
+					for _, r := range g.Rules {
+						refs = append(refs, ruleRef{r.Alert, r.Labels})
+					}
+				}
+			} else {
+				// No LogQL parser here: check the rule file's shape only.
+				var lf struct {
+					Groups []struct {
+						Name  string `yaml:"name"`
+						Rules []struct {
+							Alert  string            `yaml:"alert"`
+							Expr   string            `yaml:"expr"`
+							Labels map[string]string `yaml:"labels"`
+						} `yaml:"rules"`
+					} `yaml:"groups"`
+				}
+				if err := yaml.Unmarshal(data, &lf); err != nil {
+					c.add(SevError, rel, "invalid rule file: %v", err)
+					continue
+				}
+				for _, g := range lf.Groups {
+					for _, r := range g.Rules {
+						if r.Alert != "" && strings.TrimSpace(r.Expr) == "" {
+							c.add(SevError, rel, "alert %s has no expression", r.Alert)
+						}
+						refs = append(refs, ruleRef{r.Alert, r.Labels})
+					}
+				}
+			}
+			for _, r := range refs {
+				if r.alert == "" {
 					continue
 				}
 				c.res.Rules++
-				id := r.Labels["opsmk_source_id"]
+				id := r.labels["opsmk_source_id"]
 				if id == "" {
-					c.add(SevWarning, rel, "alert %s has no opsmk_source_id label: it cannot be tied to a source asset", r.Alert)
+					c.add(SevWarning, rel, "alert %s has no opsmk_source_id label: it cannot be tied to a source asset", r.alert)
 					continue
 				}
-				byMonitor[id] = append(byMonitor[id], r.Alert)
+				byMonitor[id] = append(byMonitor[id], r.alert)
 				row, ok := rows[id]
 				switch {
 				case !ok:
-					c.add(SevError, rel, "alert %s refers to monitor %s, which is not in the report", r.Alert, id)
-				case r.Labels["opsmk_grade"] != string(row.Grade):
-					c.add(SevError, rel, "alert %s is labelled grade %q but the report grades monitor %s %q", r.Alert, r.Labels["opsmk_grade"], id, row.Grade)
+					c.add(SevError, rel, "alert %s refers to monitor %s, which is not in the report", r.alert, id)
+				case r.labels["opsmk_grade"] != string(row.Grade):
+					c.add(SevError, rel, "alert %s is labelled grade %q but the report grades monitor %s %q", r.alert, r.labels["opsmk_grade"], id, row.Grade)
 				}
 			}
 		}

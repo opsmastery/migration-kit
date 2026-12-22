@@ -1,0 +1,7 @@
+name: "OR between values of one key, and a negated stream label"
+source:
+  query: 'logs("service:(web OR api) -env:dev").rollup("count").last("5m") > 5'
+expected:
+  expr: 'sum(count_over_time({service_name=~"web|api", deployment_environment!="dev"} [5m])) > 5'
+  grade: approximate
+  notes: [LOG_LABELS_ASSUMED]

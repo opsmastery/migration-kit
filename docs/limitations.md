@@ -5,13 +5,17 @@ Read these before you rely on a result. opsmk is a release candidate, and its gr
 ## What was tested
 
 - It was tested against a lab Datadog account and a synthetic estate. It has not been run on a production estate.
-- On the synthetic snapshot of 240 monitors, 0 assets are graded exact, 216 approximate and 24 manual. A translated query is never graded exact ([ADR 0009](adr/0009-when-exact.md)): Datadog rolls points up before it aggregates and the target resamples at its own interval, so no query shape behaves identically in general. Parity on your own data is the proof.
+- On the synthetic snapshot of 240 monitors, 0 assets are graded exact, 219 approximate and 21 manual. A translated query is never graded exact ([ADR 0009](adr/0009-when-exact.md)): Datadog rolls points up before it aggregates and the target resamples at its own interval, so no query shape behaves identically in general. Parity on your own data is the proof.
 - The effort estimate uses default hours per item. It is a starting point, not a measurement.
 
 ## What it reads and writes
 
 - Datadog is the only source. Other sources are planned, not built.
-- Anomaly, outlier and forecast monitors, log monitors and trace-analytics monitors are graded manual and get no rule.
+- Anomaly, outlier and forecast monitors are graded manual and get no rule.
+- Log monitors become Loki rules in LogQL. Attributes are read as structured metadata, the way Loki stores OTLP logs; logs sent to Loki another way need a parser stage first. OR between different search keys, NOT over a group, free-text matching by word, and log indexes have no LogQL equivalent. A below-threshold log alert does not fire when the logs stop entirely. See [the design](design/log-trace-monitors.md).
+- Trace-analytics monitors are graded manual and get no rule, because Tempo has no alerting ruler. The note gives the TraceQL to build the alert on in Grafana.
+- LogQL and TraceQL output is checked against conformance cases, not by a parser in the build: no Loki or Tempo code is linked into opsmk.
+- Dashboard widgets that read logs or spans are graded manual.
 - Composite monitors and monitors whose query does not parse are graded manual.
 - Monitor SLOs and time-slice SLOs are manual and get no file. Only metric SLOs translate.
 - Notification routes (who gets paged) are counted and skipped. Alertmanager routes are not generated.

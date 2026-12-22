@@ -1,0 +1,8 @@
+name: "OR between groups of terms"
+source:
+  query: 'trace-analytics("service:web (env:prod OR env:staging)").rollup("count").last("5m") > 1'
+expected:
+  search: '{ resource.service.name = "web" && (resource.deployment.environment = "prod" || resource.deployment.environment = "staging") }'
+  metrics: '{ resource.service.name = "web" && (resource.deployment.environment = "prod" || resource.deployment.environment = "staging") } | count_over_time()'
+  grade: manual
+  notes: [SPAN_ATTRIBUTES_ASSUMED, TRACE_MONITOR_NO_RULER]

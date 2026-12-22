@@ -1,0 +1,10 @@
+name: "Phrase search on one index, alerting on no data"
+source:
+  query: 'logs("service:payment \"timeout\"").index("main").rollup("count").last("15m") > 10'
+  monitor:
+    thresholds: {critical: 10}
+    notify_no_data: true
+expected:
+  expr: 'sum(count_over_time({service_name="payment"} |~ "(?i)timeout" [15m])) > 10'
+  grade: approximate
+  notes: [LOG_FREE_TEXT_LINE_FILTER, LOG_INDEX_IGNORED, LOG_LABELS_ASSUMED, NO_DATA_ALERT_NOT_TRANSLATED]

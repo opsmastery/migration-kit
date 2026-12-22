@@ -1,0 +1,7 @@
+name: "Average of a measure grouped by an attribute"
+source:
+  query: 'logs("service:web").rollup("avg", "@duration").by("@http.method").last("5m") > 1000000000'
+expected:
+  expr: 'avg by (http_method) (avg_over_time({service_name="web"} | unwrap duration | __error__="" [5m])) > 1000000000'
+  grade: approximate
+  notes: [LOG_ATTRIBUTE_FIELD, LOG_LABELS_ASSUMED, LOG_MEASURE_UNWRAPPED, LOG_PER_STREAM_COMBINED]

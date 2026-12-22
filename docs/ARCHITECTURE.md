@@ -24,10 +24,10 @@ Verify has two stages. Asset parity is meaningless until both backends are shown
 |---|---|
 | `internal/ir` | Asset, query and snapshot model; validation, including "never translate silently" |
 | `internal/source` | One reader per source system |
-| `internal/lang` | Hand-written parsers producing `ir.Expr` |
+| `internal/lang` | Hand-written parsers: metric queries to `ir.Expr`, and Datadog log and span search |
 | `internal/mapping` | Metric name and unit mapping packs (the shipped packs are embedded from `mappings/`) |
 | `internal/grade` | Fidelity roll-up and coverage |
-| `internal/target` | One writer per output format: `prometheus` (rules and panel queries), `perses`, `grafana` |
+| `internal/target` | One writer per output format: `prometheus` (rules and panel queries), `loki` (log monitors to LogQL rules), `tempo` (trace-analytics monitors to TraceQL, manual, no rule), `perses`, `grafana`, `openslo` |
 | `internal/prune` | Usage evidence and retire candidates |
 | `internal/parity` | Ingest, alert, panel and SLO comparison |
 | `internal/parity/backend` | Query clients: Prometheus API, Datadog metrics query and monitor events (read-only) |

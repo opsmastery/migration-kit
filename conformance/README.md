@@ -47,6 +47,28 @@ The expected expressions are written by hand from the mapping in `docs/design/pr
 
 A case may expect `exact` only if it has a fixture that passes. The writer does not emit `exact` yet. See [docs/design/fixture-evaluation.md](../docs/design/fixture-evaluation.md).
 
+## Datadog log monitors to LogQL (`datadog-logql/`) and trace-analytics monitors to TraceQL (`datadog-traceql/`)
+
+One YAML file per case. `go test ./conformance/...` runs them.
+
+```yaml
+name: "Error log count by service, with a warning level"   # unique
+source:
+  query: 'logs("service:checkout status:error").index("*").rollup("count").by("service").last("5m") > 100'
+  monitor:                      # optional
+    thresholds: {critical: 100, warning: 50}
+    notify_no_data: false
+expected:
+  expr: 'sum by (service_name) (count_over_time({service_name="checkout"} | detected_level="error" [5m])) > 100'
+  warning_expr: '...'           # only when thresholds.warning is set
+  grade: approximate            # approximate or manual
+  notes: [LOG_LABELS_ASSUMED]   # writer notes, compared as a set
+```
+
+A TraceQL case has `search` and `metrics` (the TraceQL metrics query in the note) where a LogQL case has `expr` and `warning_expr`, and its grade is always `manual`: Tempo has no alerting ruler, so a trace-analytics monitor gets no rule.
+
+The runner builds the asset the way the Datadog reader does, runs `loki.WriteRules` or `tempo.TranslateMonitor`, and compares the output, the grade and the writer's note codes. These cases have no fixture: there is no LogQL or TraceQL engine in the build, so no case may expect `exact`. The expectations are written by hand from [docs/design/log-trace-monitors.md](../docs/design/log-trace-monitors.md). When they were written, every query in them was accepted by Loki 3.7.11 (`/loki/api/v1/format_query`) and Tempo 2.10.10 (`/api/search`, `/api/metrics/query_range`).
+
 ## Datadog SLOs to OpenSLO (`datadog-openslo/`)
 
 One YAML file per case; the file name is used as the SLO id. `go test ./conformance/...` runs them; with `OSLO` set to the `oslo` CLI (`scripts/install-oslo.sh`), each output is also checked with `oslo validate` (`make slo-check` does both).

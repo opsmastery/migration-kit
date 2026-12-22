@@ -6,10 +6,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- Log monitors to LogQL: `opsmk translate` writes each Datadog log monitor as a Loki alerting rule in `loki/datadog-log-monitors.rules.yaml`, graded approximate with notes. Attributes are read as structured metadata, the way Loki stores OTLP logs, not with `| json`. Ported from the archived omk. See `docs/design/log-trace-monitors.md`.
+- Trace-analytics monitors to TraceQL: each one is graded manual (Tempo has no alerting ruler), with a `TRACE_MONITOR_NO_RULER` note that gives the TraceQL span search and a TraceQL metrics query to build the alert on in Grafana. A status code wildcard such as `5*` becomes the range 500 to 599.
+- Conformance cases for both: 16 in `conformance/datadog-logql/` and 8 in `conformance/datadog-traceql/`.
+- `opsmk check` reads the Loki rule file and ties its rules to the report, like the Prometheus rule file.
 - `opsmk prune --usage` reads Dynatrace rows from `tvt usage --source dynatrace` (`dynatrace:query-log-view`) for a Dynatrace snapshot. opsmk has no Dynatrace extract yet, so no snapshot matches them today.
 
 ### Changed
 
+- The Datadog reader parses log and trace-analytics monitor queries. A query that parses is graded approximate (`QUERY_PARSED_UNVERIFIED`), not manual (`QUERY_NOT_METRIC`). On the synthetic snapshot, 219 monitors are approximate and 21 manual, up from 216 and down from 24: the 3 log monitors now get a rule. Extract again to translate the log monitors of an older snapshot.
 - `opsmk prune` and `opsmk assess` refuse a usage row whose source names another vendor than the snapshot's. Before, the row was read as the snapshot's vendor and matched nothing.
 
 ## [0.1.0-rc.3] - 2026-12-18

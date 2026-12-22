@@ -1,0 +1,8 @@
+name: "Count of slow spans, duration with a unit"
+source:
+  query: 'trace-analytics("service:ad @duration:>2s").rollup("count").last("5m") > 20'
+expected:
+  search: '{ resource.service.name = "ad" && duration > 2s }'
+  metrics: '{ resource.service.name = "ad" && duration > 2s } | count_over_time()'
+  grade: manual
+  notes: [SPAN_ATTRIBUTES_ASSUMED, TRACE_MONITOR_NO_RULER]

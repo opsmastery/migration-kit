@@ -1,0 +1,8 @@
+name: "An average of duration has no metrics query here"
+source:
+  query: 'trace-analytics("service:web").rollup("avg", "@duration").last("5m") > 1000000000'
+expected:
+  search: '{ resource.service.name = "web" }'
+  metrics: ''
+  grade: manual
+  notes: [SPAN_ATTRIBUTES_ASSUMED, SPAN_ROLLUP_UNSUPPORTED, TRACE_MONITOR_NO_RULER]

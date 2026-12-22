@@ -292,7 +292,10 @@ func TestGradingStaysManual(t *testing.T) {
 
 	monitorBad, _ := c.monitorToAsset(ctx, Monitor{ID: 1, Type: "metric alert", Query: "avg(last_5m):sum:a{env:prod OR env:dev} > 1"})
 	monitorEmpty, _ := c.monitorToAsset(ctx, Monitor{ID: 2, Type: "metric alert"})
-	monitorLogs, _ := c.monitorToAsset(ctx, Monitor{ID: 3, Type: "log alert", Query: `logs("status:error").index("*").rollup("count").last("5m") > 1`})
+	// A log monitor whose search does not parse, and an APM monitor (its
+	// signal is traces, but its query is not trace-analytics(...)).
+	monitorLogsBad, _ := c.monitorToAsset(ctx, Monitor{ID: 3, Type: "log alert", Query: `logs("status:(error").index("*").rollup("count").last("5m") > 1`})
+	monitorAPM, _ := c.monitorToAsset(ctx, Monitor{ID: 6, Type: "apm alert", Query: "avg(last_5m):avg:trace.http.request.duration{service:web} > 1"})
 	dashMixed, _ := c.dashboardToAsset(ctx, Dashboard{ID: "4", Widgets: []Widget{
 		tsWidget("sum:a{*}"), tsWidget("frobnicate(sum:b{*})"),
 	}})
@@ -307,7 +310,8 @@ func TestGradingStaysManual(t *testing.T) {
 	}{
 		{"unparseable monitor", monitorBad, noteParseError},
 		{"monitor without query", monitorEmpty, noteNoQuery},
-		{"log monitor", monitorLogs, noteNotMetric},
+		{"log monitor that does not parse", monitorLogsBad, noteParseError},
+		{"apm monitor", monitorAPM, noteNotMetric},
 		{"dashboard with one bad widget", dashMixed, noteParseError},
 		{"monitor SLO", sloMonitor, noteSLOType},
 	}
@@ -340,3 +344,24 @@ func tsWidget(q string) Widget {
 }
 
 func strconvQuote(s string) string { b, _ := json.Marshal(s); return string(b) }
+
+// Log and trace-analytics monitor queries that parse are graded like metric
+// queries: approximate until a writer translates them.
+func TestEventMonitorsParse(t *testing.T) {
+	c := &Client{}
+	for _, m := range []Monitor{
+		{ID: 1, Type: "log alert", Query: `logs("service:checkout status:error").index("*").rollup("count").by("service").last("5m") > 100`},
+		{ID: 2, Type: "trace-analytics alert", Query: `trace-analytics("service:ad @duration:>2s").rollup("count").last("5m") > 20`},
+	} {
+		a, err := c.monitorToAsset(context.Background(), m)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if a.Grade != ir.GradeApproximate || len(a.Notes) != 1 || a.Notes[0].Code != noteParsedPartial {
+			t.Errorf("%s: grade %s, notes %+v; want approximate with %s", m.Type, a.Grade, a.Notes, noteParsedPartial)
+		}
+		if a.Queries[0].Expr != nil {
+			t.Errorf("%s: an event query has no metric expression tree", m.Type)
+		}
+	}
+}

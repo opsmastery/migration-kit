@@ -1,0 +1,6 @@
+name: "OR across different keys is manual"
+source:
+  query: 'logs("service:web OR status:error").rollup("count").last("5m") > 1'
+expected:
+  grade: manual
+  notes: [LOG_SEARCH_UNSUPPORTED]

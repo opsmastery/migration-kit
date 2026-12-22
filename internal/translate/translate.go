@@ -2,7 +2,8 @@
 // dashboards and SLOs through the metric-name mapping packs and the PromQL
 // writer, into a Prometheus rule file, Grafana and Perses dashboards,
 // OpenSLO files, a fidelity report and a list of metric names that need a
-// mapping.
+// mapping. Log monitors go to a Loki rule file through the LogQL writer;
+// trace-analytics monitors are graded with their TraceQL, and get no rule.
 //
 // It does no I/O and reads no clock, so the same snapshot and options always
 // give the same bytes. The CLI (opsmk translate) writes the files.
@@ -19,9 +20,11 @@ import (
 	"github.com/opsmastery/migration-kit/internal/mapping"
 	"github.com/opsmastery/migration-kit/internal/report"
 	"github.com/opsmastery/migration-kit/internal/target/grafana"
+	"github.com/opsmastery/migration-kit/internal/target/loki"
 	"github.com/opsmastery/migration-kit/internal/target/openslo"
 	"github.com/opsmastery/migration-kit/internal/target/perses"
 	"github.com/opsmastery/migration-kit/internal/target/prometheus"
+	"github.com/opsmastery/migration-kit/internal/target/tempo"
 )
 
 // Target is the report's name for the output this package writes.
@@ -72,6 +75,9 @@ type Dashboard struct {
 type Output struct {
 	// RuleFile is the Prometheus rule file, validated by the writer.
 	RuleFile []byte
+	// LokiRuleFile is the Loki ruler file for log monitors; empty when the
+	// snapshot has none.
+	LokiRuleFile []byte
 	// Report is the fidelity report for the monitors and dashboards.
 	Report report.Fidelity
 	// Dashboards are the translated dashboards, in snapshot order.
@@ -81,7 +87,8 @@ type Output struct {
 	SLOs []SLOFile
 	// Unmapped lists metric names with no simple mapping.
 	Unmapped []UnmappedMetric
-	// Assets are the graded monitors, then the graded dashboards.
+	// Assets are the graded monitors (metric, then log, then
+	// trace-analytics), then the dashboards, SLOs and retired assets.
 	Assets []ir.Asset
 	// Skipped counts assets of kinds this milestone does not translate.
 	Skipped []Skipped
@@ -138,7 +145,7 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 		return Output{}, fmt.Errorf("translate: %w", err)
 	}
 
-	var monitors, dashboards, slos, retired []ir.Asset
+	var monitors, logMonitors, traceMonitors, dashboards, slos, retired []ir.Asset
 	skipped := map[ir.AssetKind]int{}
 	for _, a := range snap.Assets {
 		if a.Grade == ir.GradeRetire {
@@ -147,7 +154,14 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 		}
 		switch a.Kind {
 		case ir.KindMonitor:
-			monitors = append(monitors, a)
+			switch {
+			case loki.IsLogMonitor(a):
+				logMonitors = append(logMonitors, a)
+			case tempo.IsTraceMonitor(a):
+				traceMonitors = append(traceMonitors, a)
+			default:
+				monitors = append(monitors, a)
+			}
 		case ir.KindDashboard:
 			dashboards = append(dashboards, a)
 		case ir.KindSLO:
@@ -156,7 +170,7 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 			skipped[a.Kind]++
 		}
 	}
-	if len(monitors) == 0 && len(dashboards) == 0 && len(slos) == 0 && len(retired) == 0 {
+	if len(monitors)+len(logMonitors)+len(traceMonitors) == 0 && len(dashboards) == 0 && len(slos) == 0 && len(retired) == 0 {
 		return Output{}, errors.New("translate: the snapshot has no monitors, dashboards or SLOs")
 	}
 	popts := prometheus.Options{Names: namer, Step: opts.Step, SampleInterval: opts.SampleInterval}
@@ -171,6 +185,28 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 	}
 	assets := append([]ir.Asset(nil), res.Assets...)
 	translations := res.Exprs
+
+	var lokiFile []byte
+	if len(logMonitors) > 0 {
+		lr, err := loki.WriteRules(logMonitors)
+		if err != nil {
+			return Output{}, fmt.Errorf("translate: %w", err)
+		}
+		lokiFile = lr.RuleFile
+		assets = append(assets, lr.Assets...)
+		for id, expr := range lr.Exprs {
+			translations[id] = expr
+		}
+	}
+	for _, a := range traceMonitors {
+		tr, err := tempo.TranslateMonitor(a)
+		if err != nil {
+			return Output{}, fmt.Errorf("translate: %w", err)
+		}
+		// Manual: no rule and no translation in the report; the
+		// TRACE_MONITOR_NO_RULER note carries the TraceQL.
+		assets = append(assets, tr.Asset)
+	}
 
 	writePerses, writeGrafana := true, false
 	switch opts.Dashboards {
@@ -279,7 +315,7 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 		})
 	}
 
-	out := Output{RuleFile: res.RuleFile, Report: rep, Dashboards: dashOut, SLOs: sloOut, Unmapped: unmapped, Assets: assets, Skipped: []Skipped{}}
+	out := Output{RuleFile: res.RuleFile, LokiRuleFile: lokiFile, Report: rep, Dashboards: dashOut, SLOs: sloOut, Unmapped: unmapped, Assets: assets, Skipped: []Skipped{}}
 	for kind, n := range skipped {
 		out.Skipped = append(out.Skipped, Skipped{Kind: kind, Count: n, Reason: skipReasons[kind]})
 	}

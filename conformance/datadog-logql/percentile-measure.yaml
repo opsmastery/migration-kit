@@ -1,0 +1,7 @@
+name: "95th percentile of a measure"
+source:
+  query: 'logs("service:web").index("*").rollup("pc95", "@duration").last("5m") > 2000000000'
+expected:
+  expr: 'max(quantile_over_time(0.95, {service_name="web"} | unwrap duration | __error__="" [5m])) > 2000000000'
+  grade: approximate
+  notes: [LOG_LABELS_ASSUMED, LOG_MEASURE_UNWRAPPED, LOG_PER_STREAM_COMBINED]

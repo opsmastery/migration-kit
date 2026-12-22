@@ -43,7 +43,7 @@ func TestSyntheticEstate(t *testing.T) {
 		t.Fatalf("assets %d, kinds %+v", a.Assets, a.Kinds)
 	}
 	mon, dash := a.Kinds[0], a.Kinds[1]
-	if mon.Total != 240 || mon.Approximate != 216 || mon.Manual != 24 {
+	if mon.Total != 240 || mon.Approximate != 219 || mon.Manual != 21 {
 		t.Errorf("monitors = %+v", mon)
 	}
 	if dash.Total != 45 || dash.Approximate != 41 || dash.Manual != 4 {
@@ -52,7 +52,7 @@ func TestSyntheticEstate(t *testing.T) {
 	if a.Panels.Total != 190 {
 		t.Errorf("panels = %+v", a.Panels)
 	}
-	want := 216*0.25 + 24*1 + float64(a.Panels.Approximate)*0.1 + float64(a.Panels.Manual)*0.5
+	want := 219*0.25 + 21*1 + float64(a.Panels.Approximate)*0.1 + float64(a.Panels.Manual)*0.5
 	if diff := a.EffortHours - want; diff > 1e-9 || diff < -1e-9 {
 		t.Errorf("effort = %v, want %v", a.EffortHours, want)
 	}

@@ -1,0 +1,8 @@
+name: "OR values, a bare duration in nanoseconds, and a negated status"
+source:
+  query: 'trace-analytics("service:(web OR api) @duration:>1000000000 -status:error").rollup("count").last("5m") > 1'
+expected:
+  search: '{ resource.service.name =~ "web|api" && duration > 1000000000ns && status != error }'
+  metrics: '{ resource.service.name =~ "web|api" && duration > 1000000000ns && status != error } | count_over_time()'
+  grade: manual
+  notes: [SPAN_ATTRIBUTES_ASSUMED, TRACE_MONITOR_NO_RULER]
