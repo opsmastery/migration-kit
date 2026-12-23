@@ -14,6 +14,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Changed
 
 - Release workflow: a manual run (`workflow_dispatch`) builds a snapshot, signs it with keyless cosign and verifies the bundle, without creating a release. See `docs/guides/releasing.md`.
+- Docs: the `translate`, `assess`, `parity` and `collector-config` pages say what each command does with a Dynatrace snapshot, and the limitations list the Dynatrace gaps (masked literals in the query log, names-only query reading, no parity, no OneAgent or classic coverage) (OMK-DT-6).
 - Go raised from 1.26.12 to 1.27.5 (`go.mod`, which the release build reads; the GitHub Action's default `go-version` is now 1.27). Telemetry Value Tracker, now a dependency, needs Go 1.27, and 1.27.5 holds the fix for GO-2026-7038.
 - New dependency: `github.com/opsmastery/tvt` (Apache-2.0), for its `pkg/parse/dql` and `pkg/parse/dtselector` packages only. Both use the standard library alone. It is pinned to a commit of tvt's main, since no tvt release holds them yet.
 - `opsmk prune` and `opsmk assess` refuse a usage row whose source names another vendor than the snapshot's. Before, the row was read as the snapshot's vendor and matched nothing.

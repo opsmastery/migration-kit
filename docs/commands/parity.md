@@ -44,4 +44,6 @@ opsmk parity panels -i snapshot.json --open http://prometheus:9090 --window 24h 
 
 Queries every translated panel on both sides for the same window. Needs a key with `timeseries_query`. A panel passes when the median relative difference is under 5%. It is unproven below 90% coverage, and fails when more than 10% of the Datadog series have no partner. Other flags: `--api-url` and `--ca-file` (as in [extract](extract.md)), `--dashboard` (Datadog ids), `--window` (1h), `--step`, `--mappings`, `--no-mappings`, `--strategy`, `--sample-interval`, `--json`.
 
+There is no parity for Dynatrace yet. `--vendor datadog` is the only vendor the commands read directly, and nothing is translated from a Dynatrace snapshot to compare. An estate fed by OneAgent is planned to report as parity-limited, not pass; that is not built.
+
 Exit code 1 when a check fails. Commit the JSON results under `parity/` in the migration repo, where `opsmk check` reads them. See the [parity guide](../guides/dual-write-and-parity.md).
