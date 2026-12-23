@@ -4,6 +4,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+## [0.1.0-rc.4] - 2026-12-23
+
 ### Added
 
 - Log monitors to LogQL: `opsmk translate` writes each Datadog log monitor as a Loki alerting rule in `loki/datadog-log-monitors.rules.yaml`, graded approximate with notes. Attributes are read as structured metadata, the way Loki stores OTLP logs, not with `| json`. Ported from the archived omk. See `docs/design/log-trace-monitors.md`.
