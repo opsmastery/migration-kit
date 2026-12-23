@@ -1,0 +1,14 @@
+name: "A log search with a template variable is manual"
+source:
+  widget:
+    type: timeseries
+    title: Errors in env
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "env:$env.value status:error"}
+            compute: {aggregation: count}
+expected:
+  grade: manual
+  notes: [EVENT_TEMPLATE_VARIABLE]

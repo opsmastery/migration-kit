@@ -1,0 +1,20 @@
+name: "A span count query value is an instant TraceQL metrics query"
+source:
+  widget:
+    type: query_value
+    title: Slow spans
+    requests:
+      - response_format: scalar
+        queries:
+          - name: a
+            data_source: spans
+            search: {query: "service:frontend @duration:>1s"}
+            compute: {aggregation: count}
+        formulas: [{formula: a}]
+expected:
+  grade: approximate
+  targets:
+    - datasource: tempo
+      instant: true
+      expr: '{ resource.service.name = "frontend" && duration > 1s } | count_over_time()'
+  notes: [EVENT_QUERY, SPAN_ATTRIBUTES_ASSUMED, EVENT_PANEL_WHOLE_RANGE]

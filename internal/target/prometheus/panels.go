@@ -15,6 +15,9 @@ import (
 const (
 	NotePanelUnsupported = "PANEL_UNSUPPORTED"
 	NotePanelQueryFailed = "PANEL_QUERY_UNTRANSLATED"
+	// NoteEventPanelText: the panel reads logs or spans and the format
+	// being written has no Loki or Tempo panel.
+	NoteEventPanelText = "EVENT_PANEL_AS_TEXT"
 )
 
 // PanelTarget is one PromQL query of a translated panel.
@@ -38,6 +41,12 @@ type PanelTarget struct {
 	// Widened is set when any read in the target is widened, smoothable
 	// or not.
 	Widened bool `json:",omitempty"`
+	// Datasource is the backend Expr is written for: empty for
+	// Prometheus (PromQL), "loki" (LogQL) or "tempo" (TraceQL).
+	Datasource string `json:",omitempty"`
+	// Instant is set when the query is evaluated once over the dashboard's
+	// time range, not per step.
+	Instant bool `json:",omitempty"`
 }
 
 // PanelResult is a translated panel. Panels with a manual grade have no
@@ -73,6 +82,12 @@ func TranslatePanel(p ir.Panel, opts Options) PanelResult {
 	if p.Grade == ir.GradeManual {
 		res.Grade = ir.GradeManual
 		return res
+	}
+	if IsEventPanel(p) {
+		if opts.Events != nil {
+			return opts.Events(p)
+		}
+		return manualPanel(res, NoteEventPanelText, "The panel reads %s, and this format has no %s panel; it is kept as text. Write the dashboard for Grafana (--dashboards grafana) to query it there.", eventSignals(p), eventBackends(p))
 	}
 
 	type job struct {
@@ -341,4 +356,35 @@ func smoothable(promql string, notes []ir.Note, step time.Duration) (time.Durati
 			return 0, ""
 		}
 	}
+}
+
+// IsEventPanel reports whether a panel reads logs or spans: a log list, or
+// a panel whose queries all read logs or spans.
+func IsEventPanel(p ir.Panel) bool {
+	if p.Type == ir.PanelLogs {
+		return true
+	}
+	if len(p.Queries) == 0 {
+		return false
+	}
+	for _, q := range p.Queries {
+		if q.Query.Signal != ir.SignalLogs && q.Query.Signal != ir.SignalTraces {
+			return false
+		}
+	}
+	return true
+}
+
+func eventSignals(p ir.Panel) string {
+	if p.Type != ir.PanelLogs && len(p.Queries) > 0 && p.Queries[0].Query.Signal == ir.SignalTraces {
+		return "spans"
+	}
+	return "logs"
+}
+
+func eventBackends(p ir.Panel) string {
+	if eventSignals(p) == "spans" {
+		return "Tempo"
+	}
+	return "Loki"
 }

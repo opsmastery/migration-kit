@@ -51,6 +51,13 @@ func (c *Client) dashboardToAsset(_ context.Context, dashboard Dashboard) (*ir.A
 	return asset, setRaw(asset, dashboard)
 }
 
+// DashboardAsset converts a Datadog dashboard, as GET /api/v1/dashboard/{id}
+// returns it, to an IR asset without calling the API. Conformance cases
+// use it.
+func DashboardAsset(d Dashboard) (*ir.Asset, error) {
+	return (&Client{}).dashboardToAsset(context.Background(), d)
+}
+
 // sloToAsset converts a Datadog SLO to an IR asset.
 func (c *Client) sloToAsset(_ context.Context, slo SLO) (*ir.Asset, error) {
 	asset := newAsset(ir.KindSLO, slo.ID, slo.Name, c.app()+"/slo/%s")

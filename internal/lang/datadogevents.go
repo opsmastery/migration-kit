@@ -118,6 +118,21 @@ var windowRE = regexp.MustCompile(`^[1-9][0-9]*[smhdw]$`)
 // It returns ErrNotEventMonitor (wrapped) when the query is not one, and a
 // syntax error otherwise.
 func ParseDatadogEventMonitor(q string) (*EventMonitor, error) {
+	return parseEvent(q, true)
+}
+
+// ParseDatadogEventQuery parses the query of a dashboard widget that reads
+// logs or spans, in monitor syntax without a window or threshold:
+//
+//	logs("status:error").index("*").rollup("count").by("service")
+//
+// The reader writes this form for widget queries. A .last() window is
+// accepted; a threshold is not.
+func ParseDatadogEventQuery(q string) (*EventMonitor, error) {
+	return parseEvent(q, false)
+}
+
+func parseEvent(q string, monitor bool) (*EventMonitor, error) {
 	p := &searchParser{src: q}
 	source := p.sourceName()
 	if (source != SourceLogs && source != SourceTraceAnalytics) || !p.eat('(') {
@@ -174,6 +189,9 @@ func ParseDatadogEventMonitor(q string) (*EventMonitor, error) {
 	}
 	p.skipSpace()
 	for _, op := range []string{">=", "<=", "==", "!=", ">", "<"} {
+		if !monitor {
+			break
+		}
 		if strings.HasPrefix(p.src[p.pos:], op) {
 			p.pos += len(op)
 			n, ok := p.number()
@@ -188,10 +206,10 @@ func ParseDatadogEventMonitor(q string) (*EventMonitor, error) {
 	if p.pos < len(p.src) {
 		return nil, p.errorf("unexpected %q", p.src[p.pos:])
 	}
-	if m.Window == "" {
+	if m.Window == "" && monitor {
 		return nil, p.errorf("the monitor has no .last() window")
 	}
-	if !windowRE.MatchString(m.Window) {
+	if m.Window != "" && !windowRE.MatchString(m.Window) {
 		return nil, p.errorf("window %q is not a duration such as 5m", m.Window)
 	}
 	if m.Rollup == "" {

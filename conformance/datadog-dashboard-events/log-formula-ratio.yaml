@@ -1,0 +1,19 @@
+name: "A formula over two log queries is manual"
+source:
+  widget:
+    type: timeseries
+    title: Error ratio
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "service:web status:error"}
+            compute: {aggregation: count}
+          - name: b
+            data_source: logs
+            search: {query: "service:web"}
+            compute: {aggregation: count}
+        formulas: [{formula: a / b}]
+expected:
+  grade: manual
+  notes: [EVENT_QUERY, EVENT_QUERY_MIXED]

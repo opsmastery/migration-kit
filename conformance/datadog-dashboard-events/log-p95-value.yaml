@@ -1,0 +1,21 @@
+name: "A log percentile query value is one instant query over the dashboard range"
+source:
+  widget:
+    type: query_value
+    title: Payment p95 duration
+    requests:
+      - response_format: scalar
+        queries:
+          - name: a
+            data_source: logs
+            search: {query: "service:payment"}
+            compute: {aggregation: pc95, metric: "@duration"}
+            indexes: ["*"]
+        formulas: [{formula: a}]
+expected:
+  grade: approximate
+  targets:
+    - datasource: loki
+      instant: true
+      expr: 'max(quantile_over_time(0.95, {service_name="payment"} | unwrap duration | __error__="" [$__range]))'
+  notes: [EVENT_QUERY, LOG_LABELS_ASSUMED, LOG_MEASURE_UNWRAPPED, LOG_PER_STREAM_COMBINED, EVENT_PANEL_WHOLE_RANGE]

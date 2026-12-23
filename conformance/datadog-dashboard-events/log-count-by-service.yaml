@@ -1,0 +1,21 @@
+name: "A log count by service is a count_over_time per auto interval"
+source:
+  widget:
+    type: timeseries
+    title: Errors by service
+    requests:
+      - response_format: timeseries
+        queries:
+          - name: a
+            data_source: logs
+            search: {query: "status:error"}
+            compute: {aggregation: count}
+            group_by: [{facet: service}]
+            indexes: ["*"]
+        formulas: [{formula: a}]
+expected:
+  grade: approximate
+  targets:
+    - datasource: loki
+      expr: 'sum by (service_name) (count_over_time({service_name=~".+"} | detected_level="error" [$__auto]))'
+  notes: [EVENT_QUERY, LOG_LABELS_ASSUMED, LOG_STREAM_SELECTOR_ADDED, EVENT_PANEL_INTERVAL]

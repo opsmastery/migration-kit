@@ -1,0 +1,22 @@
+name: "A log toplist by attribute groups by the structured metadata field"
+source:
+  widget:
+    type: toplist
+    title: Top failing paths
+    requests:
+      - response_format: scalar
+        queries:
+          - name: a
+            data_source: logs
+            search: {query: "service:web @http.status_code:>=500"}
+            compute: {aggregation: count}
+            group_by: [{facet: "@http.url_details.path"}]
+            indexes: ["*"]
+        formulas: [{formula: a}]
+expected:
+  grade: approximate
+  targets:
+    - datasource: loki
+      instant: true
+      expr: 'sum by (http_url_details_path) (count_over_time({service_name="web"} | http_status_code >= 500 [$__range]))'
+  notes: [EVENT_QUERY, LOG_LABELS_ASSUMED, LOG_ATTRIBUTE_FIELD, EVENT_PANEL_WHOLE_RANGE]

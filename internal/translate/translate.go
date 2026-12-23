@@ -234,6 +234,20 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 		files[name] = a.ID
 		d := Dashboard{Asset: tr.Asset}
 		var written []string
+		// Grafana queries log and span panels in Loki and Tempo; Perses
+		// keeps them as text. The report's asset is the Perses one when
+		// Perses is written (its grade is the lower), else Grafana's.
+		gtr := tr
+		if writeGrafana {
+			gopts := popts
+			gopts.Events = grafana.TranslateEvents
+			if gtr, err = prometheus.TranslateDashboard(a, gopts); err != nil {
+				return Output{}, fmt.Errorf("translate: %w", err)
+			}
+			if !writePerses {
+				d.Asset = gtr.Asset
+			}
+		}
 		if writePerses {
 			p, err := perses.Render(tr, perses.Options{Project: opts.PersesProject})
 			if err != nil {
@@ -243,7 +257,7 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 			written = append(written, d.PersesFile)
 		}
 		if writeGrafana {
-			g, err := grafana.Render(tr)
+			g, err := grafana.Render(gtr)
 			if err != nil {
 				return Output{}, fmt.Errorf("translate: %w", err)
 			}
@@ -251,7 +265,7 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 			written = append(written, d.GrafanaFile)
 		}
 		dashOut = append(dashOut, d)
-		assets = append(assets, tr.Asset)
+		assets = append(assets, d.Asset)
 		translations[a.ID] = strings.Join(written, ", ")
 	}
 

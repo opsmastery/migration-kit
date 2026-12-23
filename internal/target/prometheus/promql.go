@@ -98,6 +98,10 @@ type Options struct {
 	// or OTLP export interval). Counter and difference reads cover at least
 	// four samples: see docs/design/counter-range.md. Default: 1m.
 	SampleInterval time.Duration
+	// Events translates a dashboard panel whose queries read logs or spans
+	// (and log list panels). Nil: such panels are manual. The Grafana
+	// writer sets it; formats without Loki and Tempo panels do not.
+	Events func(ir.Panel) PanelResult
 }
 
 func (o Options) withDefaults() Options {

@@ -18,7 +18,7 @@ Variables []Variable // dashboard template variables
 ```go
 type Panel struct {
     Title    string
-    Type     PanelType      // timeseries | stat | table | toplist | heatmap | distribution | text | group | unsupported
+    Type     PanelType      // timeseries | stat | table | toplist | heatmap | distribution | text | logs | group | unsupported
     Source   string         // the vendor's widget type, e.g. "query_value"
     Queries  []PanelQuery   // Name ("a", "b", or "q1"...) plus an ir.Query
     Formulas []string       // vendor formulas over query names; empty means "show every query"
@@ -49,9 +49,10 @@ The list endpoint has no widgets, so the reader fetches `GET /api/v1/dashboard/{
 | `heatmap`, `distribution` | heatmap, distribution | same; graded approximate at best |
 | `note`, `free_text` | text | none; content copied |
 | `group` | group | children |
-| anything else (`trace_service`, `log_stream`, `hostmap`, `iframe`, `image`, `slo`, `alert_graph`, `funnel`, ...) | unsupported | none; manual placeholder with the widget type |
+| `log_stream` | logs | one log search; see [dashboard-log-span-panels.md](dashboard-log-span-panels.md) |
+| anything else (`trace_service`, `hostmap`, `iframe`, `image`, `slo`, `alert_graph`, `funnel`, ...) | unsupported | none; manual placeholder with the widget type |
 
-Queries with `data_source` other than `metrics` (logs, spans, rum) are kept with their signal and graded manual.
+Queries with `data_source` `logs` or `spans` are written in monitor syntax and graded approximate; only the Grafana writer translates them (to LogQL and TraceQL), and other formats keep the panel as text. See [dashboard-log-span-panels.md](dashboard-log-span-panels.md). Other data sources (rum, events) are kept with their signal and graded manual.
 
 Template variables: a bare `$env` in a scope becomes `env:$env`, using the variable's `prefix`. A variable without a prefix makes the query manual.
 
@@ -82,4 +83,4 @@ Datadog `custom_unit` and `number_format.unit` map to Grafana units (`percent`, 
 
 ## Out of scope for M2
 
-Conditional formats, markers and y-axis settings (dropped silently are display-only; they carry a `DISPLAY_OPTIONS_DROPPED` note when present), logs and trace widgets, SLO widgets (need the SLO target, M5), dashboard links.
+Conditional formats, markers and y-axis settings (dropped silently are display-only; they carry a `DISPLAY_OPTIONS_DROPPED` note when present), Perses panels over logs and spans, SLO widgets (need the SLO target, M5), dashboard links.

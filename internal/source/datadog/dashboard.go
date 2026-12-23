@@ -23,6 +23,14 @@ const (
 	noteFormulaError      = "FORMULA_PARSE_ERROR"
 	noteVariableNoPrefix  = "TEMPLATE_VARIABLE_NO_PREFIX"
 	notePanelSummary      = "PANEL_GRADES"
+	// noteEventQuery marks a widget query that reads logs or spans. Only
+	// the Grafana writer translates it (to LogQL or TraceQL).
+	noteEventQuery = "EVENT_QUERY"
+	// noteEventMixed: a widget mixes metric queries with log or span
+	// queries, or combines them in a formula.
+	noteEventMixed = "EVENT_QUERY_MIXED"
+	// noteEventVariable: a log or span search uses a template variable.
+	noteEventVariable = "EVENT_TEMPLATE_VARIABLE"
 )
 
 // Widget is one dashboard widget as GET /api/v1/dashboard/{id} returns it.
@@ -53,6 +61,12 @@ type WidgetDefinition struct {
 	AlertID string `json:"alert_id,omitempty"`
 	// SLOID is the SLO an slo widget shows.
 	SLOID string `json:"slo_id,omitempty"`
+	// Query, Indexes and Columns are a log_stream widget's search, log
+	// indexes and columns. Query is raw: other widget types use the key
+	// with other shapes.
+	Query   json.RawMessage `json:"query,omitempty"`
+	Indexes []string        `json:"indexes,omitempty"`
+	Columns []string        `json:"columns,omitempty"`
 }
 
 type widgetRequest struct {
@@ -73,9 +87,10 @@ type widgetRequest struct {
 // widgetQuery is one formula-style query. Metric queries carry Query;
 // event queries (logs, spans, rum) carry Search, Compute and GroupBy.
 type widgetQuery struct {
-	Name       string `json:"name"`
-	DataSource string `json:"data_source"`
-	Query      string `json:"query,omitempty"`
+	Name       string   `json:"name"`
+	DataSource string   `json:"data_source"`
+	Query      string   `json:"query,omitempty"`
+	Indexes    []string `json:"indexes,omitempty"`
 	Search     *struct {
 		Query string `json:"query"`
 	} `json:"search,omitempty"`
@@ -88,11 +103,29 @@ type widgetQuery struct {
 	} `json:"group_by,omitempty"`
 }
 
+// eventSources maps widget data sources the reader translates to the
+// source name of Datadog's monitor syntax.
+var eventSources = map[string]string{"logs": lang.SourceLogs, "spans": lang.SourceTraceAnalytics}
+
 // text is the query as a reviewer reads it. Event queries have no single
-// query string, so one is composed: source("search").compute(agg metric).by(facets).
+// query string, so one is composed. Log and span queries use monitor syntax
+// without a window, which lang.ParseDatadogEventQuery reads:
+// logs("search").index("*").rollup("count").by("service"). Other sources
+// use source("search").compute(agg metric).by(facets).
 func (q widgetQuery) text() string {
 	if q.Query != "" || q.Search == nil {
 		return q.Query
+	}
+	if src, ok := eventSources[q.DataSource]; ok {
+		var by []string
+		for _, g := range q.GroupBy {
+			by = append(by, g.Facet)
+		}
+		agg, measure := "count", ""
+		if q.Compute != nil {
+			agg, measure = q.Compute.Aggregation, q.Compute.Metric
+		}
+		return eventText(src, q.Search.Query, q.Indexes, agg, measure, by)
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s(%q)", q.DataSource, q.Search.Query)
@@ -111,6 +144,40 @@ func (q widgetQuery) text() string {
 		fmt.Fprintf(&b, ".by(%s)", strings.Join(fs, ","))
 	}
 	return b.String()
+}
+
+// eventText writes a log or span query in monitor syntax. agg is empty for
+// a log list, which has no aggregate.
+func eventText(src, search string, indexes []string, agg, measure string, by []string) string {
+	args := func(vs ...string) string {
+		qs := make([]string, len(vs))
+		for i, v := range vs {
+			qs[i] = searchQuote(v)
+		}
+		return strings.Join(qs, ",")
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s(%s)", src, args(search))
+	if len(indexes) > 0 {
+		fmt.Fprintf(&b, ".index(%s)", args(indexes...))
+	}
+	if agg != "" {
+		if measure != "" {
+			fmt.Fprintf(&b, ".rollup(%s)", args(agg, measure))
+		} else {
+			fmt.Fprintf(&b, ".rollup(%s)", args(agg))
+		}
+	}
+	if len(by) > 0 {
+		fmt.Fprintf(&b, ".by(%s)", args(by...))
+	}
+	return b.String()
+}
+
+// searchQuote quotes s the way the monitor syntax reads strings: double
+// quotes, with backslash escapes for quotes and backslashes.
+func searchQuote(s string) string {
+	return `"` + strings.NewReplacer(`\`, `\\`, `"`, `\"`).Replace(s) + `"`
 }
 
 // TemplateVariable is a dashboard template variable.
@@ -142,6 +209,7 @@ var panelTypes = map[string]ir.PanelType{
 	"note":         ir.PanelText,
 	"free_text":    ir.PanelText,
 	"group":        ir.PanelGroup,
+	"log_stream":   ir.PanelLogs,
 }
 
 // units maps Datadog unit names to the IR's UCUM-style units.
@@ -213,6 +281,9 @@ func (b *panelBuilder) widget(w Widget) ir.Panel {
 		}
 		p.Grade = ir.GradeExact
 		return p
+	case ir.PanelLogs:
+		b.logStream(&p, def)
+		return p
 	case ir.PanelGroup:
 		p.Panels = b.widgets(def.Widgets)
 		var gs []ir.Grade
@@ -272,14 +343,21 @@ func (b *panelBuilder) widget(w Widget) ir.Panel {
 		}
 	}
 
-	// Formulas must parse over the panel's queries.
+	if !manual && b.checkEventPanel(&p) {
+		manual = true
+	}
+	// Formulas must parse over the panel's queries. A panel of log or span
+	// queries was checked above.
+	if isEventPanel(p) {
+		p.Formulas = eventFormulas(p)
+	}
 	exprs := map[string]*ir.Expr{}
 	for _, q := range p.Queries {
 		exprs[q.Name] = q.Query.Expr
 	}
 	for _, f := range p.Formulas {
-		if manual {
-			break // a query already failed and was noted
+		if manual || isEventPanel(p) {
+			break // a query already failed and was noted, or no expression
 		}
 		if _, err := lang.ParseDatadogFormula(f, exprs); err != nil {
 			manual = true
@@ -326,6 +404,9 @@ func (b *panelBuilder) addQuery(p *ir.Panel, names map[string]bool, name, source
 	}
 	names[name] = true
 	q := ir.Query{Language: "datadog-query", Text: text, Signal: ir.SignalMetrics}
+	if _, ok := eventSources[source]; ok {
+		return b.addEventQuery(p, name, source, text)
+	}
 	if source != "metrics" && source != "" {
 		q.Signal = map[string]ir.Signal{"logs": ir.SignalLogs, "spans": ir.SignalTraces}[source]
 		if q.Signal == "" {
@@ -472,4 +553,104 @@ func gradeDashboard(asset *ir.Asset) {
 	if g != ir.GradeManual && counts[ir.GradeApproximate] > 0 {
 		addNote(asset, noteParsedPartial, "All metric queries parsed into the IR, but no translation has been checked against a target yet.")
 	}
+}
+
+// addEventQuery adds a query that reads logs or spans. It parses the query
+// so a search the translators cannot read is caught here; the panel stays
+// approximate, and only the Grafana writer translates it.
+func (b *panelBuilder) addEventQuery(p *ir.Panel, name, source, text string) bool {
+	signal := map[string]ir.Signal{"logs": ir.SignalLogs, "spans": ir.SignalTraces}[source]
+	q := ir.Query{Language: "datadog-query", Text: text, Signal: signal}
+	p.Queries = append(p.Queries, ir.PanelQuery{Name: name, Query: q})
+	b.queries = append(b.queries, q)
+	m, err := lang.ParseDatadogEventQuery(text)
+	if err != nil {
+		p.Notes = append(p.Notes, ir.Note{Code: noteParseError, Message: fmt.Sprintf("Query %s could not be parsed: %v", name, err)})
+		return false
+	}
+	if strings.Contains(m.Search, "$") {
+		p.Notes = append(p.Notes, ir.Note{Code: noteEventVariable, Message: fmt.Sprintf("Query %s searches with a template variable, which is not carried into LogQL or TraceQL yet.", name)})
+		return false
+	}
+	target := map[string]string{"logs": "LogQL (Loki)", "spans": "TraceQL (Tempo)"}[source]
+	p.Notes = append(p.Notes, ir.Note{Code: noteEventQuery, Message: fmt.Sprintf("Query %s reads %s. The Grafana writer translates it to %s; other formats keep the panel as text.", name, source, target)})
+	return true
+}
+
+// isEventPanel reports whether every query of the panel reads logs or
+// spans.
+func isEventPanel(p ir.Panel) bool {
+	if len(p.Queries) == 0 {
+		return false
+	}
+	for _, q := range p.Queries {
+		if q.Query.Signal != ir.SignalLogs && q.Query.Signal != ir.SignalTraces {
+			return false
+		}
+	}
+	return true
+}
+
+// checkEventPanel reports true, after noting why, when a panel mixes log
+// or span queries with metric queries, mixes logs with spans, or combines
+// them in a formula: each target query reads one backend.
+func (b *panelBuilder) checkEventPanel(p *ir.Panel) bool {
+	signals := map[ir.Signal]bool{}
+	for _, q := range p.Queries {
+		signals[q.Query.Signal] = true
+	}
+	if !signals[ir.SignalLogs] && !signals[ir.SignalTraces] {
+		return false
+	}
+	if len(signals) > 1 {
+		p.Notes = append(p.Notes, ir.Note{Code: noteEventMixed, Message: "The widget mixes queries of different sources (metrics, logs, spans); each target panel query reads one backend."})
+		return true
+	}
+	names := map[string]bool{}
+	for _, q := range p.Queries {
+		names[q.Name] = true
+	}
+	for _, f := range p.Formulas {
+		if !names[strings.TrimSpace(f)] {
+			p.Notes = append(p.Notes, ir.Note{Code: noteEventMixed, Message: fmt.Sprintf("Formula %q combines log or span queries; only a formula that shows one query is translated.", f)})
+			return true
+		}
+	}
+	return false
+}
+
+// eventFormulas drops formulas of an event panel that only show a query,
+// in query order, when they show every query once: the panel then shows
+// its queries.
+func eventFormulas(p ir.Panel) []string {
+	if len(p.Formulas) != len(p.Queries) {
+		return p.Formulas
+	}
+	for i, f := range p.Formulas {
+		if strings.TrimSpace(f) != p.Queries[i].Name {
+			return p.Formulas
+		}
+	}
+	return nil
+}
+
+// logStream reads a log_stream widget: one log search listed as lines.
+func (b *panelBuilder) logStream(p *ir.Panel, def WidgetDefinition) {
+	var search string
+	if len(def.Query) > 0 {
+		if err := json.Unmarshal(def.Query, &search); err != nil {
+			p.Grade = ir.GradeManual
+			p.Notes = append(p.Notes, ir.Note{Code: noteNoQuery, Message: "The log_stream widget's query is not a search string."})
+			return
+		}
+	}
+	if len(def.Columns) > 0 {
+		p.Notes = append(p.Notes, ir.Note{Code: noteDisplayDropped, Message: fmt.Sprintf("The columns (%s) are not carried over; the panel shows whole log lines.", strings.Join(def.Columns, ", "))})
+	}
+	text := eventText(lang.SourceLogs, search, def.Indexes, "", "", nil)
+	if b.addEventQuery(p, "a", "logs", text) {
+		p.Grade = ir.GradeApproximate
+		return
+	}
+	p.Grade = ir.GradeManual
 }

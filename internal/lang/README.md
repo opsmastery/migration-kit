@@ -60,6 +60,8 @@ e, err := lang.ParseDatadogSearch(`service:(web OR api) -env:dev @http.status_co
 | Free text | `timeout`, `"connection refused"`, `time*` |
 | Attributes | keys that start with `@` |
 
+`ParseDatadogEventQuery` reads the same form without a window or threshold: the Datadog reader writes dashboard widget queries over logs and spans that way.
+
 The LogQL writer is `internal/target/loki`, the TraceQL writer `internal/target/tempo`. See [docs/design/log-trace-monitors.md](../../docs/design/log-trace-monitors.md).
 
 ## Demo

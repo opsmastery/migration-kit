@@ -1,0 +1,14 @@
+name: "An average span duration has no TraceQL metrics function here and is manual"
+source:
+  widget:
+    type: timeseries
+    title: Average checkout latency
+    requests:
+      - queries:
+          - name: a
+            data_source: spans
+            search: {query: "service:checkout"}
+            compute: {aggregation: avg, metric: "@duration"}
+expected:
+  grade: manual
+  notes: [EVENT_QUERY, SPAN_ATTRIBUTES_ASSUMED, SPAN_ROLLUP_UNSUPPORTED]

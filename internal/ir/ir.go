@@ -138,8 +138,11 @@ const (
 	PanelHeatmap      PanelType = "heatmap"
 	PanelDistribution PanelType = "distribution"
 	PanelText         PanelType = "text"
-	PanelGroup        PanelType = "group"
-	PanelUnsupported  PanelType = "unsupported"
+	// PanelLogs lists log lines (Datadog log_stream). Its one query reads
+	// logs and has no aggregate.
+	PanelLogs        PanelType = "logs"
+	PanelGroup       PanelType = "group"
+	PanelUnsupported PanelType = "unsupported"
 )
 
 // PanelQuery is one named query of a panel. Formulas refer to it by Name.
@@ -206,7 +209,7 @@ func validatePanels(assetID string, panels []Panel, path string) error {
 	for i, p := range panels {
 		where := fmt.Sprintf("%s%d", path, i+1)
 		switch p.Type {
-		case PanelTimeseries, PanelStat, PanelTable, PanelToplist, PanelHeatmap, PanelDistribution, PanelText, PanelGroup, PanelUnsupported:
+		case PanelTimeseries, PanelStat, PanelTable, PanelToplist, PanelHeatmap, PanelDistribution, PanelText, PanelLogs, PanelGroup, PanelUnsupported:
 		default:
 			return fmt.Errorf("ir: asset %s: panel %s: unknown type %q", assetID, where, p.Type)
 		}
