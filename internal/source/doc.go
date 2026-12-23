@@ -3,5 +3,5 @@
 // reads through documented, customer-authorized APIs, read-only, and emits
 // an ir.Snapshot. Milestones M1 (datadog, grafana), M5, M6.
 //
-// Not implemented yet; see docs/PLAN.md.
+// Built: datadog, and dynatrace (extract only). See docs/PLAN.md.
 package source

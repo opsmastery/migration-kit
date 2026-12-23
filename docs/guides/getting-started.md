@@ -23,7 +23,7 @@ cosign verify-blob checksums.txt \
 
 A successful check prints `Verified OK`. The bundle holds the signature, the signing certificate and the transparency log entry in one file. `v0.1.0-rc.1` was signed the older way: for that release, pass `--certificate checksums.txt.pem --signature checksums.txt.sig` in place of `--bundle`.
 
-From source (Go 1.26 or later): `make build` writes `bin/opsmk`.
+From source (Go 1.27 or later): `make build` writes `bin/opsmk`.
 
 ## Try it without a vendor account
 

@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/opsmastery/migration-kit/internal/source/datadog"
+	"github.com/opsmastery/migration-kit/internal/source/dynatrace"
 )
 
 func extractCmd() *cobra.Command {
@@ -27,8 +28,16 @@ Credentials are read from the environment, never from flags:
   datadog: DATADOG_API_KEY and DATADOG_APP_KEY, and optionally DD_SITE
            (or DATADOG_SITE) for a site other than datadoghq.com,
            for example datadoghq.eu or us5.datadoghq.com
+  dynatrace: DT_ENVIRONMENT (the environment ID, the abc12345 in
+           abc12345.apps.dynatrace.com) and DT_PLATFORM_TOKEN
 
---api-url replaces the site's API host, for a proxy in front of Datadog; it
+With --source dynatrace it reads Davis anomaly detectors, SLOs, and the
+tenant's own Dashboards and Notebooks through the platform APIs. Documents a
+Dynatrace app shipped are counted and left out. Classic dashboards, metric
+events and classic SLOs are not read. Every Dynatrace asset is graded manual:
+opsmk does not translate DQL yet.
+
+--api-url replaces the vendor's API host, for a proxy in front of it; it
 must be https. --ca-file adds CA certificates to trust, for a proxy that
 inspects TLS.`,
 		Args: cobra.NoArgs,
@@ -40,7 +49,7 @@ inspects TLS.`,
 			return extractRun(cmd.Context(), sourceName, output, conn, out)
 		},
 	}
-	cmd.Flags().StringVar(&sourceName, "source", "datadog", "source system to extract from (datadog)")
+	cmd.Flags().StringVar(&sourceName, "source", "datadog", "source system to extract from (datadog or dynatrace)")
 	conn.addFlags(cmd.Flags())
 	cmd.Flags().StringVarP(&output, "output", "o", "snapshot.json", "file to write the snapshot to, owner-only (- for standard output, where a redirect's permissions are up to you)")
 	return cmd
@@ -54,9 +63,53 @@ func extractRun(ctx context.Context, sourceName, output string, conn ddConn, out
 	switch sourceName {
 	case "datadog":
 		return extractDatadog(ctx, output, conn, out)
+	case "dynatrace":
+		return extractDynatrace(ctx, output, conn, out)
 	default:
-		return fmt.Errorf("unsupported source %q (supported: datadog)", sourceName)
+		return fmt.Errorf("unsupported source %q (supported: datadog, dynatrace)", sourceName)
 	}
+}
+
+func extractDynatrace(ctx context.Context, output string, conn ddConn, out io.Writer) error {
+	env := os.Getenv("DT_ENVIRONMENT")
+	token := os.Getenv("DT_PLATFORM_TOKEN")
+	if env == "" {
+		return fmt.Errorf("DT_ENVIRONMENT environment variable is required")
+	}
+	if token == "" {
+		return fmt.Errorf("DT_PLATFORM_TOKEN environment variable is required")
+	}
+	client, err := dynatrace.NewClient(env, token)
+	if err != nil {
+		return err
+	}
+	base := ""
+	if conn.apiURL != "" {
+		if base, err = checkAPIURL(conn.apiURL); err != nil {
+			return err
+		}
+	}
+	hc, err := conn.httpClient()
+	if err != nil {
+		return err
+	}
+	client.WithEndpoint(base, hc)
+	res, err := client.Extract(ctx)
+	if err != nil {
+		return fmt.Errorf("extract from Dynatrace: %w", err)
+	}
+	if err := writeSnapshot(output, res.Snapshot); err != nil {
+		return err
+	}
+	_, _ = fmt.Fprintf(out, "Extracted %d assets from Dynatrace to %s\n", len(res.Snapshot.Assets), output)
+	if res.ReadyMade > 0 {
+		_, _ = fmt.Fprintf(out, "Left out %d ready-made documents: a Dynatrace app shipped them, they are not the tenant's own.\n", res.ReadyMade)
+	}
+	if res.OtherDocuments > 0 {
+		_, _ = fmt.Fprintf(out, "Left out %d documents that are neither a Dashboard nor a Notebook.\n", res.OtherDocuments)
+	}
+	_, _ = fmt.Fprintln(out, "Not read: classic dashboards, metric events and classic SLOs. opsmk reads the platform APIs only.")
+	return nil
 }
 
 func extractDatadog(ctx context.Context, output string, conn ddConn, out io.Writer) error {

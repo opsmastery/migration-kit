@@ -39,3 +39,9 @@ Wrote out. Open out/report/fidelity.html to review.
 A monitor graded manual gets no rule. A trace-analytics monitor is always manual, since Tempo has no ruler; its note gives the TraceQL. A dashboard panel that reads logs or spans is written as a Loki or Tempo panel in Grafana output and as a text panel in Perses output. A dashboard panel that cannot be translated becomes a text panel holding the original queries and the reason, and a dashboard takes the grade of its worst panel. Monitor and time-slice SLOs are manual and get no file. Notification routes are counted and skipped.
 
 A re-run replaces and removes only the files it recorded writing, refuses to replace any other file without `--force`, and never writes through a symlink. The output is the same for the same snapshot, except the report's generation time. Set `SOURCE_DATE_EPOCH` to fix it. See [Read the fidelity report](../guides/fidelity-report.md).
+
+A snapshot from another source than Datadog is not translated. On a Dynatrace snapshot the command stops with exit code 1 and writes nothing:
+
+```text
+opsmk: translate: vendor "dynatrace" is not supported yet (supported: datadog)
+```

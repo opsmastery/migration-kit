@@ -10,7 +10,12 @@ Read these before you rely on a result. opsmk is a release candidate, and its gr
 
 ## What it reads and writes
 
-- Datadog is the only source. Other sources are planned, not built.
+- Datadog is the only source that translates. Dynatrace can be extracted and pruned, and nothing more yet: every Dynatrace asset is graded manual, and `translate` and `assess` refuse a Dynatrace snapshot. Other sources are planned, not built.
+- For Dynatrace, `opsmk prune` has evidence for Dashboards only, from views in the query log that `tvt usage --source dynatrace` reads over 30 days. Detectors, SLOs, Notebooks and Dashboards with no logged view are never proposed for retirement.
+- Dynatrace is read through the platform APIs with a platform token, as recorded from one SaaS trial tenant. Classic dashboards, metric events, classic SLOs and Managed clusters are not read. Tiles other than `data` tiles with a line chart, notebook sections other than `dql`, and dashboard variables are kept with a note and not understood. See the [Dynatrace guide](guides/extract-dynatrace.md).
+- Dynatrace usage evidence is thin by design. The Dynatrace query log masks string literals, so it shows that a Dashboard's queries ran and which metric keys and tables they read, never which filter values were used (Telemetry Value Tracker's [ADR 0015](https://github.com/opsmastery/tvt/blob/main/docs/adr/0015-dynatrace-on-a-platform-only-tenant.md)).
+- What each Dynatrace query reads (`reads` in the snapshot) is a list of names, not the query's meaning. A query the extractor does not fully understand is marked `assumed`, and the names are then a lower bound.
+- There is no parity check for Dynatrace, and no handling of an estate fed by OneAgent: the recorded tenant had no OneAgent host. The Dynatrace reader was never run on a tenant with classic apps or on Managed.
 - Anomaly, outlier and forecast monitors are graded manual and get no rule.
 - Log monitors become Loki rules in LogQL. Attributes are read as structured metadata, the way Loki stores OTLP logs; logs sent to Loki another way need a parser stage first. OR between different search keys, NOT over a group, free-text matching by word, and log indexes have no LogQL equivalent. A below-threshold log alert does not fire when the logs stop entirely. See [the design](design/log-trace-monitors.md).
 - Trace-analytics monitors are graded manual and get no rule, because Tempo has no alerting ruler. The note gives the TraceQL to build the alert on in Grafana.

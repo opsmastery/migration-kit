@@ -35,9 +35,9 @@ evidence, no retirement. An empty last_used means no use was seen.
 
 For Datadog, "tvt usage --source datadog" (Telemetry Value Tracker) writes this
 file: monitor state changes, and dashboard and SLO views from Audit Trail.
-"tvt usage --source dynatrace" writes it for Dynatrace dashboards. Its rows
-are read for a Dynatrace snapshot only, and opsmk has no Dynatrace extract
-yet, so with a Datadog snapshot they are refused.`,
+"tvt usage --source dynatrace" writes it for Dynatrace Dashboards, from views
+in the query log. Its rows match a snapshot from "opsmk extract --source
+dynatrace". A usage file from another vendor than the snapshot's is refused.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return pruneRun(f, cmd.OutOrStdout())

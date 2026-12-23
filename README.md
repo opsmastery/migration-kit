@@ -18,8 +18,8 @@ Move the assets locked inside an observability vendor (dashboards, monitors and 
 
 | | Sources | Targets |
 |---|---|---|
-| Today | Datadog | Prometheus rules, Loki rules (log monitors, LogQL), Perses, Grafana JSON, OpenSLO, OpenTelemetry Collector config; TraceQL for trace-analytics monitors, in the report notes; Loki and Tempo panels for log and span widgets (Grafana) |
-| Next | Grafana, New Relic, Splunk, Prometheus-compatible stores | Alertmanager routes |
+| Today | Datadog. Dynatrace: extract only (platform APIs, nothing translated yet) | Prometheus rules, Loki rules (log monitors, LogQL), Perses, Grafana JSON, OpenSLO, OpenTelemetry Collector config; TraceQL for trace-analytics monitors, in the report notes; Loki and Tempo panels for log and span widgets (Grafana) |
+| Next | Dynatrace translation, Grafana, New Relic, Splunk, Prometheus-compatible stores | Alertmanager routes |
 
 Milestones are in [docs/PLAN.md](docs/PLAN.md).
 
@@ -70,7 +70,7 @@ make ci              # vet, test, guards
 make build           # bin/opsmk
 ```
 
-Requires Go 1.26.12 or later (`go.mod`; an older Go 1.21+ downloads it).
+Requires Go 1.27.5 or later (`go.mod`; an older Go 1.21+ downloads it).
 
 ## Documents
 

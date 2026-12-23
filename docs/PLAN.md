@@ -119,12 +119,12 @@ What the plan rests on:
 
 | ID | Task | Tier | Gate | Status |
 |---|---|---|---|---|
-| OMK-DT-1 | `internal/source/dynatrace`: read-only extract of Davis anomaly detectors, platform SLOs, and the tenant's own Dashboards and Notebooks into a snapshot, and `opsmk extract --source dynatrace` | A, design first | recorded-fixture tests; a request that is not GET fails the test; the snapshot validates; ids match the rows `tvt usage --source dynatrace` writes | Open |
-| OMK-DT-2 | `lab/mockdt`: a mock server on loopback for the endpoints OMK-DT-1 reads, serving the scrubbed fixtures, plus a scrubber check in `make ci` | B | `opsmk extract --source dynatrace` against the mock gives the golden snapshot; the check fails on a token, an email outside `example.com` or a real environment ID | Open |
-| OMK-DT-3 | Query reading: import tvt's extractors, record on each query what it reads (metric keys, tables, dimensions) and whether the reading is assumed | A | the import builds with `CGO_ENABLED=0`; every fixture query has a pinned reading; a query the extractor cannot read is marked assumed, never empty | Open |
+| OMK-DT-1 | `internal/source/dynatrace`: read-only extract of Davis anomaly detectors, platform SLOs, and the tenant's own Dashboards and Notebooks into a snapshot, and `opsmk extract --source dynatrace` | A, design first | recorded-fixture tests; a request that is not GET fails the test; the snapshot validates; ids match the rows `tvt usage --source dynatrace` writes | Done: 4 assets from the recorded tenant answers, golden snapshot in `testdata/dynatrace`; every asset manual until OMK-DT-4. The scrubber check came with it, since this task adds the fixtures |
+| OMK-DT-2 | `lab/mockdt`: a mock server on loopback for the endpoints OMK-DT-1 reads, serving the scrubbed fixtures | B | `opsmk extract --source dynatrace` against the mock gives the golden snapshot. The scrubber check (`TestFixturesAreScrubbed`, in `make ci`) fails on a token, an email outside `example.com` or a real environment ID | Done: `lab/mockdt`, and the snapshot read from it equals the golden one |
+| OMK-DT-3 | Query reading: import tvt's extractors, record on each query what it reads (metric keys, tables, dimensions) and whether the reading is assumed | A | the import builds with `CGO_ENABLED=0`; every fixture query has a pinned reading; a query the extractor cannot read is marked assumed, never empty | Done, pending two decisions: tvt is pinned to a commit of its main (no release holds the extractors yet), and Go is raised to 1.27.5 |
 | OMK-DT-4 | Translation: metric selectors and simple DQL `timeseries` to PromQL, DQL log filters to LogQL, each graded exact, approximate or manual (needs a human) | A, design first | conformance corpus with one case per supported shape and one per refused shape; anything not understood is manual with a note, never guessed | Open |
 | OMK-DT-5 | `opsmk assess` and parity for Dynatrace assets: OneAgent estates marked parity-limited, and Dashboard and Notebook use taken from the query log through the usage CSV | A | assess runs on the fixture snapshot; a parity run on an estate fed by OneAgent reports limited, not pass; an asset with no usage row is never retired | Open |
-| OMK-DT-6 | Docs: `docs/commands/`, `docs/limitations.md`, the README sources table, CHANGELOG | B | every flag and gap in the code is in the docs; `make ci` passes | Open |
+| OMK-DT-6 | Docs: `docs/commands/`, `docs/limitations.md`, the README sources table, CHANGELOG | B | every flag and gap in the code is in the docs; `make ci` passes | Done for what is built (OMK-DT-1 to OMK-DT-3): each command page says what it does with a Dynatrace snapshot, and the limitations list the gaps. OMK-DT-4 and OMK-DT-5 update the docs their own changes touch |
 
 **OMK-DT-1, the reader.**
 - Endpoints, all recorded in ADR 0015: detectors from `/platform/classic/environment-api/v2/settings/objects` with schema `builtin:davis.anomaly-detectors` (the DQL is in `value.analyzer.input[]` under `query`); SLOs from `/platform/slo/v1/slos` (DQL in `customSli.indicator`); documents from `/platform/document/v1/documents`, then `/{id}/content` (a Dashboard holds DQL in `tiles.<n>.query`, a Notebook in `sections[].state.input.value`).
@@ -135,7 +135,7 @@ What the plan rests on:
 - Fixtures: tvt's scrubbed captures of the same endpoints (`testdata/dynatrace/platform` in tvt), copied as they are. Nothing new is needed from the tenant.
 - Not in this task: reading what a query means (OMK-DT-3), any grade (OMK-DT-4).
 
-**OMK-DT-2, the mock.** As `lab/mockdd` does for Datadog: loopback only, https with a generated CA, GET only, the fixture folder as its estate. The scrubber check is a test over the fixture folder with tvt's three rules (no token shape, no email outside `example.com`, no environment ID other than `abc12345`), run by `make ci` and before every commit that adds a fixture.
+**OMK-DT-2, the mock.** As `lab/mockdd` does for Datadog: loopback only, https with a generated CA, GET only, the fixture folder as its estate. The scrubber check landed with OMK-DT-1: a test over the fixture folder with tvt's rules (no token shape, no JWT, no email outside `example.com`, no environment ID other than `abc12345`), run by `make ci` and before every commit that adds a fixture.
 
 **OMK-DT-3, query reading.** Two things to settle in the pull request, both found while planning:
 - tvt's extractors are in `github.com/opsmastery/tvt/pkg/parse/dtselector` and `pkg/parse/dql`, not in `pkg/collect/dynatrace`. They use the standard library only. They were merged on 2026-12-19, after tvt's latest tag (v0.1.2), so the import needs a tvt release that holds them, or a pseudo-version of tvt's main until there is one.
@@ -164,6 +164,16 @@ Security review (A), docs and guides (B, with C for examples), signed releases, 
 ## M7: Control-plane hooks (later)
 
 `serve` mode and the agent protocol from ADR 0004.
+
+## Later: IaC catalog, delivery and shadow cutover
+
+Carried over from the roadmap of the archived `opsmastery/omk` repository (its OMK-11, OMK-13 and OMK-14), renumbered here so they don't collide with that repository's ids. Not scheduled. Each is tier A and starts with a short design.
+
+| Task | What | Tier | Gate |
+|---|---|---|---|
+| OMK-IAC-1 | IaC catalog: read OpenTofu or Terraform state, plan JSON and HCL, and CloudFormation templates. Match each Datadog dashboard, monitor and SLO to its resource address, file and owners, and classify it as managed, click-ops, drifted or orphaned in code. Write `catalog.json` and a catalog section in `opsmk assess`. Read-only: never runs `plan` or `apply`, and keeps nothing from state beyond ids and the attributes it compares | A | a synthetic state, plan and HCL corpus gives the expected class for every asset; no state value other than ids and compared attributes reaches the output |
+| OMK-IAC-2 | `opsmk deliver`: write IaC-native output (OpenTofu or Terraform Grafana provider, Grafana file provisioning, Git Sync, Perses as code, Prometheus rule files or `PrometheusRule` resources) into the repository the catalog names, as a draft pull request with that repository's reviewers. Stable ids derived from the vendor ids, so a re-run updates instead of duplicating. Validation (`promtool`, `percli lint`, dashboard schema, data source UIDs) before the pull request | A | two runs on the same snapshot give the same files; a failing validation opens no pull request |
+| OMK-IAC-3 | Shadow mode and cutover: deliver into a labeled, read-only migration folder with alerts on a test contact point until `opsmk parity alerts` passes. Cutover is a separate pull request that moves contact points and folders, and the vendor's assets are retired last | A | no cutover pull request is opened while any delivered alert is unproven or failing |
 
 ## Release candidate (RC) checklist
 
