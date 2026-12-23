@@ -1,0 +1,7 @@
+name: "Host and status are structured metadata; status is lower-cased"
+source:
+  query: 'logs("host:web-1 status:ERROR").rollup("count").last("5m") > 0'
+expected:
+  expr: 'sum(count_over_time({service_name=~".+"} | host_name="web-1" | detected_level="error" [5m])) > 0'
+  grade: approximate
+  notes: [LOG_LABELS_ASSUMED, LOG_STREAM_SELECTOR_ADDED]

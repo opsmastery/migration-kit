@@ -1,0 +1,7 @@
+name: "Only a negated stream label: a positive matcher is added"
+source:
+  query: 'logs("-service:web").rollup("count").last("5m") > 5'
+expected:
+  expr: 'sum(count_over_time({service_name=~".+", service_name!="web"} [5m])) > 5'
+  grade: approximate
+  notes: [LOG_LABELS_ASSUMED, LOG_STREAM_SELECTOR_ADDED]

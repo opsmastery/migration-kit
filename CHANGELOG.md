@@ -6,6 +6,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- Log monitors to LogQL: `opsmk translate` writes each Datadog log monitor as a Loki alerting rule in `loki/datadog-log-monitors.rules.yaml`, graded approximate with notes. Attributes are read as structured metadata, the way Loki stores OTLP logs, not with `| json`. Ported from the archived omk. See `docs/design/log-trace-monitors.md`.
+- Trace-analytics monitors to TraceQL: each one is graded manual (Tempo has no alerting ruler), with a `TRACE_MONITOR_NO_RULER` note that gives the TraceQL span search and a TraceQL metrics query to build the alert on in Grafana. A status code wildcard such as `5*` becomes the range 500 to 599.
+- Conformance cases for both: 16 in `conformance/datadog-logql/` and 8 in `conformance/datadog-traceql/`.
+- `opsmk check` reads the Loki rule file and ties its rules to the report, like the Prometheus rule file.
 - `opsmk extract --source dynatrace`: a read-only extract of Davis anomaly detectors, SLOs, and the tenant's own Dashboards and Notebooks through the Dynatrace platform APIs, with a platform token (`DT_ENVIRONMENT`, `DT_PLATFORM_TOKEN`). Built on answers recorded from a SaaS trial tenant. Ready-made documents are counted and left out. Classic dashboards, metric events and classic SLOs are not read. Every asset is graded manual: opsmk does not translate DQL yet, and `translate` and `assess` refuse a Dynatrace snapshot.
 - Each Dynatrace query in a snapshot now says what it reads (`reads`: metric keys with the dimensions it splits and filters on, and tables) and its signal. The reading comes from Telemetry Value Tracker's DQL extractor, imported as a module, so both tools read a query the same way. A query that is not fully understood is marked assumed with the note `QUERY_READ_ASSUMED`, never read as empty.
 - `lab/mockdt`: a mock of the Dynatrace platform API (https, loopback only, GET only) serving the scrubbed tenant fixtures, for trying `extract --source dynatrace` without a tenant.
@@ -17,6 +21,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Docs: the `translate`, `assess`, `parity` and `collector-config` pages say what each command does with a Dynatrace snapshot, and the limitations list the Dynatrace gaps (masked literals in the query log, names-only query reading, no parity, no OneAgent or classic coverage) (OMK-DT-6).
 - Go raised from 1.26.12 to 1.27.5 (`go.mod`, which the release build reads; the GitHub Action's default `go-version` is now 1.27). Telemetry Value Tracker, now a dependency, needs Go 1.27, and 1.27.5 holds the fix for GO-2026-7038.
 - New dependency: `github.com/opsmastery/tvt` (Apache-2.0), for its `pkg/parse/dql` and `pkg/parse/dtselector` packages only. Both use the standard library alone. It is pinned to a commit of tvt's main, since no tvt release holds them yet.
+- The Datadog reader parses log and trace-analytics monitor queries. A query that parses is graded approximate (`QUERY_PARSED_UNVERIFIED`), not manual (`QUERY_NOT_METRIC`). On the synthetic snapshot, 219 monitors are approximate and 21 manual, up from 216 and down from 24: the 3 log monitors now get a rule. Extract again to translate the log monitors of an older snapshot.
 - `opsmk prune` and `opsmk assess` refuse a usage row whose source names another vendor than the snapshot's. Before, the row was read as the snapshot's vendor and matched nothing.
 
 ## [0.1.0-rc.3] - 2026-12-18

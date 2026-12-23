@@ -26,6 +26,7 @@ import (
 // Output layout under --out.
 const (
 	rulesFile    = "prometheus/datadog-monitors.rules.yaml"
+	lokiRules    = "loki/datadog-log-monitors.rules.yaml"
 	reportJSON   = "report/fidelity.json"
 	reportHTML   = "report/fidelity.html"
 	reportMD     = "report/fidelity.md"
@@ -56,6 +57,7 @@ func translateCmd() *cobra.Command {
 		Long: `Translate reads a snapshot written by "opsmk extract" and writes:
 
   <out>/` + rulesFile + `   Prometheus alerting rules
+  <out>/` + lokiRules + `     Loki alerting rules for log monitors
   <out>/` + reportJSON + `                    fidelity report (JSON)
   <out>/` + reportHTML + `                    fidelity report (offline HTML)
   <out>/` + reportMD + `                      fidelity summary for a pull request
@@ -171,7 +173,13 @@ func translateRun(f translateFlags, stdout io.Writer) error {
 		{unmappedJSON, append(unmapped, '\n')},
 	}
 	if len(out.RuleFile) == 0 {
-		files = files[1:] // no monitors, no rule file
+		files = files[1:] // no metric monitors, no rule file
+	}
+	if len(out.LokiRuleFile) > 0 {
+		files = append(files, struct {
+			path string
+			data []byte
+		}{lokiRules, out.LokiRuleFile})
 	}
 	for _, s := range out.SLOs {
 		files = append(files, struct {

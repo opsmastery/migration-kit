@@ -1,0 +1,8 @@
+name: "Free-text span search has no TraceQL equivalent"
+source:
+  query: 'trace-analytics("service:web timeout").rollup("count").last("5m") > 1'
+expected:
+  search: ''
+  metrics: ''
+  grade: manual
+  notes: [SPAN_SEARCH_UNSUPPORTED]

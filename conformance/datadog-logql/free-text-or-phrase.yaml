@@ -1,0 +1,7 @@
+name: "OR between a word and a phrase is one line filter"
+source:
+  query: 'logs("service:web (timeout OR \"connection refused\")").rollup("count").last("5m") > 3'
+expected:
+  expr: 'sum(count_over_time({service_name="web"} |~ "(?i)(timeout|connection refused)" [5m])) > 3'
+  grade: approximate
+  notes: [LOG_FREE_TEXT_LINE_FILTER, LOG_LABELS_ASSUMED]

@@ -1,0 +1,8 @@
+name: "Datadog operation names have no OpenTelemetry equivalent"
+source:
+  query: 'trace-analytics("operation_name:http.request").rollup("count").last("5m") > 1'
+expected:
+  search: ''
+  metrics: ''
+  grade: manual
+  notes: [SPAN_SEARCH_UNSUPPORTED]

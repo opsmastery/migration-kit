@@ -1,0 +1,8 @@
+name: "Status code wildcard becomes an integer range"
+source:
+  query: 'trace-analytics("service:payments @http.status_code:5*").rollup("count").last("10m") > 20'
+expected:
+  search: '{ resource.service.name = "payments" && span.http.status_code >= 500 && span.http.status_code < 600 }'
+  metrics: '{ resource.service.name = "payments" && span.http.status_code >= 500 && span.http.status_code < 600 } | count_over_time()'
+  grade: manual
+  notes: [SPAN_ATTRIBUTES_ASSUMED, SPAN_STATUS_CODE_RANGE, TRACE_MONITOR_NO_RULER]

@@ -1,0 +1,7 @@
+name: "Attributes are structured metadata fields, not | json"
+source:
+  query: 'logs("service:web env:prod @http.status_code:>=500 -@usr.id:123").index("*").rollup("count").last("5m") > 20'
+expected:
+  expr: 'sum(count_over_time({service_name="web", deployment_environment="prod"} | http_status_code >= 500 | usr_id!="123" [5m])) > 20'
+  grade: approximate
+  notes: [LOG_ATTRIBUTE_FIELD, LOG_LABELS_ASSUMED]

@@ -4,6 +4,7 @@ package datadog
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -96,11 +97,12 @@ func addQuery(asset *ir.Asset, text string, signal ir.Signal) {
 	asset.Queries = append(asset.Queries, ir.Query{Language: "datadog-query", Text: text, Signal: signal})
 }
 
-// gradeQueries parses every metric query on the asset and grades it.
+// gradeQueries parses every metric query, and every log and trace-analytics
+// monitor query, on the asset and grades it.
 //
 // The asset is approximate only when it has queries and every one of them
 // parsed: nothing has been translated or checked against a target yet, so
-// it is never exact. Any query that is not a metric query or fails to parse
+// it is never exact. Any other query, or one that fails to parse,
 // keeps the whole asset manual. Every outcome leaves a note, so the result
 // always passes ir.ValidateGraded.
 func gradeQueries(asset *ir.Asset) {
@@ -112,6 +114,19 @@ func gradeQueries(asset *ir.Asset) {
 	allParsed := true
 	for i := range asset.Queries {
 		q := &asset.Queries[i]
+		if q.Signal == ir.SignalLogs || q.Signal == ir.SignalTraces {
+			// A logs(...) or trace-analytics(...) monitor query is read by
+			// the event parser; the LogQL and TraceQL writers translate it.
+			_, err := lang.ParseDatadogEventMonitor(q.Text)
+			switch {
+			case err == nil:
+				continue
+			case !errors.Is(err, lang.ErrNotEventMonitor):
+				allParsed = false
+				addNote(asset, noteParseError, fmt.Sprintf("Query %d could not be parsed: %v", i+1, err))
+				continue
+			}
+		}
 		if q.Signal != "" && q.Signal != ir.SignalMetrics {
 			allParsed = false
 			addNote(asset, noteNotMetric, fmt.Sprintf("Query %d reads %s, which the Datadog metric query parser does not handle.", i+1, q.Signal))

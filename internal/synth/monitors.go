@@ -48,7 +48,9 @@ var (
 	teams     = []string{"platform", "payments", "checkout", "search", "data"}
 	rollups   = []string{"avg", "max", "min", "sum"}
 	wrapFuncs = []string{"abs(%s)", "clamp_min(%s, 0)", "week_before(%s)", "timeshift(%s, -3600)", "diff(%s)", "per_minute(%s)"}
-	// Shapes the writer must refuse: each becomes manual with a note.
+	// Shapes the PromQL writer must refuse. Each becomes manual with a note,
+	// except the log alert, which the LogQL writer now translates to a Loki
+	// rule. The list stays as it is so the corpus does not change.
 	manualQueries = []struct{ typ, query string }{
 		{"query alert", "avg(last_4h):anomalies(avg:system.cpu.user{env:prod}, 'basic', 2) >= 1"},
 		{"query alert", "max(next_1d):forecast(avg:system.disk.in_use{*}, 'linear', 1) >= 0.95"}, // forecasts look ahead

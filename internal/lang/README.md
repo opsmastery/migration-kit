@@ -1,6 +1,6 @@
 # lang
 
-Hand-written query parsers. Each one turns a vendor query into an `ir.Expr` tree. A query outside a parser's supported subset gets an error, never a guessed tree. The caller then grades the asset `manual` with a note.
+Hand-written query parsers. The metric query parser turns a vendor query into an `ir.Expr` tree; the search parser turns log and span searches into a `lang.SearchExpr` tree. A query outside a parser's supported subset gets an error, never a guessed tree. The caller then grades the asset `manual` with a note.
 
 ## Datadog metric queries (`datadogq.go`)
 
@@ -30,7 +30,7 @@ A small lexer runs first. It keeps each `{...}` tag block as a single token, so 
 
 - Bare (`production`), tag-presence (`host:*`), key-wildcard (`ho*:a`) and boolean (`AND`/`OR`/`IN`) tag filters.
 - The same tag key given more than once, or both required and excluded.
-- `change(...)`/`pct_change(...)` monitors, log/trace/event queries, formulas with named queries.
+- `change(...)`/`pct_change(...)` monitors, formulas with named queries. Log and trace-analytics monitor queries have their own parser (below); RUM, audit and event queries have none.
 
 ### Tree shapes
 
@@ -42,6 +42,25 @@ A small lexer runs first. It keeps each `{...}` tag block as a single token, so 
 | time aggregate | `{kind: aggregate, name: "avg", labels: {window: "last_5m"}, args: [expr]}` |
 | function / method | `{kind: func, name: "rollup", args: [receiver, {kind: string, value: "sum"}, {kind: number, value: "60"}]}` |
 | operator / threshold | `{kind: binary, name: ">", args: [lhs, {kind: number, value: "80"}]}` |
+
+## Datadog log and span search (`datadogevents.go`)
+
+```go
+m, err := lang.ParseDatadogEventMonitor(`logs("service:web status:error").index("*").rollup("count").by("service").last("5m") > 100`)
+e, err := lang.ParseDatadogSearch(`service:(web OR api) -env:dev @http.status_code:>=500 "timeout"`)
+```
+
+`ParseDatadogEventMonitor` reads `logs(...)` and `trace-analytics(...)` monitor queries: the search, `.index()`, `.rollup(method[, measure])`, `.by()`, `.last(window)` and the threshold. Any other query returns `lang.ErrNotEventMonitor`. Ported from the archived omk.
+
+| Search syntax | Example |
+| --- | --- |
+| Terms, AND, OR, NOT, `-`, parentheses | `service:web env:prod`, `a OR b`, `-env:dev`, `NOT (a b)` |
+| Values | `key:value`, `key:"two words"`, `key:(a OR b)`, `key:web-*` |
+| Comparisons and ranges | `@http.status_code:>=500`, `@duration:[100 TO 200]` |
+| Free text | `timeout`, `"connection refused"`, `time*` |
+| Attributes | keys that start with `@` |
+
+The LogQL writer is `internal/target/loki`, the TraceQL writer `internal/target/tempo`. See [docs/design/log-trace-monitors.md](../../docs/design/log-trace-monitors.md).
 
 ## Demo
 

@@ -212,6 +212,13 @@ func readRawMonitor(raw json.RawMessage) (rawMonitor, error) {
 	return r, nil
 }
 
+// AlertName is the alert name the writer gives a monitor. The Loki writer
+// uses it too, so a monitor's alert has the same name in either rule file.
+func AlertName(a ir.Asset) string { return alertName(a) }
+
+// EscapeTemplate makes text literal inside a Prometheus or Loki annotation.
+func EscapeTemplate(s string) string { return escapeTemplate(s) }
+
 // alertName is the monitor name with runs of other characters turned into
 // one '_', suffixed with the Datadog ID.
 func alertName(a ir.Asset) string {

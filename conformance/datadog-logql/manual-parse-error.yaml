@@ -1,0 +1,6 @@
+name: "A search that does not parse stays with the reader's note"
+source:
+  query: 'logs("service:(web").rollup("count").last("5m") > 1'
+expected:
+  grade: manual
+  notes: []

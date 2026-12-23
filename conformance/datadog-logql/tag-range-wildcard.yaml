@@ -1,0 +1,7 @@
+name: "Tag, numeric range and free-text wildcard"
+source:
+  query: 'logs("kube_namespace:otel-demo @duration:[100 TO 200] time*").rollup("count").last("5m") > 5'
+expected:
+  expr: 'sum(count_over_time({service_name=~".+"} |~ "(?i)time.*" | kube_namespace="otel-demo" | duration >= 100 | duration <= 200 [5m])) > 5'
+  grade: approximate
+  notes: [LOG_ATTRIBUTE_FIELD, LOG_FREE_TEXT_LINE_FILTER, LOG_STREAM_SELECTOR_ADDED, LOG_TAG_ASSUMED_FIELD]

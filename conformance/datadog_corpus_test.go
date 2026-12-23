@@ -19,8 +19,8 @@ import (
 // numbers in the same pull request.
 const (
 	corpusMonitors    = 240
-	corpusApproximate = 216
-	corpusManual      = 24
+	corpusApproximate = 219 // 216 metric monitors, 3 log monitors to LogQL
+	corpusManual      = 21
 )
 
 // TestSyntheticCorpus runs the whole M1 pipeline (snapshot, built-in mapping

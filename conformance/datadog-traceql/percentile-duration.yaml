@@ -1,0 +1,8 @@
+name: "99th percentile of duration by service, threshold in seconds"
+source:
+  query: 'trace-analytics("service:web resource_name:\"GET /api/cart\"").rollup("pc99", "@duration").by("service").last("5m") > 2000000000'
+expected:
+  search: '{ resource.service.name = "web" && name = "GET /api/cart" }'
+  metrics: '{ resource.service.name = "web" && name = "GET /api/cart" } | quantile_over_time(duration, 0.99) by (resource.service.name)'
+  grade: manual
+  notes: [SPAN_ATTRIBUTES_ASSUMED, SPAN_DURATION_SECONDS, TRACE_MONITOR_NO_RULER]

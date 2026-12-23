@@ -1,0 +1,6 @@
+name: "A rollup with no LogQL equivalent is manual"
+source:
+  query: 'logs("service:web").rollup("stddev", "@duration").last("5m") > 1'
+expected:
+  grade: manual
+  notes: [LOG_ROLLUP_UNSUPPORTED]

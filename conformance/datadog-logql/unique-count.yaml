@@ -1,0 +1,7 @@
+name: "Unique count of an attribute"
+source:
+  query: 'logs("service:web").rollup("cardinality", "@usr.id").last("1h") > 100'
+expected:
+  expr: 'count(sum by (usr_id) (count_over_time({service_name="web"} | usr_id!="" [1h]))) > 100'
+  grade: approximate
+  notes: [LOG_LABELS_ASSUMED, LOG_UNIQUE_COUNT]

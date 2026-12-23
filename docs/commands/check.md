@@ -10,13 +10,13 @@ opsmk check migration --min-auto 0.9 --max-manual 30 --require-parity --format j
 Real output on the folder translated from the synthetic snapshot:
 
 ```text
-opsmk check out: OK (240 assets, 288 rules, 0 dashboard files, 0 SLO files, 0 parity results; 0 errors, 0 warnings)
+opsmk check out: OK (240 assets, 292 rules, 0 dashboard files, 0 SLO files, 0 parity results; 0 errors, 0 warnings)
 ```
 
 It checks that:
 
 - `report/fidelity.json` parses, every non-exact asset has a note, and the coverage totals match the rows;
-- every rule file parses, every alert's `opsmk_grade` label matches the report, and every translated monitor has a rule;
+- every rule file parses, every alert's `opsmk_grade` label matches the report, and every translated monitor has a rule. Prometheus rule files are parsed with the PromQL parser; the Loki rule file (`loki/`) is checked for its structure only, since opsmk has no LogQL parser;
 - every dashboard file the report lists exists and is a Perses or Grafana dashboard;
 - parity results under `parity/` have no failures, and an ingest pass exists before alert or panel results count.
 

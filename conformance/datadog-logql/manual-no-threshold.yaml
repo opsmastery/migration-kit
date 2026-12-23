@@ -1,0 +1,6 @@
+name: "A log monitor query without a threshold is manual"
+source:
+  query: 'logs("service:web").rollup("count").last("5m")'
+expected:
+  grade: manual
+  notes: [NO_THRESHOLD]

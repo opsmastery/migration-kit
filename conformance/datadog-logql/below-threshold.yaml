@@ -1,0 +1,7 @@
+name: "Below a threshold: no lines give no series, not 0"
+source:
+  query: 'logs("service:heartbeat").rollup("count").last("10m") < 1'
+expected:
+  expr: 'sum(count_over_time({service_name="heartbeat"} [10m])) < 1'
+  grade: approximate
+  notes: [LOG_LABELS_ASSUMED, LOG_NO_LINES_NO_SERIES]

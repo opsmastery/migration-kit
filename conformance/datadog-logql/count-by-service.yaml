@@ -1,0 +1,10 @@
+name: "Error log count by service, with a warning level"
+source:
+  query: 'logs("service:checkout status:error").index("*").rollup("count").by("service").last("5m") > 100'
+  monitor:
+    thresholds: {critical: 100, warning: 50}
+expected:
+  expr: 'sum by (service_name) (count_over_time({service_name="checkout"} | detected_level="error" [5m])) > 100'
+  warning_expr: 'sum by (service_name) (count_over_time({service_name="checkout"} | detected_level="error" [5m])) > 50'
+  grade: approximate
+  notes: [LOG_LABELS_ASSUMED]

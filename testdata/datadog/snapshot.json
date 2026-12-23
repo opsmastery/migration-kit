@@ -3547,11 +3547,11 @@
           "signal": "logs"
         }
       ],
-      "grade": "manual",
+      "grade": "approximate",
       "notes": [
         {
-          "code": "QUERY_NOT_METRIC",
-          "message": "Query 1 reads logs, which the Datadog metric query parser does not handle."
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
         }
       ],
       "raw": {
@@ -4237,11 +4237,11 @@
           "signal": "traces"
         }
       ],
-      "grade": "manual",
+      "grade": "approximate",
       "notes": [
         {
-          "code": "QUERY_NOT_METRIC",
-          "message": "Query 1 reads traces, which the Datadog metric query parser does not handle."
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
         }
       ],
       "raw": {
@@ -10631,11 +10631,11 @@
           "signal": "logs"
         }
       ],
-      "grade": "manual",
+      "grade": "approximate",
       "notes": [
         {
-          "code": "QUERY_NOT_METRIC",
-          "message": "Query 1 reads logs, which the Datadog metric query parser does not handle."
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
         }
       ],
       "raw": {
@@ -11305,11 +11305,11 @@
           "signal": "traces"
         }
       ],
-      "grade": "manual",
+      "grade": "approximate",
       "notes": [
         {
-          "code": "QUERY_NOT_METRIC",
-          "message": "Query 1 reads traces, which the Datadog metric query parser does not handle."
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
         }
       ],
       "raw": {
@@ -17696,11 +17696,11 @@
           "signal": "logs"
         }
       ],
-      "grade": "manual",
+      "grade": "approximate",
       "notes": [
         {
-          "code": "QUERY_NOT_METRIC",
-          "message": "Query 1 reads logs, which the Datadog metric query parser does not handle."
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
         }
       ],
       "raw": {
@@ -18376,11 +18376,11 @@
           "signal": "traces"
         }
       ],
-      "grade": "manual",
+      "grade": "approximate",
       "notes": [
         {
-          "code": "QUERY_NOT_METRIC",
-          "message": "Query 1 reads traces, which the Datadog metric query parser does not handle."
+          "code": "QUERY_PARSED_UNVERIFIED",
+          "message": "All queries parsed into the IR, but no translation has been checked against a target yet."
         }
       ],
       "raw": {

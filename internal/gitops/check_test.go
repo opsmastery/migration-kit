@@ -352,3 +352,65 @@ func TestListedSymlinkOutsideRepo(t *testing.T) {
 		t.Errorf("no error for the symlinked %s in:\n%s", rel, strings.Join(errorsOf(r), "\n"))
 	}
 }
+
+// Log monitors have their rules in the Loki rule file; the check ties them to
+// the report like Prometheus rules.
+func TestLokiRules(t *testing.T) {
+	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "datadog", "snapshot.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var snap ir.Snapshot
+	if err := json.Unmarshal(data, &snap); err != nil {
+		t.Fatal(err)
+	}
+	snap.Assets = snap.Assets[35:50] // holds log monitor 100039 and trace monitor 100047
+	out, err := translate.Run(snap, translate.Options{GeneratedAt: time.Unix(0, 0)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.LokiRuleFile) == 0 {
+		t.Fatal("no Loki rule file for a slice with a log monitor")
+	}
+	dir := t.TempDir()
+	lokiFile := filepath.Join(dir, LokiDir, "datadog-log-monitors.rules.yaml")
+	rep, _ := json.Marshal(out.Report)
+	for rel, b := range map[string][]byte{
+		filepath.Join(RulesDir, "datadog-monitors.rules.yaml"):    out.RuleFile,
+		filepath.Join(LokiDir, "datadog-log-monitors.rules.yaml"): out.LokiRuleFile,
+		ReportFile: rep,
+	} {
+		if err := os.MkdirAll(filepath.Dir(filepath.Join(dir, rel)), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, rel), b, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r, err := Check(dir, Policy{MaxManual: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.OK {
+		t.Fatalf("clean repo fails: %v", errorsOf(r))
+	}
+
+	// A hand edit of a grade label in the Loki file is drift.
+	s := strings.Replace(string(out.LokiRuleFile), "opsmk_grade: approximate", "opsmk_grade: exact", 1)
+	if err := os.WriteFile(lokiFile, []byte(s), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	r, _ = Check(dir, Policy{MaxManual: -1})
+	if errs := strings.Join(errorsOf(r), "\n"); !strings.Contains(errs, `labelled grade "exact"`) {
+		t.Errorf("edited grade label not found:\n%s", errs)
+	}
+
+	// Without the Loki file the log monitor has no rule.
+	if err := os.Remove(lokiFile); err != nil {
+		t.Fatal(err)
+	}
+	r, _ = Check(dir, Policy{MaxManual: -1})
+	if errs := strings.Join(errorsOf(r), "\n"); !strings.Contains(errs, "monitor 100039") || !strings.Contains(errs, "has no rule") {
+		t.Errorf("missing Loki rule not found:\n%s", errs)
+	}
+}
