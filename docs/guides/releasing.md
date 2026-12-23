@@ -7,4 +7,8 @@ For maintainers. Releases are built by `.github/workflows/release.yml` with gore
 3. The workflow runs the tests, then builds archives for Linux and macOS (amd64, arm64), `checksums.txt` signed with keyless cosign (one Sigstore bundle, `checksums.txt.sigstore.json`), and an SBOM per archive.
 4. The release is created as a draft. Download an archive, verify it as in [Getting started](getting-started.md#install), run `opsmk --version`, paste the changelog section into the notes, and publish.
 
-A pull request that changes `.goreleaser.yaml` or the workflow runs `goreleaser check` and a snapshot build, so the build setup is proven before a tag. The snapshot skips signing: keyless signing needs the tag run's identity, so the first real signing test of a changed setup is the next tag. If a tag's run fails, fix it in a pull request and cut a new tag. Never move or reuse a tag.
+A pull request that changes `.goreleaser.yaml` or the workflow runs `goreleaser check` and a snapshot build, so the build setup is proven before a tag. The pull request snapshot skips signing.
+
+To prove the signing path before a tag, run the workflow by hand: `gh workflow run release.yml --ref main` (or Actions, release, Run workflow). The `dry-run` job builds the same snapshot, signs `checksums.txt` with keyless cosign, checks the archives against `checksums.txt`, verifies the Sigstore bundle with `cosign verify-blob` and runs the Linux binary. It creates no release and uploads nothing. The signing does leave an entry in the public Rekor transparency log, as every keyless signature does. Run it after any change to the signing setup, and before a tag when the last green tag run is old.
+
+If a tag's run fails, fix it in a pull request and cut a new tag. Never move or reuse a tag.
