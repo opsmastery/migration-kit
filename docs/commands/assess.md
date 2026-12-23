@@ -32,3 +32,9 @@ Effort estimate: 78.0 hours
 | `--sample-interval`, `--step` | `1m` | Scrape interval and PromQL step |
 
 The effort model is hours per item times the count. The defaults are a starting point, not a measurement. Set your own with the `--effort-*` flags.
+
+Assess runs the translation, so it stops the same way on a Dynatrace snapshot, with exit code 1 and no estimate:
+
+```text
+opsmk: assess: translate: vendor "dynatrace" is not supported yet (supported: datadog)
+```

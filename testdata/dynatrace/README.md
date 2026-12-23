@@ -1,0 +1,19 @@
+# Dynatrace fixtures
+
+Scrubbed responses from a Dynatrace SaaS trial tenant, used to test the Dynatrace reader offline. No test here needs a tenant or credentials.
+
+The files in `platform/` are copies of Telemetry Value Tracker's fixtures for the same endpoints ([tvt `testdata/dynatrace`](https://github.com/opsmastery/tvt/tree/main/testdata/dynatrace), captured 2026-12-19, at tvt commit `6328d2e`). tvt's scrubber replaced the environment ID, account, user IDs and tokens with stable fake values before they were committed there. Its [ADR 0015](https://github.com/opsmastery/tvt/blob/main/docs/adr/0015-dynatrace-on-a-platform-only-tenant.md) says what each file shows.
+
+| File | Request |
+|---|---|
+| `platform/settings_builtin_davis_anomaly-detectors.json` | `GET /platform/classic/environment-api/v2/settings/objects?schemaIds=builtin:davis.anomaly-detectors` |
+| `platform/slos.json` | `GET /platform/slo/v1/slos` |
+| `platform/documents.json` | `GET /platform/document/v1/documents` (the two seeded documents and four of the tenant's 436 ready-made ones) |
+| `platform/document_1_content.json` | `GET /platform/document/v1/documents/00000000-0000-4000-8000-000000000002/content` (the seeded dashboard) |
+| `platform/document_2_content.json` | `GET /platform/document/v1/documents/00000000-0000-4000-8000-000000000003/content` (the seeded notebook) |
+
+`snapshot.json` is the snapshot the reader builds from them, with a fixed extraction time. `go test ./internal/source/dynatrace -run TestExtractFixtures -update` rewrites it.
+
+## Before adding a fixture
+
+`TestFixturesAreScrubbed` in `internal/source/dynatrace` fails if a file here holds a Dynatrace token, a JWT, an email outside `example.com` or an environment ID other than `abc12345`. Run it before every commit that adds a fixture, and read the file yourself: a name inside free text, such as a dashboard title, is not something a pattern can find. Never copy a raw capture or a token into this folder.

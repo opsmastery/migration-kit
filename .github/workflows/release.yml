@@ -3,6 +3,9 @@ name: release
 # A v* tag builds, signs and publishes a release. A pull request that
 # changes the release setup builds a snapshot (archives, checksums, SBOMs)
 # without signing or publishing, so the config is proven before a tag.
+# A manual run (workflow_dispatch) builds the same snapshot and signs it
+# with keyless cosign, then verifies the bundle, so the signing path is
+# proven before a tag too. It creates no release and uploads nothing.
 on:
   push:
     tags: ["v*"]
@@ -10,6 +13,7 @@ on:
     paths:
       - .goreleaser.yaml
       - .github/workflows/release.yml
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -36,6 +40,44 @@ jobs:
           args: release --snapshot --clean --skip=sign
       - name: List artifacts
         run: ls -l dist
+
+  # Signed dry run. Snapshot mode never publishes; signing still runs, so
+  # the Sigstore bundle is written and checked exactly as a tag run writes
+  # it. The signing leaves an entry in the public Rekor transparency log,
+  # as every keyless signature does. contents stays read-only.
+  dry-run:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # keyless cosign signing
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: go.mod
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+      - uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          version: "~> v2"
+          args: release --snapshot --clean
+      - name: Verify the checksums and the Sigstore bundle
+        working-directory: dist
+        run: |
+          ls -l
+          test -s checksums.txt.sigstore.json
+          sha256sum --ignore-missing -c checksums.txt
+          cosign verify-blob checksums.txt \
+            --bundle checksums.txt.sigstore.json \
+            --certificate-identity-regexp "^https://github.com/${GITHUB_REPOSITORY}/" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com
+      - name: Run the built binary
+        run: |
+          tar -xzf dist/opsmk_*_linux_amd64.tar.gz -C "$RUNNER_TEMP" opsmk
+          "$RUNNER_TEMP/opsmk" --version
 
   release:
     if: startsWith(github.ref, 'refs/tags/v')

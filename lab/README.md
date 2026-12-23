@@ -91,4 +91,14 @@ opsmk extract --api-url https://127.0.0.1:8443 --ca-file .mockdd/ca.pem -o snaps
 
 It answers GET only, refuses any other key, and returns no series for metric queries. It is a test tool, not part of the release.
 
+`lab/mockdt` does the same for Dynatrace: a mock of the platform API on loopback over https, holding the scrubbed answers of a trial tenant in `testdata/dynatrace/platform` (one anomaly detector, one SLO, the document list, and the content of the tenant's own Dashboard and Notebook), so `opsmk extract --source dynatrace` runs with no tenant. It writes a throwaway CA to `.mockdt/ca.pem` and takes one fixed test token:
+
+```bash
+go run ./lab/mockdt -dir .mockdt &
+export DT_ENVIRONMENT=abc12345 DT_PLATFORM_TOKEN=mockdt-platform-token-not-a-secret
+opsmk extract --source dynatrace --api-url https://127.0.0.1:8444 --ca-file .mockdt/ca.pem -o snapshot.json
+```
+
+It answers GET only and refuses any other token. It serves the four endpoints the reader uses and nothing else: no query API, no classic API. Its refusals are its own words, since no refusal of these endpoints was recorded from a tenant.
+
 `lab/ddseed` creates synthetic monitors, dashboards and SLOs in a lab Datadog account, so `opsmk extract` and `translate` can run against the real API at a realistic size. See [ddseed/README.md](ddseed/README.md).

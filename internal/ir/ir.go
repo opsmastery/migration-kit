@@ -124,6 +124,35 @@ type Query struct {
 	Text     string `json:"text"`
 	Signal   Signal `json:"signal,omitempty"`
 	Expr     *Expr  `json:"expr,omitempty"`
+	// Reads is what the query reads, when a reference extractor found it
+	// without building a syntax tree (Dynatrace DQL and metric selectors).
+	Reads *Reads `json:"reads,omitempty"`
+}
+
+// Reads lists what a query reads: metric keys with the dimensions it
+// depends on, and tables. It is a list of names, not the query's meaning.
+type Reads struct {
+	Metrics []MetricRead `json:"metrics,omitempty"`
+	// Tables are the data objects read other than metric keys: "logs",
+	// "spans", "events" and so on, sorted, no repeats.
+	Tables []string `json:"tables,omitempty"`
+	// Assumed is true when part of the query was not understood. The
+	// lists are then a lower bound: every name in them is read in full,
+	// and a name missing from them is not proof the query does not read
+	// it.
+	Assumed bool `json:"assumed,omitempty"`
+}
+
+// MetricRead is one metric key a query reads.
+type MetricRead struct {
+	Key string `json:"key"`
+	// By are the dimensions the result is split by, and Filtered those
+	// it filters on. Sorted, no repeats.
+	By       []string `json:"by,omitempty"`
+	Filtered []string `json:"filtered,omitempty"`
+	// AllDimensions is true when the result may depend on every
+	// dimension of the metric.
+	AllDimensions bool `json:"allDimensions,omitempty"`
 }
 
 // PanelType is the kind of a dashboard panel, independent of any vendor.
