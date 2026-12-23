@@ -11,7 +11,7 @@ otelcol-contrib validate --config=collector/gateway.yaml
 |---|---|---|
 | `-o, --out` | `collector` | Output directory |
 | `-i, --input` | none | Snapshot: take the vendor and signals from it |
-| `--vendor` | the snapshot's | Current backend: `datadog`, `newrelic`, `dynatrace` or `otlp` |
+| `--vendor` | the snapshot's | Current backend: `datadog`, `newrelic`, `dynatrace` or `otlp`. A Dynatrace snapshot from `opsmk extract --source dynatrace` works as `-i`: this command needs only the vendor and the signals. |
 | `--signals` | from `-i`, else all | `metrics`, `logs`, `traces` |
 | `--input-temporality` | `cumulative` | What the SDKs send: `cumulative` or `delta` |
 | `--load-balancer` | none | DNS name of the gateway tier. Also writes `loadbalancer.yaml`. |
