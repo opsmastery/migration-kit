@@ -1,10 +1,15 @@
 package cli
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"runtime"
 	"strings"
 	"testing"
@@ -100,5 +105,80 @@ func TestCheckOutputProbe(t *testing.T) {
 	}
 	if err := checkOutput(filepath.Join(dir, "missing", "snapshot.json")); err == nil {
 		t.Error("a missing folder passed the check")
+	}
+}
+
+// extract --source dynatrace against a local server holding the recorded
+// tenant answers writes the golden snapshot, apart from the time.
+func TestExtractDynatrace(t *testing.T) {
+	const fixtures = "../../testdata/dynatrace"
+	const docs = "/platform/document/v1/documents"
+	files := map[string]string{
+		"/platform/classic/environment-api/v2/settings/objects": "settings_builtin_davis_anomaly-detectors.json",
+		"/platform/slo/v1/slos":                                 "slos.json",
+		docs:                                                    "documents.json",
+		docs + "/00000000-0000-4000-8000-000000000002/content": "document_1_content.json",
+		docs + "/00000000-0000-4000-8000-000000000003/content": "document_2_content.json",
+	}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		name, ok := files[r.URL.Path]
+		if !ok || r.Method != http.MethodGet || r.Header.Get("Authorization") != "Bearer a-platform-token" {
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+			http.NotFound(w, r)
+			return
+		}
+		b, err := os.ReadFile(filepath.Join(fixtures, "platform", name))
+		if err != nil {
+			t.Error(err)
+		}
+		_, _ = w.Write(b)
+	}))
+	defer srv.Close()
+
+	conn := ddConn{apiURL: srv.URL, caFile: writeCA(t, srv)}
+	out := filepath.Join(t.TempDir(), "snapshot.json")
+	var summary bytes.Buffer
+
+	t.Setenv("DT_ENVIRONMENT", "")
+	t.Setenv("DT_PLATFORM_TOKEN", "a-platform-token")
+	if err := extractRun(context.Background(), "dynatrace", out, conn, &summary); err == nil || !strings.Contains(err.Error(), "DT_ENVIRONMENT") {
+		t.Errorf("without an environment: err = %v", err)
+	}
+	t.Setenv("DT_ENVIRONMENT", "abc12345.apps.dynatrace.com")
+	if err := extractRun(context.Background(), "dynatrace", out, conn, &summary); err == nil || !strings.Contains(err.Error(), "invalid environment") {
+		t.Errorf("with a host for an environment: err = %v", err)
+	}
+	t.Setenv("DT_ENVIRONMENT", "abc12345")
+	if err := extractRun(context.Background(), "dynatrace", out, ddConn{apiURL: "http://127.0.0.1:1"}, &summary); err == nil || !strings.Contains(err.Error(), "https only") {
+		t.Errorf("with a plain http --api-url: err = %v", err)
+	}
+	if _, err := os.Stat(out); err == nil {
+		t.Fatal("a failed run left a snapshot")
+	}
+
+	if err := extractRun(context.Background(), "dynatrace", out, conn, &summary); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{"Extracted 4 assets from Dynatrace", "Left out 4 ready-made documents", "Not read: classic dashboards, metric events and classic SLOs"} {
+		if !strings.Contains(summary.String(), s) {
+			t.Errorf("summary lacks %q:\n%s", s, summary.String())
+		}
+	}
+	var got, want map[string]any
+	for path, v := range map[string]*map[string]any{out: &got, filepath.Join(fixtures, "snapshot.json"): &want} {
+		b, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := json.Unmarshal(b, v); err != nil {
+			t.Fatal(err)
+		}
+		delete(*v, "extractedAt")
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the snapshot differs from %s/snapshot.json", fixtures)
+	}
+	if fi, err := os.Stat(out); err != nil || fi.Mode().Perm() != 0o600 {
+		t.Errorf("snapshot mode = %v, %v; want owner-only", fi.Mode(), err)
 	}
 }

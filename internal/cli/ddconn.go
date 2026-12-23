@@ -24,7 +24,7 @@ type ddConn struct {
 }
 
 func (c *ddConn) addFlags(fl *pflag.FlagSet) {
-	fl.StringVar(&c.apiURL, "api-url", "", "Datadog API base URL instead of the site's, such as a proxy in front of Datadog (https only)")
+	fl.StringVar(&c.apiURL, "api-url", "", "API base URL instead of the vendor's own, such as a proxy in front of Datadog or Dynatrace (https only)")
 	fl.StringVar(&c.caFile, "ca-file", "", "PEM file of extra CA certificates to trust, such as a TLS-inspecting proxy's")
 }
 

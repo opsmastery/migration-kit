@@ -109,3 +109,64 @@ func TestPruneKeepsDependencies(t *testing.T) {
 		t.Errorf("no warning for an old snapshot:\n%s", out)
 	}
 }
+
+// A Dynatrace snapshot and the rows "tvt usage --source dynatrace" writes
+// line up: the row's id is the Dashboard's document id. A recent view keeps
+// the Dashboard, an old one retires it, and the detector, SLO and Notebook,
+// which get no row, are never proposed.
+func TestPruneDynatrace(t *testing.T) {
+	snap := filepath.Join("..", "..", "testdata", "dynatrace", "snapshot.json")
+	const row = "kind,id,last_used,source\ndashboard,00000000-0000-4000-8000-000000000002,2026-12-20T03:46:09Z,dynatrace:query-log-view\n"
+	dir := t.TempDir()
+	usage := filepath.Join(dir, "vendor-usage.csv")
+	if err := os.WriteFile(usage, []byte(row), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	outFile := filepath.Join(dir, "pruned.json")
+
+	out, err := runCLI(t, "prune", "-i", snap, "--usage", usage, "--now", "2026-12-21", "-o", outFile)
+	if err != nil {
+		t.Fatal(err, out)
+	}
+	if !strings.Contains(out, "Usage evidence for 1 of 4 assets. 0 proposed for retirement") {
+		t.Errorf("a Dashboard opened yesterday:\n%s", out)
+	}
+
+	out, err = runCLI(t, "prune", "-i", snap, "--usage", usage, "--now", "2027-06-01", "-o", outFile)
+	if err != nil {
+		t.Fatal(err, out)
+	}
+	if !strings.Contains(out, "Usage evidence for 1 of 4 assets. 1 proposed for retirement") || !strings.Contains(out, "tvt seed dashboard") {
+		t.Errorf("a Dashboard last opened 163 days before:\n%s", out)
+	}
+	data, err := os.ReadFile(outFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s struct {
+		Assets []struct {
+			ID    string `json:"id"`
+			Grade string `json:"grade"`
+		} `json:"assets"`
+	}
+	if err := json.Unmarshal(data, &s); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range s.Assets {
+		want := "manual"
+		if a.ID == "dynatrace-dashboard-00000000-0000-4000-8000-000000000002" {
+			want = "retire"
+		}
+		if a.Grade != want {
+			t.Errorf("%s graded %s, want %s", a.ID, a.Grade, want)
+		}
+	}
+
+	// A Datadog usage file is refused for a Dynatrace snapshot.
+	if err := os.WriteFile(usage, []byte("kind,id,last_used,source\ndashboard,abc-def-ghi,2026-12-20,datadog:audit-view\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if out, err = runCLI(t, "prune", "-i", snap, "--usage", usage, "--now", "2026-12-21", "-o", outFile); err == nil || !strings.Contains(err.Error(), "datadog usage row") {
+		t.Errorf("a Datadog row with a Dynatrace snapshot: err = %v\n%s", err, out)
+	}
+}
