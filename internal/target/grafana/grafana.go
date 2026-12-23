@@ -32,6 +32,9 @@ type Result struct {
 
 // WriteDashboard translates and renders one dashboard asset.
 func WriteDashboard(a ir.Asset, opts prometheus.Options) (Result, error) {
+	if opts.Events == nil {
+		opts.Events = TranslateEvents
+	}
 	tr, err := prometheus.TranslateDashboard(a, opts)
 	if err != nil {
 		return Result{}, err
@@ -52,7 +55,7 @@ func Render(tr prometheus.DashboardResult) (Result, error) {
 		SchemaVersion: SchemaVersion,
 		Editable:      true,
 		Time:          timeRange{From: "now-6h", To: "now"},
-		Templating:    templating{List: variables(a.Variables)},
+		Templating:    templating{List: w.datasourceVariables(variables(a.Variables))},
 		Panels:        w.out,
 		Description:   fmt.Sprintf("Migrated by opsmk from %s %s (%s). Fidelity: %s.", a.Origin.Vendor, a.Kind, a.Origin.ID, a.Grade),
 	}
@@ -114,7 +117,11 @@ type dsRef struct {
 	UID  string `json:"uid"`
 }
 
-var promDS = &dsRef{Type: "prometheus", UID: "${datasource}"}
+var (
+	promDS  = &dsRef{Type: "prometheus", UID: "${datasource}"}
+	lokiDS  = &dsRef{Type: "loki", UID: "${" + lokiVariable + "}"}
+	tempoDS = &dsRef{Type: "tempo", UID: "${" + tempoVariable + "}"}
+)
 
 type variable struct {
 	Name       string          `json:"name"`
@@ -169,12 +176,19 @@ type gridPos struct {
 
 type target struct {
 	RefID        string `json:"refId"`
-	Expr         string `json:"expr"`
-	LegendFormat string `json:"legendFormat"`
+	Expr         string `json:"expr,omitempty"`
+	LegendFormat string `json:"legendFormat,omitempty"`
 	Datasource   *dsRef `json:"datasource"`
 	Instant      bool   `json:"instant,omitempty"`
 	Range        bool   `json:"range"`
 	Format       string `json:"format,omitempty"`
+	// Loki and Tempo query fields.
+	QueryType        string `json:"queryType,omitempty"`
+	EditorMode       string `json:"editorMode,omitempty"`
+	Query            string `json:"query,omitempty"`
+	MetricsQueryType string `json:"metricsQueryType,omitempty"`
+	Limit            int    `json:"limit,omitempty"`
+	TableType        string `json:"tableType,omitempty"`
 }
 
 type panel struct {
@@ -209,9 +223,10 @@ var panelTypes = map[ir.PanelType]string{
 var Units = map[string]string{"%": "percent", "By": "bytes", "s": "s", "ms": "ms", "{req}/s": "reqps"}
 
 type writer struct {
-	nextID int
-	out    []panel
-	flowed int // panels placed without a layout
+	usesLoki, usesTempo bool
+	nextID              int
+	out                 []panel
+	flowed              int // panels placed without a layout
 }
 
 // pos converts a vendor layout to a 24-column grid. Panels without a
@@ -271,6 +286,9 @@ func (w *writer) panel(tp prometheus.TranslatedPanel, yOffset int) panel {
 		out.Options = map[string]any{"mode": "markdown", "content": p.Text}
 		return out
 	}
+	if p.Type == ir.PanelLogs {
+		gtype, ok = "logs", true
+	}
 	if !ok || r.Grade == ir.GradeManual || len(r.Targets) == 0 {
 		out.Type = "text"
 		out.Options = map[string]any{"mode": "markdown", "content": manualText(p, r)}
@@ -280,6 +298,9 @@ func (w *writer) panel(tp prometheus.TranslatedPanel, yOffset int) panel {
 	out.Type = gtype
 	out.Datasource = promDS
 	out.Description = notesText(r.Notes)
+	if r.Targets[0].Datasource != "" {
+		return w.eventPanel(out, p, r)
+	}
 	for i, t := range r.Targets {
 		gt := target{RefID: refID(i), Expr: t.Expr, LegendFormat: "__auto", Datasource: promDS, Range: true}
 		switch p.Type {
@@ -356,4 +377,72 @@ func notesText(ns []ir.Note) string {
 	}
 	sort.Strings(list)
 	return "Migrated by opsmk (approximate). Notes: " + strings.Join(list, ", ")
+}
+
+// eventPanel fills a panel whose targets are LogQL or TraceQL.
+func (w *writer) eventPanel(out panel, p ir.Panel, r prometheus.PanelResult) panel {
+	ds := lokiDS
+	if r.Targets[0].Datasource == "tempo" {
+		ds = tempoDS
+		w.usesTempo = true
+	} else {
+		w.usesLoki = true
+	}
+	out.Datasource = ds
+	for i, t := range r.Targets {
+		gt := target{RefID: refID(i), Datasource: ds}
+		switch t.Datasource {
+		case "tempo":
+			gt.QueryType, gt.Query, gt.Limit, gt.TableType = "traceql", t.Expr, 20, "traces"
+			gt.MetricsQueryType = "range"
+			if t.Instant {
+				gt.MetricsQueryType = "instant"
+			}
+		default:
+			gt.Expr, gt.EditorMode, gt.QueryType = t.Expr, "code", "range"
+			gt.Range = true
+			if t.Instant {
+				gt.QueryType, gt.Instant, gt.Range = "instant", true, false
+			}
+			if p.Type != ir.PanelLogs {
+				gt.LegendFormat = "__auto"
+			}
+		}
+		out.Targets = append(out.Targets, gt)
+	}
+	if p.Type == ir.PanelLogs {
+		out.Options = map[string]any{"showTime": true, "wrapLogMessage": true, "sortOrder": "Descending", "enableLogDetails": true}
+		return out
+	}
+	defaults := map[string]any{}
+	if u, ok := Units[eventUnit(p, r)]; ok {
+		defaults["unit"] = u
+	}
+	out.FieldConfig = &fieldConfig{Defaults: defaults, Overrides: []any{}}
+	switch p.Type {
+	case ir.PanelStat:
+		out.Options = map[string]any{"reduceOptions": map[string]any{"calcs": []string{"lastNotNull"}, "fields": "", "values": false}}
+	case ir.PanelToplist:
+		out.Options = map[string]any{"orientation": "horizontal", "displayMode": "basic",
+			"reduceOptions": map[string]any{"calcs": []string{"lastNotNull"}, "values": true, "limit": 10}}
+	case ir.PanelTable:
+		out.Options = map[string]any{"showHeader": true}
+	}
+	return out
+}
+
+// datasourceVariables adds the Loki and Tempo data source variables after
+// the Prometheus one when a panel uses them.
+func (w *writer) datasourceVariables(vs []variable) []variable {
+	var extra []variable
+	if w.usesLoki {
+		extra = append(extra, variable{Name: lokiVariable, Label: "Loki data source", Type: "datasource", Query: "loki", Refresh: 1})
+	}
+	if w.usesTempo {
+		extra = append(extra, variable{Name: tempoVariable, Label: "Tempo data source", Type: "datasource", Query: "tempo", Refresh: 1})
+	}
+	if len(extra) == 0 {
+		return vs
+	}
+	return append(append(vs[:1:1], extra...), vs[1:]...)
 }

@@ -1,0 +1,18 @@
+name: "A log query on a named index notes that Loki has no indexes"
+source:
+  widget:
+    type: timeseries
+    title: Payment timeouts
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: 'service:payment "timeout"'}
+            compute: {aggregation: count}
+            indexes: [main]
+expected:
+  grade: approximate
+  targets:
+    - datasource: loki
+      expr: 'sum(count_over_time({service_name="payment"} |~ "(?i)timeout" [$__auto]))'
+  notes: [EVENT_QUERY, LOG_LABELS_ASSUMED, LOG_FREE_TEXT_LINE_FILTER, LOG_INDEX_IGNORED, EVENT_PANEL_INTERVAL]

@@ -1,0 +1,14 @@
+name: "A heatmap over logs has no Loki rendering here and is manual"
+source:
+  widget:
+    type: heatmap
+    title: Payment durations
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "service:payment"}
+            compute: {aggregation: avg, metric: "@duration"}
+expected:
+  grade: manual
+  notes: [EVENT_QUERY, EVENT_PANEL_TYPE_UNSUPPORTED]

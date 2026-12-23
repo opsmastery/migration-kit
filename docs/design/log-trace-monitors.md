@@ -6,7 +6,7 @@ Status: accepted, 2026-12-22. Scope: the log and trace-analytics monitors that w
 
 `opsmk translate` writes each Datadog log monitor as a Loki alerting rule in LogQL, in `loki/datadog-log-monitors.rules.yaml`, graded and noted like any other monitor. Each trace-analytics monitor is translated to TraceQL and graded manual, because Tempo has no alerting ruler. The note gives the TraceQL to build the alert on.
 
-Dashboard widgets that read logs or spans are not part of this change. They stay manual.
+Dashboard widgets that read logs or spans are not part of this change. A later change translates them for Grafana: see [dashboard-log-span-panels.md](dashboard-log-span-panels.md).
 
 ## Parsing
 

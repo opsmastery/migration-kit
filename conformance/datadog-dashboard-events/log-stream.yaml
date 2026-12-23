@@ -1,0 +1,14 @@
+name: "A log stream becomes a Grafana logs panel over a LogQL log query"
+source:
+  widget:
+    type: log_stream
+    title: Checkout errors
+    query: "service:checkout status:error"
+    indexes: ["*"]
+    columns: [host, service]
+expected:
+  grade: approximate
+  targets:
+    - datasource: loki
+      expr: '{service_name="checkout"} | detected_level="error"'
+  notes: [DISPLAY_OPTIONS_DROPPED, EVENT_QUERY, LOG_LABELS_ASSUMED]

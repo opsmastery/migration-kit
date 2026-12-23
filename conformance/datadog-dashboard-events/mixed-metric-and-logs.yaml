@@ -1,0 +1,18 @@
+name: "A widget mixing a metric query with a log query is manual"
+source:
+  widget:
+    type: timeseries
+    title: Requests and errors
+    requests:
+      - queries:
+          - name: a
+            data_source: metrics
+            query: "sum:trace.http.request.hits{service:web}.as_count()"
+          - name: b
+            data_source: logs
+            search: {query: "service:web status:error"}
+            compute: {aggregation: count}
+        formulas: [{formula: a}, {formula: b}]
+expected:
+  grade: manual
+  notes: [EVENT_QUERY, EVENT_QUERY_MIXED]

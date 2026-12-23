@@ -1569,25 +1569,40 @@
       "queries": [
         {
           "language": "datadog-query",
-          "text": "logs(\"status:error\").compute(count).by(service)",
+          "text": "logs(\"service:checkout status:error\").index(\"*\")",
           "signal": "logs"
         },
         {
           "language": "datadog-query",
-          "text": "logs(\"service:payment\").compute(pc95 @duration)",
+          "text": "logs(\"status:error\").index(\"*\").rollup(\"count\").by(\"service\")",
           "signal": "logs"
         },
         {
           "language": "datadog-query",
-          "text": "spans(\"service:frontend @duration:>1s\").compute(count)",
+          "text": "logs(\"service:payment\").index(\"*\").rollup(\"pc95\",\"@duration\")",
+          "signal": "logs"
+        },
+        {
+          "language": "datadog-query",
+          "text": "trace-analytics(\"service:frontend @duration:>1s\").rollup(\"count\")",
           "signal": "traces"
         }
       ],
       "panels": [
         {
           "title": "Checkout errors",
-          "type": "unsupported",
+          "type": "logs",
           "source": "log_stream",
+          "queries": [
+            {
+              "name": "a",
+              "query": {
+                "language": "datadog-query",
+                "text": "logs(\"service:checkout status:error\").index(\"*\")",
+                "signal": "logs"
+              }
+            }
+          ],
           "layout": {
             "x": 0,
             "y": 0,
@@ -1595,11 +1610,15 @@
             "height": 3,
             "gridWidth": 12
           },
-          "grade": "manual",
+          "grade": "approximate",
           "notes": [
             {
-              "code": "WIDGET_UNSUPPORTED",
-              "message": "The log_stream widget has no open-format equivalent yet; rebuild it by hand."
+              "code": "DISPLAY_OPTIONS_DROPPED",
+              "message": "The columns (host, service) are not carried over; the panel shows whole log lines."
+            },
+            {
+              "code": "EVENT_QUERY",
+              "message": "Query a reads logs. The Grafana writer translates it to LogQL (Loki); other formats keep the panel as text."
             }
           ]
         },
@@ -1612,13 +1631,10 @@
               "name": "a",
               "query": {
                 "language": "datadog-query",
-                "text": "logs(\"status:error\").compute(count).by(service)",
+                "text": "logs(\"status:error\").index(\"*\").rollup(\"count\").by(\"service\")",
                 "signal": "logs"
               }
             }
-          ],
-          "formulas": [
-            "a"
           ],
           "layout": {
             "x": 0,
@@ -1627,11 +1643,11 @@
             "height": 2,
             "gridWidth": 12
           },
-          "grade": "manual",
+          "grade": "approximate",
           "notes": [
             {
-              "code": "QUERY_NOT_METRIC",
-              "message": "Query a reads logs, which is not translated to PromQL."
+              "code": "EVENT_QUERY",
+              "message": "Query a reads logs. The Grafana writer translates it to LogQL (Loki); other formats keep the panel as text."
             }
           ]
         },
@@ -1644,13 +1660,10 @@
               "name": "a",
               "query": {
                 "language": "datadog-query",
-                "text": "logs(\"service:payment\").compute(pc95 @duration)",
+                "text": "logs(\"service:payment\").index(\"*\").rollup(\"pc95\",\"@duration\")",
                 "signal": "logs"
               }
             }
-          ],
-          "formulas": [
-            "a"
           ],
           "layout": {
             "x": 6,
@@ -1659,11 +1672,11 @@
             "height": 2,
             "gridWidth": 12
           },
-          "grade": "manual",
+          "grade": "approximate",
           "notes": [
             {
-              "code": "QUERY_NOT_METRIC",
-              "message": "Query a reads logs, which is not translated to PromQL."
+              "code": "EVENT_QUERY",
+              "message": "Query a reads logs. The Grafana writer translates it to LogQL (Loki); other formats keep the panel as text."
             }
           ]
         },
@@ -1676,13 +1689,10 @@
               "name": "a",
               "query": {
                 "language": "datadog-query",
-                "text": "spans(\"service:frontend @duration:>1s\").compute(count)",
+                "text": "trace-analytics(\"service:frontend @duration:>1s\").rollup(\"count\")",
                 "signal": "traces"
               }
             }
-          ],
-          "formulas": [
-            "a"
           ],
           "layout": {
             "x": 9,
@@ -1691,11 +1701,11 @@
             "height": 2,
             "gridWidth": 12
           },
-          "grade": "manual",
+          "grade": "approximate",
           "notes": [
             {
-              "code": "QUERY_NOT_METRIC",
-              "message": "Query a reads spans, which is not translated to PromQL."
+              "code": "EVENT_QUERY",
+              "message": "Query a reads spans. The Grafana writer translates it to TraceQL (Tempo); other formats keep the panel as text."
             }
           ]
         },
@@ -1742,15 +1752,19 @@
       "notes": [
         {
           "code": "PANEL_GRADES",
-          "message": "6 panels: 0 exact, 0 approximate, 6 manual. The dashboard is graded by its worst panel."
+          "message": "6 panels: 0 exact, 4 approximate, 2 manual. The dashboard is graded by its worst panel."
+        },
+        {
+          "code": "DISPLAY_OPTIONS_DROPPED",
+          "message": "1 panel(s). First, \"Checkout errors\": The columns (host, service) are not carried over; the panel shows whole log lines."
+        },
+        {
+          "code": "EVENT_QUERY",
+          "message": "4 panel(s). First, \"Checkout errors\": Query a reads logs. The Grafana writer translates it to LogQL (Loki); other formats keep the panel as text."
         },
         {
           "code": "WIDGET_UNSUPPORTED",
-          "message": "3 panel(s). First, \"Checkout errors\": The log_stream widget has no open-format equivalent yet; rebuild it by hand."
-        },
-        {
-          "code": "QUERY_NOT_METRIC",
-          "message": "3 panel(s). First, \"Errors by service\": Query a reads logs, which is not translated to PromQL."
+          "message": "2 panel(s). First, \"Deploy events\": The event_stream widget has no open-format equivalent yet; rebuild it by hand."
         }
       ],
       "raw": {
@@ -1762,7 +1776,15 @@
           {
             "definition": {
               "type": "log_stream",
-              "title": "Checkout errors"
+              "title": "Checkout errors",
+              "query": "service:checkout status:error",
+              "indexes": [
+                "*"
+              ],
+              "columns": [
+                "host",
+                "service"
+              ]
             },
             "layout": {
               "x": 0,
@@ -1888,7 +1910,8 @@
           {
             "definition": {
               "type": "event_stream",
-              "title": "Deploy events"
+              "title": "Deploy events",
+              "query": "sources:github tags:service:frontend"
             },
             "layout": {
               "x": 0,
@@ -1900,7 +1923,8 @@
           {
             "definition": {
               "type": "manage_status",
-              "title": "Monitor status"
+              "title": "Monitor status",
+              "query": "tag:team:platform"
             },
             "layout": {
               "x": 6,

@@ -70,8 +70,13 @@ type gPanel struct {
 	Title   string `json:"title"`
 	GridPos struct{ H, W, X, Y int }
 	Targets []struct {
-		RefID string `json:"refId"`
-		Expr  string `json:"expr"`
+		RefID      string `json:"refId"`
+		Expr       string `json:"expr"`
+		Query      string `json:"query"`
+		Datasource struct {
+			Type string `json:"type"`
+			UID  string `json:"uid"`
+		} `json:"datasource"`
 	} `json:"targets"`
 	Options map[string]any `json:"options"`
 }
@@ -119,8 +124,22 @@ func TestCorpusInvariants(t *testing.T) {
 				t.Errorf("%s: panel %q at %+v is outside the grid", a.ID, p.Title, p.GridPos)
 			}
 			for _, tg := range p.Targets {
-				if _, err := prometheus.ParsePromQL(strings.ReplaceAll(tg.Expr, "$env", "prod")); err != nil {
-					t.Errorf("%s: panel %q: %v", a.ID, p.Title, err)
+				switch tg.Datasource.Type {
+				case "prometheus":
+					if _, err := prometheus.ParsePromQL(strings.ReplaceAll(tg.Expr, "$env", "prod")); err != nil {
+						t.Errorf("%s: panel %q: %v", a.ID, p.Title, err)
+					}
+				case "loki", "tempo":
+					// LogQL and TraceQL are checked by the conformance cases
+					// and against Loki and Tempo; here, only that the query is
+					// set and its data source variable exists.
+					q := tg.Expr + tg.Query
+					v := map[string]string{"loki": lokiVariable, "tempo": tempoVariable}[tg.Datasource.Type]
+					if q == "" || tg.Datasource.UID != "${"+v+"}" || !hasVariable(d.Templating.List, v) {
+						t.Errorf("%s: panel %q: %s target %+v without query or data source variable", a.ID, p.Title, tg.Datasource.Type, tg)
+					}
+				default:
+					t.Errorf("%s: panel %q: target data source %q", a.ID, p.Title, tg.Datasource.Type)
 				}
 			}
 			if p.Type != "text" && p.Type != "row" && len(p.Targets) == 0 {
@@ -144,4 +163,15 @@ func TestLayoutScaling(t *testing.T) {
 	if a.W != 12 || a.X == b.X {
 		t.Errorf("flow: %+v %+v", a, b)
 	}
+}
+
+func hasVariable(vs []struct {
+	Name string `json:"name"`
+}, name string) bool {
+	for _, v := range vs {
+		if v.Name == name {
+			return true
+		}
+	}
+	return false
 }

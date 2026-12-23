@@ -18,7 +18,7 @@ Move the assets locked inside an observability vendor (dashboards, monitors and 
 
 | | Sources | Targets |
 |---|---|---|
-| Today | Datadog. Dynatrace: extract only (platform APIs, nothing translated yet) | Prometheus rules, Loki rules (log monitors, LogQL), Perses, Grafana JSON, OpenSLO, OpenTelemetry Collector config; TraceQL for trace-analytics monitors, in the report notes |
+| Today | Datadog. Dynatrace: extract only (platform APIs, nothing translated yet) | Prometheus rules, Loki rules (log monitors, LogQL), Perses, Grafana JSON, OpenSLO, OpenTelemetry Collector config; TraceQL for trace-analytics monitors, in the report notes; Loki and Tempo panels for log and span widgets (Grafana) |
 | Next | Dynatrace translation, Grafana, New Relic, Splunk, Prometheus-compatible stores | Alertmanager routes |
 
 Milestones are in [docs/PLAN.md](docs/PLAN.md).

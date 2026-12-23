@@ -285,6 +285,10 @@ func render(tp prometheus.TranslatedPanel) panel {
 		return out
 	}
 	kind, ok := chartPlugins[p.Type]
+	// Targets for Loki or Tempo have no Perses query plugin here.
+	if len(r.Targets) > 0 && r.Targets[0].Datasource != "" {
+		ok = false
+	}
 	if !ok || r.Grade == ir.GradeManual || len(r.Targets) == 0 {
 		out.Spec.Display.Description = "Not migrated: rebuild by hand."
 		out.Spec.Plugin = plugin{Kind: "Markdown", Spec: map[string]any{"text": manualText(p, r)}}

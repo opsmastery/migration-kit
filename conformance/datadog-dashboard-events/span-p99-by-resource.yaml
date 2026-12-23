@@ -1,0 +1,20 @@
+name: "A span p99 duration by resource is a TraceQL quantile in seconds"
+source:
+  widget:
+    type: timeseries
+    title: Checkout p99 by endpoint
+    requests:
+      - queries:
+          - name: a
+            data_source: spans
+            search: {query: "service:checkout env:prod"}
+            compute: {aggregation: pc99, metric: "@duration"}
+            group_by: [{facet: resource_name}]
+        formulas: [{formula: a}]
+expected:
+  grade: approximate
+  unit: s
+  targets:
+    - datasource: tempo
+      expr: '{ resource.service.name = "checkout" && resource.deployment.environment = "prod" } | quantile_over_time(duration, 0.99) by (name)'
+  notes: [EVENT_QUERY, SPAN_ATTRIBUTES_ASSUMED, SPAN_DURATION_SECONDS, EVENT_PANEL_INTERVAL]

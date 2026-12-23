@@ -141,3 +141,30 @@ func FuzzParseDatadogSearch(f *testing.F) {
 		_, _ = ParseDatadogEventMonitor(`logs("` + strings.ReplaceAll(s, `"`, `\"`) + `").last("5m") > 1`)
 	})
 }
+
+func TestParseDatadogEventQuery(t *testing.T) {
+	m, err := ParseDatadogEventQuery(`logs("status:error").index("*").rollup("pc95","@duration").by("service","@http.method")`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Source != SourceLogs || m.Rollup != "pc95" || m.Measure != "@duration" || len(m.By) != 2 || m.Window != "" || m.Comparator != "" {
+		t.Errorf("parsed %+v", m)
+	}
+	m, err = ParseDatadogEventQuery(`trace-analytics("")`)
+	if err != nil || m.Query != nil || m.Rollup != "count" {
+		t.Errorf("empty search: %+v, %v", m, err)
+	}
+	for _, bad := range []string{
+		`logs("x").rollup("count") > 5`, // a widget query has no threshold
+		`logs("x").last("five")`,
+		`metrics("x")`,
+	} {
+		if _, err := ParseDatadogEventQuery(bad); err == nil {
+			t.Errorf("%s: parsed", bad)
+		}
+	}
+	// A monitor still needs its window.
+	if _, err := ParseDatadogEventMonitor(`logs("x").rollup("count") > 5`); err == nil {
+		t.Error("monitor without .last() parsed")
+	}
+}

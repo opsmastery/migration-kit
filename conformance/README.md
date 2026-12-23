@@ -69,6 +69,28 @@ A TraceQL case has `search` and `metrics` (the TraceQL metrics query in the note
 
 The runner builds the asset the way the Datadog reader does, runs `loki.WriteRules` or `tempo.TranslateMonitor`, and compares the output, the grade and the writer's note codes. These cases have no fixture: there is no LogQL or TraceQL engine in the build, so no case may expect `exact`. The expectations are written by hand from [docs/design/log-trace-monitors.md](../docs/design/log-trace-monitors.md). When they were written, every query in them was accepted by Loki 3.7.11 (`/loki/api/v1/format_query`) and Tempo 2.10.10 (`/api/search`, `/api/metrics/query_range`).
 
+## Datadog dashboard widgets over logs and spans (`datadog-dashboard-events/`)
+
+One YAML file per widget:
+
+```yaml
+name: "A span count query value is an instant TraceQL metrics query"
+source:
+  widget:            # the widget definition as the Datadog API returns it
+    type: query_value
+    requests: [...]
+expected:
+  grade: approximate
+  unit: s            # optional: the Grafana panel unit
+  targets:           # none for a manual case
+    - datasource: tempo   # loki or tempo
+      instant: true
+      expr: '{ resource.service.name = "frontend" && duration > 1s } | count_over_time()'
+  notes: [EVENT_QUERY, SPAN_ATTRIBUTES_ASSUMED, EVENT_PANEL_WHOLE_RANGE]
+```
+
+The runner reads the widget with the Datadog reader (`datadog.DashboardAsset`), translates it with the Grafana `Events` hook, and compares the targets, the grade and the note codes in order. It also renders the Grafana panel, and checks that without the hook (Perses) the panel is manual text with `EVENT_PANEL_AS_TEXT`. No case may expect `exact`. When the cases were written, every target in them was accepted by Loki 3.7.11 (`/loki/api/v1/query`, `/loki/api/v1/query_range`) and Tempo 2.10.10 (`/api/metrics/query`, `/api/metrics/query_range`), with `$__auto` and `$__range` filled in. See [docs/design/dashboard-log-span-panels.md](../docs/design/dashboard-log-span-panels.md).
+
 ## Datadog SLOs to OpenSLO (`datadog-openslo/`)
 
 One YAML file per case; the file name is used as the SLO id. `go test ./conformance/...` runs them; with `OSLO` set to the `oslo` CLI (`scripts/install-oslo.sh`), each output is also checked with `oslo validate` (`make slo-check` does both).
