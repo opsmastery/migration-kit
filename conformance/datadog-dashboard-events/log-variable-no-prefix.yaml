@@ -1,0 +1,16 @@
+name: "A bare log search variable without a tag prefix is manual"
+source:
+  template_variables:
+    - {name: team}
+  widget:
+    type: timeseries
+    title: Team errors
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "$team status:error"}
+            compute: {aggregation: count}
+expected:
+  grade: manual
+  notes: [EVENT_TEMPLATE_VARIABLE]

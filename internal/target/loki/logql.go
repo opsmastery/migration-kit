@@ -61,8 +61,17 @@ var metadataFields = map[string]string{
 // errUnsupported stops a translation; the blocker note says why.
 var errUnsupported = fmt.Errorf("loki: unsupported")
 
+// Options change how a search is translated.
+type Options struct {
+	// Variables writes a whole-value dashboard template variable, such as
+	// service:$service, as a Grafana regex-formatted variable. Without it a
+	// $ value is a literal, as it is in a monitor.
+	Variables bool
+}
+
 // builder accumulates one LogQL query and its notes.
 type builder struct {
+	opts     Options
 	stream   []matcher // stream selector
 	lines    []string  // line filters
 	filters  []string  // label filter stages
@@ -98,7 +107,12 @@ type Search struct {
 // TranslateSearch translates a parsed Datadog log search to a LogQL log
 // query.
 func TranslateSearch(e lang.SearchExpr) Search {
-	b := &builder{}
+	return TranslateSearchWith(e, Options{})
+}
+
+// TranslateSearchWith is TranslateSearch with options.
+func TranslateSearchWith(e lang.SearchExpr, o Options) Search {
+	b := &builder{opts: o}
 	if err := b.add(e, false); err != nil {
 		return Search{Blockers: b.blockers}
 	}
@@ -107,7 +121,7 @@ func TranslateSearch(e lang.SearchExpr) Search {
 
 func (b *builder) render() string {
 	if !hasPositive(b.stream) {
-		b.stream = append([]matcher{{defaultSelectorLabel, "=~", ".+"}}, b.stream...)
+		b.stream = append([]matcher{{label: defaultSelectorLabel, op: "=~", value: ".+"}}, b.stream...)
 		b.note(NoteSelectorAdded, "LogQL needs one positive stream matcher; %s=~\".+\" was added, which skips logs without that label.", defaultSelectorLabel)
 	}
 	var s strings.Builder
@@ -126,12 +140,20 @@ func (b *builder) render() string {
 }
 
 // matcher is one stream selector matcher, such as service_name="web".
-type matcher struct{ label, op, value string }
+// variable marks a matcher on a template variable, which can match
+// everything.
+type matcher struct {
+	label, op, value string
+	variable         bool
+}
 
 // hasPositive reports a matcher that selects streams on its own: = with a
-// non-empty value, or =~.
+// non-empty value, or =~ on a fixed pattern.
 func hasPositive(ms []matcher) bool {
 	for _, m := range ms {
+		if m.variable {
+			continue
+		}
 		if m.op == "=~" || (m.op == "=" && m.value != "") {
 			return true
 		}
@@ -196,7 +218,8 @@ func (b *builder) term(t lang.SearchTerm, neg bool) error {
 	}
 	if label, ok := streamLabels[t.Key]; ok && t.Op == ":" {
 		b.note(NoteLabelsAssumed, "Datadog %s became the Loki label %s, the name Loki gives the OTLP resource attribute by default; check it against your Loki.", t.Key, label)
-		b.stream = append(b.stream, matcher{label, matchOp(t.Values, neg), valuesPattern(t.Values)})
+		hasVar := b.variables(t)
+		b.stream = append(b.stream, matcher{label: label, op: b.matchOp(t.Values, neg), value: b.valuesPattern(t.Values), variable: hasVar})
 		return nil
 	}
 	if field, ok := metadataFields[t.Key]; ok {
@@ -219,10 +242,27 @@ func lowerAll(vs []string) []string {
 	return out
 }
 
-func matchOp(vals []string, neg bool) string {
+// variables reports, after noting it, a match term whose values include a
+// template variable.
+func (b *builder) variables(t lang.SearchTerm) bool {
+	if !b.opts.Variables || t.Op != ":" {
+		return false
+	}
+	for _, v := range t.Values {
+		if lang.IsTemplateVariable(v) {
+			b.note(prometheus.NoteTemplateVariable, "Search %s:%s uses a dashboard template variable; it was written as a regex matcher on ${%s:regex}, which Grafana fills in. The variable lists its values from Prometheus.", t.Key, v, v[1:])
+			return true
+		}
+	}
+	return false
+}
+
+func (b *builder) isVariable(v string) bool { return b.opts.Variables && lang.IsTemplateVariable(v) }
+
+func (b *builder) matchOp(vals []string, neg bool) string {
 	regex := len(vals) > 1
 	for _, v := range vals {
-		if lang.HasWildcard(v) {
+		if lang.HasWildcard(v) || b.isVariable(v) {
 			regex = true
 		}
 	}
@@ -238,13 +278,18 @@ func matchOp(vals []string, neg bool) string {
 }
 
 // valuesPattern is the literal for one plain value, or an alternation
-// regex with * wildcards as .* (LogQL regex matchers are anchored).
-func valuesPattern(vals []string) string {
-	if len(vals) == 1 && !lang.HasWildcard(vals[0]) {
+// regex with * wildcards as .* (LogQL regex matchers are anchored). A
+// template variable becomes Grafana's ${name:regex}.
+func (b *builder) valuesPattern(vals []string) string {
+	if len(vals) == 1 && !lang.HasWildcard(vals[0]) && !b.isVariable(vals[0]) {
 		return vals[0]
 	}
 	parts := make([]string, len(vals))
 	for i, v := range vals {
+		if b.isVariable(v) {
+			parts[i] = "${" + v[1:] + ":regex}"
+			continue
+		}
 		parts[i] = wildcardRegex(v)
 	}
 	return strings.Join(parts, "|")
@@ -263,7 +308,8 @@ var invert = map[string]string{">": "<=", ">=": "<", "<": ">=", "<=": ">"}
 func (b *builder) labelFilter(field string, t lang.SearchTerm, neg bool) error {
 	switch t.Op {
 	case ":":
-		b.filters = append(b.filters, field+matchOp(t.Values, neg)+quote(valuesPattern(t.Values)))
+		b.variables(t)
+		b.filters = append(b.filters, field+b.matchOp(t.Values, neg)+quote(b.valuesPattern(t.Values)))
 	case ">", ">=", "<", "<=":
 		v, err := b.number(t.Values[0])
 		if err != nil {
@@ -358,7 +404,12 @@ type Metric struct {
 // TranslateMonitor translates the aggregate of a parsed log monitor (search,
 // rollup, group-by, window) to a LogQL metric query.
 func TranslateMonitor(m *lang.EventMonitor) Metric {
-	b := &builder{}
+	return TranslateMonitorWith(m, Options{})
+}
+
+// TranslateMonitorWith is TranslateMonitor with options.
+func TranslateMonitorWith(m *lang.EventMonitor, o Options) Metric {
+	b := &builder{opts: o}
 	q, err := b.metric(m)
 	if err != nil {
 		return Metric{Blockers: b.blockers}

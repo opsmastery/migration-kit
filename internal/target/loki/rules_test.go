@@ -119,3 +119,26 @@ func FuzzTranslateSearch(f *testing.F) {
 		}
 	})
 }
+
+// A $ value is a literal unless the caller asks for template variables:
+// a Loki rule has no Grafana to fill one in.
+func TestTemplateVariablesOnlyWithOption(t *testing.T) {
+	e, err := lang.ParseDatadogSearch(`service:$svc env:($env OR prod*)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := TranslateSearch(e).Query, `{service_name="$svc", deployment_environment=~"\\$env|prod.*"}`; got != want {
+		t.Errorf("without variables: %s, want %s", got, want)
+	}
+	s := TranslateSearchWith(e, Options{Variables: true})
+	if want := `{service_name=~".+", service_name=~"${svc:regex}", deployment_environment=~"${env:regex}|prod.*"}`; s.Query != want {
+		t.Errorf("with variables: %s, want %s", s.Query, want)
+	}
+	found := false
+	for _, n := range s.Notes {
+		found = found || n.Code == "TEMPLATE_VARIABLE"
+	}
+	if !found {
+		t.Errorf("no TEMPLATE_VARIABLE note in %v", s.Notes)
+	}
+}

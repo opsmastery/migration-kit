@@ -1,5 +1,7 @@
-name: "A log search with a template variable is manual"
+name: "A log search with env:$env.value filters on the Grafana variable"
 source:
+  template_variables:
+    - {name: env, prefix: env, default: "*"}
   widget:
     type: timeseries
     title: Errors in env
@@ -10,5 +12,8 @@ source:
             search: {query: "env:$env.value status:error"}
             compute: {aggregation: count}
 expected:
-  grade: manual
-  notes: [EVENT_TEMPLATE_VARIABLE]
+  grade: approximate
+  targets:
+    - datasource: loki
+      expr: 'sum(count_over_time({service_name=~".+", deployment_environment=~"${env:regex}"} | detected_level="error" [$__auto]))'
+  notes: [EVENT_QUERY, LOG_LABELS_ASSUMED, TEMPLATE_VARIABLE, LOG_STREAM_SELECTOR_ADDED, EVENT_PANEL_INTERVAL]

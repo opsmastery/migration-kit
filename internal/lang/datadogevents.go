@@ -58,6 +58,12 @@ func (SearchTerm) searchExpr() {}
 // HasWildcard reports whether a search value uses * matching.
 func HasWildcard(v string) bool { return strings.Contains(v, "*") }
 
+var templateVariableRE = regexp.MustCompile(`^\$[A-Za-z_][A-Za-z0-9_]*$`)
+
+// IsTemplateVariable reports whether a search value is a whole dashboard
+// template variable, such as $env.
+func IsTemplateVariable(v string) bool { return templateVariableRE.MatchString(v) }
+
 // ParseDatadogSearch parses Datadog log or span search syntax, for example
 // service:web env:prod status:error @http.status_code:>=500 -@user.id:123 "timeout".
 func ParseDatadogSearch(q string) (SearchExpr, error) {

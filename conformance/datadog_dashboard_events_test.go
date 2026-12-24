@@ -25,6 +25,9 @@ type dashEventCase struct {
 	Source struct {
 		// Widget is the widget definition as the Datadog API returns it.
 		Widget map[string]any `yaml:"widget"`
+		// TemplateVariables are the dashboard's template variables, as
+		// the Datadog API returns them.
+		TemplateVariables []map[string]any `yaml:"template_variables"`
 	} `yaml:"source"`
 	Expected struct {
 		Grade   ir.Grade `yaml:"grade"`
@@ -76,7 +79,8 @@ func TestDatadogDashboardEvents(t *testing.T) {
 
 func checkDashEventCase(t *testing.T, c dashEventCase) {
 	raw, err := json.Marshal(map[string]any{"id": "case", "title": c.Name, "layout_type": "ordered",
-		"widgets": []any{map[string]any{"definition": c.Source.Widget}}})
+		"widgets":            []any{map[string]any{"definition": c.Source.Widget}},
+		"template_variables": c.Source.TemplateVariables})
 	if err != nil {
 		t.Fatal(err)
 	}
