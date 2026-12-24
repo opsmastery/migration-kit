@@ -1,7 +1,8 @@
 // Package perses writes translated dashboards as Perses Dashboard resources
 // (Perses v1 API) using the core plugins: TimeSeriesChart, StatChart,
-// Table, BarChart, HeatMapChart, HistogramChart, Markdown,
-// PrometheusTimeSeriesQuery and PrometheusLabelValuesVariable. It reads only
+// Table, BarChart, HeatMapChart, HistogramChart, LogsTable, Markdown,
+// PrometheusTimeSeriesQuery, LokiTimeSeriesQuery, LokiLogQuery and
+// PrometheusLabelValuesVariable. It reads only
 // the IR and the PromQL writer's output (ADR 0001).
 //
 // Output is checked with percli lint from Perses v0.55.1 and the plugin
@@ -285,9 +286,14 @@ func render(tp prometheus.TranslatedPanel) panel {
 		return out
 	}
 	kind, ok := chartPlugins[p.Type]
-	// Targets for Loki or Tempo have no Perses query plugin here.
-	if len(r.Targets) > 0 && r.Targets[0].Datasource != "" {
-		ok = false
+	if p.Type == ir.PanelLogs {
+		kind, ok = "LogsTable", true
+	}
+	// Loki targets have query plugins; Tempo targets have none here.
+	for _, t := range r.Targets {
+		if t.Datasource != "" && t.Datasource != "loki" {
+			ok = false
+		}
 	}
 	if !ok || r.Grade == ir.GradeManual || len(r.Targets) == 0 {
 		out.Spec.Display.Description = "Not migrated: rebuild by hand."
@@ -300,9 +306,18 @@ func render(tp prometheus.TranslatedPanel) panel {
 	if u, ok := Units[p.Unit]; ok {
 		format["unit"] = u
 	}
+	loki := len(r.Targets) > 0 && r.Targets[0].Datasource == "loki"
 	switch p.Type {
+	case ir.PanelLogs:
+		spec["showTime"] = true
+		spec["enableDetails"] = true
 	case ir.PanelStat:
 		spec["calculation"] = "mean"
+		if loki {
+			// The query covers the whole range at every point: the last
+			// point is the value over the dashboard's time range.
+			spec["calculation"] = "last"
+		}
 		if len(format) > 0 {
 			spec["format"] = format
 		}
@@ -321,10 +336,18 @@ func render(tp prometheus.TranslatedPanel) panel {
 	for _, t := range r.Targets {
 		q := query{Kind: "TimeSeriesQuery"}
 		qs := map[string]any{"query": t.Expr}
-		if len(p.Formulas) > 0 {
-			qs["seriesNameFormat"] = t.Legend
+		switch {
+		case p.Type == ir.PanelLogs:
+			q.Kind = "LogQuery"
+			q.Spec.Plugin = plugin{Kind: "LokiLogQuery", Spec: qs}
+		case t.Datasource == "loki":
+			q.Spec.Plugin = plugin{Kind: "LokiTimeSeriesQuery", Spec: qs}
+		default:
+			if len(p.Formulas) > 0 {
+				qs["seriesNameFormat"] = t.Legend
+			}
+			q.Spec.Plugin = plugin{Kind: "PrometheusTimeSeriesQuery", Spec: qs}
 		}
-		q.Spec.Plugin = plugin{Kind: "PrometheusTimeSeriesQuery", Spec: qs}
 		out.Spec.Queries = append(out.Spec.Queries, q)
 	}
 	return out

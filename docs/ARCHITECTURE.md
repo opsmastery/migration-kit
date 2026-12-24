@@ -27,7 +27,7 @@ Verify has two stages. Asset parity is meaningless until both backends are shown
 | `internal/lang` | Hand-written parsers: metric queries to `ir.Expr`, and Datadog log and span search. For Dynatrace it lists what a query reads (`ir.Reads`) through Telemetry Value Tracker's DQL and metric selector extractors, imported as a module, so both tools read a query the same way |
 | `internal/mapping` | Metric name and unit mapping packs (the shipped packs are embedded from `mappings/`) |
 | `internal/grade` | Fidelity roll-up and coverage |
-| `internal/target` | One writer per output format: `prometheus` (rules and panel queries), `loki` (log monitors to LogQL rules), `tempo` (trace-analytics monitors to TraceQL, manual, no rule), `perses`, `grafana` (also Loki and Tempo panels for log and span widgets), `openslo` |
+| `internal/target` | One writer per output format: `prometheus` (rules and panel queries), `loki` (log monitors to LogQL rules), `tempo` (trace-analytics monitors to TraceQL, manual, no rule), `perses` (also Loki panels for log widgets), `grafana` (also Loki and Tempo panels for log and span widgets), `events` (log and span panels, shared by both dashboard writers), `openslo` |
 | `internal/prune` | Usage evidence and retire candidates |
 | `internal/parity` | Ingest, alert, panel and SLO comparison |
 | `internal/parity/backend` | Query clients: Prometheus API, Datadog metrics query and monitor events (read-only) |

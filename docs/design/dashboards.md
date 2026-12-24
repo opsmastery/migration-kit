@@ -75,7 +75,7 @@ Both writers consume only IR and the translated PromQL.
 
 **Grafana** (`internal/target/grafana`): dashboard JSON, `schemaVersion` 39, a `datasource` variable of type `prometheus`, one query variable per template variable (`label_values(<label>)`, include All, all value `.*`). Datadog's ordered layout is 12 columns wide; Grafana's is 24, so x and width double. Free layouts are scaled to 24 columns. Manual panels become text panels holding the original queries and the notes.
 
-**Perses** (`internal/target/perses`): `kind: Dashboard` (Perses v1 API), panels with the core plugins `TimeSeriesChart`, `StatChart`, `Table`, `BarChart` and `Markdown`, queries `PrometheusTimeSeriesQuery`, variables `ListVariable` with `PrometheusLabelValuesVariable`, one `Grid` layout (24 columns). The Go SDK was checked and not used: it pulls in the whole Perses server module tree for types that are a few structs; the output is validated with `percli lint` from the same Perses release instead (v0.55.1).
+**Perses** (`internal/target/perses`): `kind: Dashboard` (Perses v1 API), panels with the core plugins `TimeSeriesChart`, `StatChart`, `Table`, `BarChart`, `LogsTable` and `Markdown`, queries `PrometheusTimeSeriesQuery` (and `LokiTimeSeriesQuery`, `LokiLogQuery` for log widgets, see [dashboard-log-span-panels.md](dashboard-log-span-panels.md)), variables `ListVariable` with `PrometheusLabelValuesVariable`, one `Grid` layout (24 columns). The Go SDK was checked and not used: it pulls in the whole Perses server module tree for types that are a few structs; the output is validated with `percli lint` from the same Perses release instead (v0.55.1).
 
 ## Units
 

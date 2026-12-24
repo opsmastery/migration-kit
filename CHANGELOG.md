@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- Log panels in Perses: dashboard widgets that read logs are written as `LokiTimeSeriesQuery` panels, and `log_stream` widgets as `LogsTable` panels with `LokiLogQuery`, instead of text. Span panels stay text in Perses with `SPAN_PANEL_UNSUPPORTED`: the Perses Tempo plugin has no TraceQL metrics query. `make dashboards-lint` pins the Loki 0.7.1 and LogsTable 0.4.1 plugins. On the dashboard corpus written for Perses (the default), 157 panels are approximate and 17 manual, up from 154 and down from 20.
+
 - Template variables in dashboard log and span searches, for Grafana: `$env` and `env:$env.value` become a regex match on Grafana's `${env:regex}` in LogQL and TraceQL, with a `TEMPLATE_VARIABLE` note, instead of a manual panel. A variable in a quoted phrase, inside a value or in a comparison, one the dashboard does not define, and a bare one without a tag prefix stay manual with `EVENT_TEMPLATE_VARIABLE`, which now says why. 6 more conformance cases in `conformance/datadog-dashboard-events/`. Log and trace monitors keep a `$` literal.
 
 ## [0.1.0-rc.4] - 2026-12-23

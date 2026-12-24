@@ -91,7 +91,7 @@ expected:
   notes: [EVENT_QUERY, SPAN_ATTRIBUTES_ASSUMED, EVENT_PANEL_WHOLE_RANGE]
 ```
 
-The runner reads the widget with the Datadog reader (`datadog.DashboardAsset`), translates it with the Grafana `Events` hook, and compares the targets, the grade and the note codes in order. It also renders the Grafana panel, and checks that without the hook (Perses) the panel is manual text with `EVENT_PANEL_AS_TEXT`. No case may expect `exact`. When the cases were written, every target in them was accepted by Loki 3.7.11 (`/loki/api/v1/query`, `/loki/api/v1/query_range`) and Tempo 2.10.10 (`/api/metrics/query`, `/api/metrics/query_range`), with `$__auto` and `$__range` filled in. See [docs/design/dashboard-log-span-panels.md](../docs/design/dashboard-log-span-panels.md).
+The runner reads the widget with the Datadog reader (`datadog.DashboardAsset`), translates it with the Grafana `Events` hook, and compares the targets, the grade and the note codes in order. It also renders the Grafana panel, checks the Perses path (the same LogQL with Perses's windows and a Loki query plugin, or for a span panel manual with `SPAN_PANEL_UNSUPPORTED`), and checks that without a hook the panel is manual text with `EVENT_PANEL_AS_TEXT`. No case may expect `exact`. When the cases were written, every target in them was accepted by Loki 3.7.11 (`/loki/api/v1/query`, `/loki/api/v1/query_range`) and Tempo 2.10.10 (`/api/metrics/query`, `/api/metrics/query_range`), with `$__auto` and `$__range` filled in. See [docs/design/dashboard-log-span-panels.md](../docs/design/dashboard-log-span-panels.md).
 
 ## Datadog SLOs to OpenSLO (`datadog-openslo/`)
 

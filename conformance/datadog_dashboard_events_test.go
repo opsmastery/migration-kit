@@ -12,7 +12,9 @@ import (
 
 	"github.com/opsmastery/migration-kit/internal/ir"
 	"github.com/opsmastery/migration-kit/internal/source/datadog"
+	"github.com/opsmastery/migration-kit/internal/target/events"
 	"github.com/opsmastery/migration-kit/internal/target/grafana"
+	"github.com/opsmastery/migration-kit/internal/target/perses"
 	"github.com/opsmastery/migration-kit/internal/target/prometheus"
 )
 
@@ -169,6 +171,8 @@ func checkDashEventCase(t *testing.T, c dashEventCase) {
 		}
 	}
 
+	checkPersesEvents(t, c, *a, r)
+
 	// Formats without Loki and Tempo panels keep the panel as text, and
 	// say so.
 	plain, err := prometheus.TranslateDashboard(*a, prometheus.Options{})
@@ -198,4 +202,80 @@ func hasCode(ns []ir.Note, code string) bool {
 		}
 	}
 	return false
+}
+
+// checkPersesEvents checks the Perses path against the Grafana one: a log
+// panel has the same LogQL with Perses's windows and a Loki query plugin;
+// a span panel is text with SPAN_PANEL_UNSUPPORTED.
+func checkPersesEvents(t *testing.T, c dashEventCase, a ir.Asset, g prometheus.PanelResult) {
+	t.Helper()
+	tr, err := prometheus.TranslateDashboard(a, prometheus.Options{Events: perses.TranslateEvents})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := tr.Panels[0].Result
+	spans := false
+	for _, tg := range g.Targets {
+		spans = spans || tg.Datasource == "tempo"
+	}
+	switch {
+	case g.Grade == ir.GradeManual:
+		if r.Grade != ir.GradeManual {
+			t.Errorf("perses: grade %s, want manual as in Grafana", r.Grade)
+		}
+		return
+	case spans:
+		if r.Grade != ir.GradeManual || !hasCode(r.Notes, events.NoteSpanPanelUnsupported) {
+			t.Errorf("perses: span panel grade %s, notes %v; want manual with %s", r.Grade, r.Notes, events.NoteSpanPanelUnsupported)
+		}
+		return
+	}
+	if r.Grade != g.Grade || len(r.Targets) != len(g.Targets) {
+		t.Fatalf("perses: grade %s, %d targets; want %s, %d", r.Grade, len(r.Targets), g.Grade, len(g.Targets))
+	}
+	windows := strings.NewReplacer("[$__auto]", "[1m]", "[$__range]", "[${__range_ms}ms]")
+	for i, tg := range r.Targets {
+		if want := windows.Replace(g.Targets[i].Expr); tg.Expr != want || tg.Datasource != "loki" {
+			t.Errorf("perses target %d: %s %s, want loki %s", i, tg.Datasource, tg.Expr, want)
+		}
+	}
+	p, err := perses.Render(tr, perses.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pd struct {
+		Spec struct {
+			Panels map[string]struct {
+				Spec struct {
+					Plugin  struct{ Kind string } `json:"plugin"`
+					Queries []struct {
+						Kind string `json:"kind"`
+						Spec struct {
+							Plugin struct{ Kind string } `json:"plugin"`
+						} `json:"spec"`
+					} `json:"queries"`
+				} `json:"spec"`
+			} `json:"panels"`
+		} `json:"spec"`
+	}
+	if err := json.Unmarshal(p.JSON, &pd); err != nil || len(pd.Spec.Panels) != 1 {
+		t.Fatalf("perses: %v, %d panels", err, len(pd.Spec.Panels))
+	}
+	for _, pp := range pd.Spec.Panels {
+		wantQuery := "LokiTimeSeriesQuery"
+		if c.Source.Widget["type"] == "log_stream" {
+			wantQuery = "LokiLogQuery"
+			if pp.Spec.Plugin.Kind != "LogsTable" {
+				t.Errorf("perses panel %s, want LogsTable", pp.Spec.Plugin.Kind)
+			}
+		}
+		if len(pp.Spec.Queries) == 0 {
+			t.Fatal("perses panel has no query")
+		}
+		for _, q := range pp.Spec.Queries {
+			if q.Spec.Plugin.Kind != wantQuery {
+				t.Errorf("perses query %s, want %s", q.Spec.Plugin.Kind, wantQuery)
+			}
+		}
+	}
 }

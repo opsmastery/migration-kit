@@ -22,11 +22,13 @@ const (
 	dashApproximate = 41
 	dashManual      = 4
 	panelExact      = 16
-	panelApprox     = 154
-	panelManual     = 20
-	// With Grafana only, log and span panels query Loki and Tempo: the
-	// prototype "Logs and traces" dashboard's log list, two log panels and
-	// span panel become approximate.
+	// Perses queries log panels in Loki: the prototype "Logs and traces"
+	// dashboard's log list and two log panels are approximate; its span
+	// panel stays text.
+	panelApprox = 157
+	panelManual = 17
+	// With Grafana only, span panels query Tempo too: the span panel is
+	// approximate as well.
 	grafanaPanelApprox = 158
 	grafanaPanelManual = 16
 	grafanaApproximate = 41
