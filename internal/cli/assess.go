@@ -37,6 +37,11 @@ nothing is written. Retirement needs usage evidence (--usage): a CSV with
 "asset_id,last_used" or "kind,id,last_used[,source]" columns. Without it,
 nothing is proposed for retirement.
 
+On a Dynatrace snapshot nothing is translated: opsmk does not translate DQL
+yet. Assess counts the grades in the snapshot (all manual), counts ready-made
+documents apart, names what the reader never reads, and lists the assets
+whose parity is limited because they read keys a OneAgent produces.
+
 The effort estimate is hours per item times the count, using the model printed
 with it. The defaults are a starting point, not a measurement; set your own
 with the --effort-* flags.`,

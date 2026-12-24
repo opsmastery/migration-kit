@@ -53,6 +53,6 @@ What to expect today:
 - tvt writes a row only for a Dashboard the query log shows opened, and the log it reads covers 30 days. With the default `--idle-days 90`, a fresh usage file therefore proposes nothing: it shows which Dashboards are in use. A Dashboard is proposed only when its row is older than the threshold, for example from a usage file you kept.
 - A Dashboard with no row is not proposed. No row means no evidence, not no use.
 - Anomaly detectors, SLOs and Notebooks get no row, so they are never proposed.
-- A pruned Dynatrace snapshot cannot be translated yet: `translate` and `assess` refuse a Dynatrace snapshot.
+- A pruned Dynatrace snapshot cannot be translated yet: `translate` refuses a Dynatrace snapshot. `assess` sizes it, and takes the same `--usage` file.
 
 A usage file from another vendor than the snapshot's is refused. A row whose source starts with `datadog:` or `dynatrace:` must name the snapshot's vendor.

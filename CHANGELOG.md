@@ -4,6 +4,18 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- `opsmk assess` sizes a Dynatrace snapshot (OMK-DT-5). Nothing is translated, so it counts the grades in the snapshot (all manual) by kind and by panel, says how many dashboards are Notebooks, counts ready-made documents apart, names what the reader never reads (classic dashboards, metric events, classic SLOs, Managed clusters), and lists the assets whose parity is limited. With `--usage`, only a Dashboard with a row can be retired. Before, assess refused a Dynatrace snapshot.
+- Parity status `limited`, for a Dynatrace query that reads a metric key under `dt.` or `builtin:`. A OneAgent or the platform produces those keys and a dual-write gateway does not carry them, so parity can never compare them. `limited` is never a pass. The rule is on the key's name and was not checked on a tenant with a OneAgent host.
+- `opsmk parity panels` on a Dynatrace snapshot: no request is sent and `--open` is not needed. Each panel query is limited or unproven, with the reason.
+- `opsmk extract --source dynatrace` writes what it counted and left out into the snapshot (`leftOut`: ready-made documents and other documents). An older opsmk refuses a snapshot that holds the new field.
+- Recorded results of the three seeded Dynatrace `timeseries` queries over a fixed window (`testdata/dynatrace/platform/query_timeseries_*.json`, 0 bytes scanned), with a decoder that pins how they read. opsmk still sends no DQL of its own.
+
+### Changed
+
+- An overall parity status is `unproven` when a check holds a status opsmk does not know. Before, such a check was skipped.
+
 ## [0.1.0-rc.4] - 2026-12-23
 
 ### Added

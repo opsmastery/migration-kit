@@ -2,7 +2,7 @@
 
 Status: implemented with M3. Tier A parts: ingest parity (Step 0), alert parity wiring, panel parity tolerances.
 
-Parity runs during a dual-write window: the gateway Collector sends the same telemetry to the old vendor and to the open backend (ADR 0003). Comparison is pure Go (ADR 0005). Every check returns `pass`, `fail` or `unproven`, with the numbers behind it; `unproven` is never counted as a pass.
+Parity runs during a dual-write window: the gateway Collector sends the same telemetry to the old vendor and to the open backend (ADR 0003). Comparison is pure Go (ADR 0005). Every check returns `pass`, `fail` or `unproven`, with the numbers behind it; `unproven` is never counted as a pass. A fourth result, `limited`, exists for Dynatrace: the query reads a key only a OneAgent or the platform produces (`dt.*`, `builtin:*`), the gateway never carries it, and so no window can ever compare it. `limited` is never a pass, and an overall status is `limited` only when nothing failed and nothing is unproven.
 
 ## Backends
 
