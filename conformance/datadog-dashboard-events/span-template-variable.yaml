@@ -1,0 +1,22 @@
+name: "A span search with a template variable becomes a TraceQL regex on the Grafana variable"
+source:
+  template_variables:
+    - {name: env, prefix: env}
+  widget:
+    type: query_value
+    title: Checkout spans
+    requests:
+      - response_format: scalar
+        queries:
+          - name: a
+            data_source: spans
+            search: {query: "$env service:checkout"}
+            compute: {aggregation: count}
+        formulas: [{formula: a}]
+expected:
+  grade: approximate
+  targets:
+    - datasource: tempo
+      instant: true
+      expr: '{ resource.deployment.environment =~ "${env:regex}" && resource.service.name = "checkout" } | count_over_time()'
+  notes: [EVENT_QUERY, SPAN_ATTRIBUTES_ASSUMED, TEMPLATE_VARIABLE, EVENT_PANEL_WHOLE_RANGE]

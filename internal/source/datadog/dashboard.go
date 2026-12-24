@@ -560,6 +560,10 @@ func gradeDashboard(asset *ir.Asset) {
 // approximate, and only the Grafana writer translates it.
 func (b *panelBuilder) addEventQuery(p *ir.Panel, name, source, text string) bool {
 	signal := map[string]ir.Signal{"logs": ir.SignalLogs, "spans": ir.SignalTraces}[source]
+	resolved, why := b.resolveEventVariables(text)
+	if why == "" {
+		text = resolved
+	}
 	q := ir.Query{Language: "datadog-query", Text: text, Signal: signal}
 	p.Queries = append(p.Queries, ir.PanelQuery{Name: name, Query: q})
 	b.queries = append(b.queries, q)
@@ -568,13 +572,91 @@ func (b *panelBuilder) addEventQuery(p *ir.Panel, name, source, text string) boo
 		p.Notes = append(p.Notes, ir.Note{Code: noteParseError, Message: fmt.Sprintf("Query %s could not be parsed: %v", name, err)})
 		return false
 	}
-	if strings.Contains(m.Search, "$") {
-		p.Notes = append(p.Notes, ir.Note{Code: noteEventVariable, Message: fmt.Sprintf("Query %s searches with a template variable, which is not carried into LogQL or TraceQL yet.", name)})
+	if why == "" {
+		why = eventVariableProblem(m.Query)
+	}
+	if why != "" {
+		p.Notes = append(p.Notes, ir.Note{Code: noteEventVariable, Message: fmt.Sprintf("Query %s searches with a template variable that is not carried into LogQL or TraceQL: %s.", name, why)})
 		return false
 	}
 	target := map[string]string{"logs": "LogQL (Loki)", "spans": "TraceQL (Tempo)"}[source]
 	p.Notes = append(p.Notes, ir.Note{Code: noteEventQuery, Message: fmt.Sprintf("Query %s reads %s. The Grafana writer translates it to %s; other formats keep the panel as text.", name, source, target)})
 	return true
+}
+
+// eventVarRE matches a template variable name, with an optional .value.
+var eventVarRE = regexp.MustCompile(`\$([A-Za-z_][A-Za-z0-9_]*)(\.value)?`)
+
+// resolveEventVariables rewrites a variable in a log or span search: $env
+// alone, which Datadog expands to the variable's tag prefix, becomes
+// env:$env, and env:$env.value becomes env:$env. It returns why when a
+// variable is not defined on the dashboard or has no prefix. A $ that is
+// not a whole term or value is left for eventVariableProblem.
+func (b *panelBuilder) resolveEventVariables(q string) (string, string) {
+	boundary := func(c byte) bool { return strings.IndexByte(" \t\n\r()\"", c) >= 0 }
+	var out strings.Builder
+	last := 0
+	for _, m := range eventVarRE.FindAllStringSubmatchIndex(q, -1) {
+		start, end := m[0], m[1]
+		name, dotValue := q[m[2]:m[3]], m[4] >= 0
+		if end < len(q) && !boundary(q[end]) {
+			continue
+		}
+		value := start > 0 && q[start-1] == ':'
+		alone := start == 0 || boundary(q[start-1]) ||
+			(q[start-1] == '-' && (start == 1 || boundary(q[start-2])))
+		if !value && !alone {
+			continue
+		}
+		prefix, ok := b.vars[name]
+		switch {
+		case !ok:
+			return "", fmt.Sprintf("$%s is not a template variable of the dashboard", name)
+		case value:
+			out.WriteString(q[last:start] + "$" + name)
+		case prefix == "" || dotValue:
+			return "", fmt.Sprintf("$%s stands alone and the variable has no tag prefix", q[m[2]:end])
+		default:
+			out.WriteString(q[last:start] + prefix + ":$" + name)
+		}
+		last = end
+	}
+	out.WriteString(q[last:])
+	return out.String(), ""
+}
+
+// eventVariableProblem says why a parsed search uses $ in a way that is not
+// a whole-value template variable on a key, or returns "".
+func eventVariableProblem(e lang.SearchExpr) string {
+	switch n := e.(type) {
+	case lang.SearchAnd:
+		for _, p := range n.Parts {
+			if why := eventVariableProblem(p); why != "" {
+				return why
+			}
+		}
+	case lang.SearchOr:
+		for _, p := range n.Parts {
+			if why := eventVariableProblem(p); why != "" {
+				return why
+			}
+		}
+	case lang.SearchNot:
+		return eventVariableProblem(n.X)
+	case lang.SearchTerm:
+		if strings.Contains(n.Key, "$") {
+			return fmt.Sprintf("the key %s holds a $", n.Key)
+		}
+		for _, v := range n.Values {
+			if !strings.Contains(v, "$") {
+				continue
+			}
+			if n.Key == "" || n.Op != ":" || n.Quoted || !lang.IsTemplateVariable(v) {
+				return fmt.Sprintf("%q is not a whole value of a key", v)
+			}
+		}
+	}
+	return ""
 }
 
 // isEventPanel reports whether every query of the panel reads logs or

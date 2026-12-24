@@ -1,0 +1,16 @@
+name: "A log search with a variable the dashboard does not define is manual"
+source:
+  template_variables:
+    - {name: env, prefix: env}
+  widget:
+    type: timeseries
+    title: Errors
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "service:$svc status:error"}
+            compute: {aggregation: count}
+expected:
+  grade: manual
+  notes: [EVENT_TEMPLATE_VARIABLE]

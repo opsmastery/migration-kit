@@ -62,3 +62,44 @@ func TestWidgetQueryObject(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A log or span search variable becomes key:$name, using the variable's
+// prefix when it stands alone; anything else says why it stays manual.
+func TestResolveEventVariables(t *testing.T) {
+	b := &panelBuilder{vars: map[string]string{"env": "env", "svc": "service", "team": ""}}
+	for _, c := range []struct{ in, want, why string }{
+		{`logs("$env status:error")`, `logs("env:$env status:error")`, ""},
+		{`logs("env:$env.value")`, `logs("env:$env")`, ""},
+		{`logs("-$env ($svc)")`, `logs("-env:$env (service:$svc)")`, ""},
+		{`logs("$env $svc")`, `logs("env:$env service:$svc")`, ""},
+		{`logs("@user:$env.value")`, `logs("@user:$env")`, ""},
+		{`logs("a-$env")`, `logs("a-$env")`, ""},
+		{`logs("service:$other")`, "", "$other is not a template variable of the dashboard"},
+		{`logs("$team")`, "", "$team stands alone and the variable has no tag prefix"},
+		{`logs("$env.value")`, "", "$env.value stands alone and the variable has no tag prefix"},
+	} {
+		got, why := b.resolveEventVariables(c.in)
+		if why != c.why || (why == "" && got != c.want) {
+			t.Errorf("%s: got %q, %q; want %q, %q", c.in, got, why, c.want, c.why)
+		}
+	}
+	for _, c := range []struct {
+		search string
+		ok     bool
+	}{
+		{`env:$env service:web`, true},
+		{`-env:($env OR prod)`, true},
+		{`"deploy $env"`, false},
+		{`env:pre$env`, false},
+		{`a-$env`, false},
+		{`@duration:>$env`, false},
+	} {
+		e, err := lang.ParseDatadogSearch(c.search)
+		if err != nil {
+			t.Fatalf("%s: %v", c.search, err)
+		}
+		if why := eventVariableProblem(e); (why == "") != c.ok {
+			t.Errorf("%s: problem %q, want ok=%v", c.search, why, c.ok)
+		}
+	}
+}

@@ -50,7 +50,16 @@ var spanAttrs = map[string]string{
 
 var errUnsupported = errors.New("tempo: unsupported")
 
+// Options change how a search is translated.
+type Options struct {
+	// Variables writes a whole-value dashboard template variable, such as
+	// service:$service, as a Grafana regex-formatted variable. Without it a
+	// $ value is a literal, as it is in a monitor.
+	Variables bool
+}
+
 type builder struct {
+	opts     Options
 	notes    []ir.Note
 	blockers []ir.Note
 }
@@ -80,7 +89,12 @@ type Search struct {
 
 // TranslateSearch translates a parsed Datadog span search to TraceQL.
 func TranslateSearch(e lang.SearchExpr) Search {
-	b := &builder{}
+	return TranslateSearchWith(e, Options{})
+}
+
+// TranslateSearchWith is TranslateSearch with options.
+func TranslateSearchWith(e lang.SearchExpr, o Options) Search {
+	b := &builder{opts: o}
 	if e == nil {
 		return Search{Query: "{ }"}
 	}
@@ -153,6 +167,20 @@ func (b *builder) term(t lang.SearchTerm, neg bool) (string, error) {
 		}
 		b.note(NoteAttributesAssumed, "Datadog %s became the OpenTelemetry resource attribute %s%s.", t.Key, attr, newer)
 	}
+	hasVar := false
+	if b.opts.Variables && t.Op == ":" {
+		for _, v := range t.Values {
+			if lang.IsTemplateVariable(v) {
+				hasVar = true
+			}
+		}
+	}
+	if hasVar {
+		if attr == "status" || attr == "duration" || attr == httpStatusCodeAttr {
+			return "", b.unsupported(NoteSearchUnsupported, "%s is not a string attribute in TraceQL, so the template variable in %s:%s cannot become a regex match.", attr, t.Key, strings.Join(t.Values, ","))
+		}
+		b.note(prometheus.NoteTemplateVariable, "Search %s uses a dashboard template variable; it was written as a regex match on Grafana's ${name:regex}, which Grafana fills in. The variable lists its values from Prometheus.", t.Key)
+	}
 	if attr == "status" {
 		return b.status(t, neg)
 	}
@@ -170,8 +198,8 @@ func (b *builder) term(t lang.SearchTerm, neg bool) (string, error) {
 		if neg {
 			eq, re = "!=", "!~"
 		}
-		if len(t.Values) > 1 || lang.HasWildcard(t.Values[0]) {
-			return attr + " " + re + " " + quote(valuesPattern(t.Values)), nil
+		if hasVar || len(t.Values) > 1 || lang.HasWildcard(t.Values[0]) {
+			return attr + " " + re + " " + quote(b.valuesPattern(t.Values)), nil
 		}
 		return attr + " " + eq + " " + value(attr, t.Values[0]), nil
 	case ">", ">=", "<", "<=":
@@ -233,9 +261,15 @@ func (b *builder) status(t lang.SearchTerm, neg bool) (string, error) {
 	return conds[0], nil
 }
 
-func valuesPattern(vals []string) string {
+// valuesPattern is an alternation regex with * wildcards as .*. A template
+// variable becomes Grafana's ${name:regex}.
+func (b *builder) valuesPattern(vals []string) string {
 	parts := make([]string, len(vals))
 	for i, v := range vals {
+		if b.opts.Variables && lang.IsTemplateVariable(v) {
+			parts[i] = "${" + v[1:] + ":regex}"
+			continue
+		}
 		ps := strings.Split(v, "*")
 		for j, p := range ps {
 			ps[j] = regexp.QuoteMeta(p)

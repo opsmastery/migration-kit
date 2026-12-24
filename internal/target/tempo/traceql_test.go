@@ -73,3 +73,27 @@ func FuzzTranslateSearch(f *testing.F) {
 		}
 	})
 }
+
+// A $ value is a literal unless the caller asks for template variables,
+// and a variable on a status or duration is refused.
+func TestTemplateVariablesOnlyWithOption(t *testing.T) {
+	e, err := lang.ParseDatadogSearch(`service:$svc`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := TranslateSearch(e).Query, `{ resource.service.name = "$svc" }`; got != want {
+		t.Errorf("without variables: %s, want %s", got, want)
+	}
+	if got, want := TranslateSearchWith(e, Options{Variables: true}).Query, `{ resource.service.name =~ "${svc:regex}" }`; got != want {
+		t.Errorf("with variables: %s, want %s", got, want)
+	}
+	for _, q := range []string{`status:$st`, `@duration:$d`, `@http.status_code:$c`} {
+		e, err := lang.ParseDatadogSearch(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if s := TranslateSearchWith(e, Options{Variables: true}); len(s.Blockers) == 0 {
+			t.Errorf("%s: %s, want a blocker", q, s.Query)
+		}
+	}
+}

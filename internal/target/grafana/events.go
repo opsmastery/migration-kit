@@ -101,7 +101,7 @@ func TranslateEvents(p ir.Panel) prometheus.PanelResult {
 			if m.Source != lang.SourceLogs {
 				return manual(ir.Note{Code: NoteEventQueryFailed, Message: fmt.Sprintf("Query %s of a log list reads %s.", q.Name, m.Source)})
 			}
-			s := loki.TranslateSearch(m.Query)
+			s := loki.TranslateSearchWith(m.Query, loki.Options{Variables: true})
 			if len(s.Blockers) > 0 {
 				return manual(s.Blockers...)
 			}
@@ -112,14 +112,14 @@ func TranslateEvents(p ir.Panel) prometheus.PanelResult {
 			t.Expr, t.Datasource = s.Query, "loki"
 		case m.Source == lang.SourceLogs:
 			m.Window = window
-			r := loki.TranslateMonitor(m)
+			r := loki.TranslateMonitorWith(m, loki.Options{Variables: true})
 			if len(r.Blockers) > 0 {
 				return manual(r.Blockers...)
 			}
 			add(r.Notes...)
 			t.Expr, t.Datasource = r.Query, "loki"
 		default:
-			s := tempo.TranslateSearch(m.Query)
+			s := tempo.TranslateSearchWith(m.Query, tempo.Options{Variables: true})
 			if len(s.Blockers) > 0 {
 				return manual(s.Blockers...)
 			}

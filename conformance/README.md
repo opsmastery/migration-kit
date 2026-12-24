@@ -76,6 +76,8 @@ One YAML file per widget:
 ```yaml
 name: "A span count query value is an instant TraceQL metrics query"
 source:
+  template_variables:  # optional: the dashboard's, as the Datadog API returns them
+    - {name: env, prefix: env}
   widget:            # the widget definition as the Datadog API returns it
     type: query_value
     requests: [...]
