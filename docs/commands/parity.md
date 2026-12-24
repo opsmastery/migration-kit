@@ -68,7 +68,7 @@ What is not proven for Dynatrace:
 
 - The limited rule is on the key's name. It was not checked on a tenant with a OneAgent host: the recorded trial tenant had none. The example above is synthetic.
 - Panel parity against the tenant is not built. The results of the three seeded `timeseries` queries are recorded in `testdata/dynatrace/platform/` and have a pinned reading, so the Dynatrace side can be built on them once DQL translates.
-- Alert parity is unproven. `parity alerts` has no Dynatrace side: a detector's firing history is a query on events, which Dynatrace bills, and it was not captured. No detector is compared.
+- Alert parity is unproven. The source side is recorded and read: the seeded detector's firing history was captured once from `dt.davis.events` (36,201 bytes scanned, `testdata/dynatrace/platform/query_davis_events_detector.json`), and opsmk reads it into firings matched to the detector by its settings object id: one firing, for `region="us-east"`, 2026-12-24 21:20 to 21:36 UTC. The series that made it fire is recorded beside it. The open side does not exist: no rule is translated, so the pair is unproven with the reason "no translated rule yet". The `parity alerts` command itself has no Dynatrace side. It does not query Dynatrace events, which Dynatrace bills by bytes scanned, and it does not take a recorded file.
 - `parity ingest --vendor` reads Datadog or a Prometheus stand-in. It does not read Dynatrace.
 
 Exit code 1 when a check fails. Commit the JSON results under `parity/` in the migration repo, where `opsmk check` reads them. See the [parity guide](../guides/dual-write-and-parity.md).
