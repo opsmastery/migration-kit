@@ -4,7 +4,7 @@ Status: accepted, 2026-12-22. Follows [log-trace-monitors.md](log-trace-monitors
 
 ## Goal
 
-A Datadog dashboard widget whose queries read logs or spans was graded manual (`QUERY_NOT_METRIC`), and a `log_stream` widget was unsupported. With this change the Grafana writer queries them in Loki (LogQL) and Tempo (TraceQL metrics). Perses output keeps them as text panels, because opsmk lints Perses output with `percli` and the Perses Loki and Tempo plugins are not part of that check yet.
+A Datadog dashboard widget whose queries read logs or spans was graded manual (`QUERY_NOT_METRIC`), and a `log_stream` widget was unsupported. With this change the Grafana writer queries them in Loki (LogQL) and Tempo (TraceQL metrics). Perses output queries the log panels in Loki and keeps the span panels as text (added 2026-12-24, see Perses below).
 
 ## Reader
 
@@ -31,7 +31,7 @@ A `log_stream` widget becomes a `logs` panel (a new IR panel type) with one log 
 
 ## Translation
 
-`prometheus.Options.Events` is a hook for panels that read logs or spans. The Grafana writer sets it to `grafana.TranslateEvents`; without it such a panel is manual with `EVENT_PANEL_AS_TEXT`. `opsmk translate` translates each dashboard twice when it writes both formats, once per format. The report uses the Perses result (the lower grade) when Perses is written, and Grafana's otherwise.
+`prometheus.Options.Events` is a hook for panels that read logs or spans. `events.Translate` (`internal/target/events`) does the work for both writers, with the windows each one fills in: the Grafana writer sets the hook to `grafana.TranslateEvents`, Perses to `perses.TranslateEvents`. Without a hook such a panel is manual with `EVENT_PANEL_AS_TEXT`. `opsmk translate` translates each dashboard twice when it writes both formats, once per format. The report uses the Perses result (the lower grade) when Perses is written, and Grafana's otherwise.
 
 | Panel | Logs | Spans |
 |---|---|---|
@@ -48,15 +48,30 @@ Monitors do not take template variables: `loki.TranslateSearch`, `loki.Translate
 
 Grafana targets use the data source variables `loki_datasource` and `tempo_datasource`, added after `datasource` only when a panel uses them. Loki targets set `expr` and `queryType` (`range` or `instant`). Tempo targets set `queryType: traceql`, `query` and `metricsQueryType` (`range` or `instant`).
 
+## Perses
+
+Perses v0.55.1 pins the plugins Loki 0.7.1 (`LokiTimeSeriesQuery`, `LokiLogQuery`), LogsTable 0.4.1 and Tempo 0.60.1. The Tempo plugin has only `TempoTraceQuery`, a trace search, and no TraceQL metrics query, so a span panel is manual in Perses with `SPAN_PANEL_UNSUPPORTED`, and the note says to write the dashboard for Grafana.
+
+| Panel | Perses |
+|---|---|
+| timeseries | `TimeSeriesChart` with `LokiTimeSeriesQuery`, window `[1m]` (`EVENT_PANEL_INTERVAL`) |
+| stat | `StatChart` with `LokiTimeSeriesQuery`, window `[${__range_ms}ms]`, calculation `last` (`EVENT_PANEL_WHOLE_RANGE`) |
+| toplist, table | `BarChart` (calculation `last`) or `Table`, same window |
+| logs | `LogsTable` with `LokiLogQuery` |
+
+The windows are what Perses fills in for every plugin. A dashboard gives each plugin `__range`, `__range_s` and `__range_ms`; `$__interval` and `$__rate_interval` are Prometheus plugin variables, and Loki would refuse them as written. `__range` is human readable ("6 hours") and `__range_s` can have decimals, which LogQL durations refuse, so the range window is `${__range_ms}ms`. With no per-step interval, a time series counts a fixed minute at each point. A stat panel's query covers the whole range at every point, so its calculation is `last`, not `mean`. Template variables are written as `${name:regex}`, which Perses fills in the same way as Grafana.
+
+`scripts/lint-dashboards.sh` pins the Loki and LogsTable archives with their checksums, so `make dashboards-lint` checks these panels. Tempo is not pinned, since no Perses panel uses it.
+
 ## Checks
 
-- Conformance cases in `conformance/datadog-dashboard-events/`: widget in, targets, grade and note codes out, plus the Perses path staying text.
+- Conformance cases in `conformance/datadog-dashboard-events/`: widget in, targets, grade and note codes out. Each case also checks the Perses path: a log panel has the Grafana LogQL with Perses's windows and a Loki query plugin, and a span panel is manual with `SPAN_PANEL_UNSUPPORTED`.
 - `TestDashboardCorpusGrafana` pins the corpus written for Grafana only.
-- When the cases were written, every target query in them, and every Loki and Tempo query of the corpus written for Grafana, was accepted by the lab's Loki 3.7.11 (`/loki/api/v1/query`, `/loki/api/v1/query_range`) and Tempo 2.10.10 (`/api/metrics/query`, `/api/metrics/query_range`), with `$__auto` and `$__range` filled in. On 2026-12-24 the template variable cases were checked the same way with `${name:regex}` filled in as Grafana would for All (`.*`) and for two values (`(web|api)`): all accepted. A selector with only `service_name=~".*"` was refused (HTTP 400), which is why the `.+` matcher is added. The panel JSON was not loaded into a Grafana instance.
+- When the cases were written, every target query in them, and every Loki and Tempo query of the corpus written for Grafana, was accepted by the lab's Loki 3.7.11 (`/loki/api/v1/query`, `/loki/api/v1/query_range`) and Tempo 2.10.10 (`/api/metrics/query`, `/api/metrics/query_range`), with `$__auto` and `$__range` filled in. On 2026-12-24 the template variable cases were checked the same way with `${name:regex}` filled in as Grafana would for All (`.*`) and for two values (`(web|api)`): all accepted. A selector with only `service_name=~".*"` was refused (HTTP 400), which is why the `.+` matcher is added. The panel JSON was not loaded into a Grafana instance. On 2026-12-24 the Perses output of every case and of the corpus passed `percli lint` with the Loki and LogsTable plugins, a Loki query with a field the schema does not allow failed it, and the lab's Loki accepted every Perses LogQL query with `${__range_ms}` filled in as 3600000. The Perses dashboards were not loaded into a Perses server.
 
 ## Not covered
 
-- Perses Loki and Tempo panels.
+- Span panels in Perses (no TraceQL metrics query plugin in Perses v0.55.1).
 - Template variables in a quoted phrase, inside a value, or in a comparison.
 - Formulas over log or span queries, and Datadog's `group_by` limit and sort (Grafana's bar gauge shows 10).
 - Span lists (`list_stream` over spans) and APM widgets (`trace_service`).

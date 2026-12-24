@@ -221,7 +221,10 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 	var dashOut []Dashboard
 	files := map[string]string{}
 	for _, a := range dashboards {
-		tr, err := prometheus.TranslateDashboard(a, popts)
+		// Perses queries log panels in Loki; span panels stay text.
+		ppopts := popts
+		ppopts.Events = perses.TranslateEvents
+		tr, err := prometheus.TranslateDashboard(a, ppopts)
 		if err != nil {
 			return Output{}, fmt.Errorf("translate: %w", err)
 		}
@@ -235,8 +238,9 @@ func Run(snap ir.Snapshot, opts Options) (Output, error) {
 		d := Dashboard{Asset: tr.Asset}
 		var written []string
 		// Grafana queries log and span panels in Loki and Tempo; Perses
-		// keeps them as text. The report's asset is the Perses one when
-		// Perses is written (its grade is the lower), else Grafana's.
+		// queries log panels and keeps span panels as text. The report's
+		// asset is the Perses one when Perses is written (its grade is the
+		// lower), else Grafana's.
 		gtr := tr
 		if writeGrafana {
 			gopts := popts
