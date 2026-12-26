@@ -305,6 +305,18 @@ type Snapshot struct {
 	// warns that it cannot follow dependencies for them.
 	DependenciesRecorded bool    `json:"dependenciesRecorded,omitempty"`
 	Assets               []Asset `json:"assets"`
+	// LeftOut counts what the reader saw on the source and did not
+	// extract, with the reason, so a later command can report it without
+	// reading the source again. Sorted by What.
+	LeftOut []LeftOut `json:"leftOut,omitempty"`
+}
+
+// LeftOut is a group of source objects a reader counted and did not
+// extract.
+type LeftOut struct {
+	What   string `json:"what"`
+	Count  int    `json:"count"`
+	Reason string `json:"reason"`
 }
 
 // Validate checks the version, vendor and that asset ids are unique.

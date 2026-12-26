@@ -4,7 +4,7 @@ Move the assets locked inside an observability vendor (dashboards, monitors and 
 
 `opsmk` is vendor-neutral. It converts to Prometheus alerting rules, Perses or Grafana dashboards and OpenSLO, not to any one paid platform.
 
-> **Status: release candidate (`v0.1.0-rc.4`).** Datadog monitors, dashboards and metric SLOs are extracted and translated into graded Prometheus alerting rules, Loki rules for log monitors, Perses or Grafana dashboards and OpenSLO, with a fidelity report. The parity commands, the dual-write Collector config and the offline CI check are built. All of it has been tested on a lab Datadog account, not yet on a production estate. Datadog is the only source that translates today. Dynatrace can be extracted and pruned, nothing more yet. See [known limitations](docs/limitations.md) before you rely on a result.
+> **Status: release candidate (`v0.1.0-rc.4`).** Datadog monitors, dashboards and metric SLOs are extracted and translated into graded Prometheus alerting rules, Loki rules for log monitors, Perses or Grafana dashboards and OpenSLO, with a fidelity report. The parity commands, the dual-write Collector config and the offline CI check are built. All of it has been tested on a lab Datadog account, not yet on a production estate. Datadog is the only source that translates today. Dynatrace can be extracted, assessed and pruned; nothing is translated yet. See [known limitations](docs/limitations.md) before you rely on a result.
 
 ## How it works
 
@@ -18,7 +18,7 @@ Move the assets locked inside an observability vendor (dashboards, monitors and 
 
 | | Sources | Targets |
 |---|---|---|
-| Today | Datadog. Dynatrace: extract only (platform APIs, nothing translated yet) | Prometheus rules, Loki rules (log monitors, LogQL), Perses, Grafana JSON, OpenSLO, OpenTelemetry Collector config; TraceQL for trace-analytics monitors, in the report notes; Loki and Tempo panels for log and span widgets (Grafana) |
+| Today | Datadog. Dynatrace: extract, assess and prune (platform APIs, nothing translated yet) | Prometheus rules, Loki rules (log monitors, LogQL), Perses, Grafana JSON, OpenSLO, OpenTelemetry Collector config; TraceQL for trace-analytics monitors, in the report notes; Loki and Tempo panels for log and span widgets (Grafana) |
 | Next | Dynatrace translation, Grafana, New Relic, Splunk, Prometheus-compatible stores | Alertmanager routes |
 
 Milestones are in [docs/PLAN.md](docs/PLAN.md).

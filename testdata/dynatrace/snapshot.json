@@ -396,5 +396,17 @@
         }
       }
     }
+  ],
+  "leftOut": [
+    {
+      "what": "other documents",
+      "count": 0,
+      "reason": "neither a Dashboard nor a Notebook"
+    },
+    {
+      "what": "ready-made documents",
+      "count": 4,
+      "reason": "a Dynatrace app shipped them, they are not the tenant's own"
+    }
   ]
 }

@@ -132,3 +132,161 @@ func TestSLOsOnly(t *testing.T) {
 		t.Errorf("effort = %+v", a.Effort)
 	}
 }
+
+func loadDynatrace(t *testing.T) ir.Snapshot {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join("..", "..", "testdata", "dynatrace", "snapshot.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s ir.Snapshot
+	if err := json.Unmarshal(data, &s); err != nil {
+		t.Fatal(err)
+	}
+	return s
+}
+
+// OMK-DT-5's gate: assess runs on the recorded Dynatrace snapshot. Nothing
+// is translated, so the grades are the reader's: every asset manual.
+func TestDynatraceSnapshot(t *testing.T) {
+	a, err := Run(loadDynatrace(t), Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.Assets != 4 || a.GradesFrom != "snapshot" || a.AutoShare != 0 || a.Notebooks != 1 || len(a.Kinds) != 3 {
+		t.Fatalf("assessment = %+v", a)
+	}
+	for i, want := range []KindSummary{
+		{Kind: ir.KindMonitor, Grades: Grades{Total: 1, Manual: 1}},
+		{Kind: ir.KindDashboard, Grades: Grades{Total: 2, Manual: 2}},
+		{Kind: ir.KindSLO, Grades: Grades{Total: 1, Manual: 1}},
+	} {
+		if a.Kinds[i] != want {
+			t.Errorf("kind %d = %+v, want %+v", i, a.Kinds[i], want)
+		}
+	}
+	if a.Panels != (Grades{Total: 3, Manual: 3}) {
+		t.Errorf("panels = %+v", a.Panels)
+	}
+	// Ready-made documents are counted apart, never as assets.
+	var readyMade int
+	for _, l := range a.LeftOut {
+		if l.What == "ready-made documents" {
+			readyMade = l.Count
+		}
+	}
+	if !a.LeftOutRecorded || readyMade != 4 {
+		t.Errorf("left out = %+v (recorded %v)", a.LeftOut, a.LeftOutRecorded)
+	}
+	if strings.Join(a.NotRead, "; ") != "classic dashboards; metric events; classic SLOs; Managed clusters" {
+		t.Errorf("not read = %v", a.NotRead)
+	}
+	if len(a.ParityLimited) != 0 {
+		t.Errorf("parity limited = %+v: the seeded estate reads no OneAgent key", a.ParityLimited)
+	}
+	if a.EffortHours != 3.5 {
+		t.Errorf("effort = %v", a.EffortHours)
+	}
+	var b bytes.Buffer
+	if err := a.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range []string{
+		"Estate: 4 dynatrace assets",
+		"Notebooks among the dashboards: 1.",
+		"Translated automatically: none.",
+		"Left out: 4 ready-made documents",
+		"Not read: classic dashboards, metric events, classic SLOs, Managed clusters.",
+		"Parity: no asset reads a key a OneAgent produces",
+	} {
+		if !strings.Contains(b.String(), s) {
+			t.Errorf("text lacks %q:\n%s", s, b.String())
+		}
+	}
+	if strings.Contains(b.String(), "Metric names:") {
+		t.Errorf("text reports metric mappings for a source that is not translated:\n%s", b.String())
+	}
+}
+
+// An asset that reads a key a OneAgent produces is listed as parity
+// limited. Synthetic: the recorded tenant had no OneAgent host, so the
+// rule is tested on key names.
+func TestDynatraceParityLimited(t *testing.T) {
+	snap := loadDynatrace(t)
+	snap.Assets = append(snap.Assets, ir.Asset{
+		ID: "dynatrace-dashboard-synthetic-oneagent", Kind: ir.KindDashboard, Title: "Hosts (synthetic)",
+		Origin: ir.Origin{Vendor: "dynatrace", ID: "synthetic-oneagent"}, Grade: ir.GradeManual,
+		Panels: []ir.Panel{{Title: "CPU", Type: ir.PanelTimeseries, Queries: []ir.PanelQuery{
+			{Name: "a", Query: ir.Query{Language: "dql", Text: "timeseries avg(dt.host.cpu.usage)",
+				Reads: &ir.Reads{Metrics: []ir.MetricRead{{Key: "dt.host.cpu.usage"}}}}},
+			{Name: "b", Query: ir.Query{Language: "dynatrace-selector", Text: "builtin:host.mem.usage:avg",
+				Reads: &ir.Reads{Metrics: []ir.MetricRead{{Key: "builtin:host.mem.usage"}}}}},
+			{Name: "c", Query: ir.Query{Language: "dql", Text: "timeseries sum(app.requests)",
+				Reads: &ir.Reads{Metrics: []ir.MetricRead{{Key: "app.requests"}}}}},
+		}}},
+	})
+	a, err := Run(snap, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.ParityLimited) != 1 || a.ParityLimited[0].AssetID != "dynatrace-dashboard-synthetic-oneagent" ||
+		strings.Join(a.ParityLimited[0].Keys, " ") != "builtin:host.mem.usage dt.host.cpu.usage" {
+		t.Fatalf("parity limited = %+v", a.ParityLimited)
+	}
+	var b bytes.Buffer
+	if err := a.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(b.String(), `Parity limited: 1 asset(s)`) || !strings.Contains(b.String(), `dashboard "Hosts (synthetic)": builtin:host.mem.usage, dt.host.cpu.usage`) {
+		t.Errorf("text:\n%s", b.String())
+	}
+}
+
+// OMK-DT-5's gate: an asset with no usage row is never retired. Only the
+// Dashboard has a row here; the detector, the SLO and the Notebook have
+// none, and stay however far the reference date moves.
+func TestDynatraceNoUsageRowNeverRetired(t *testing.T) {
+	snap := loadDynatrace(t)
+	usage, err := prune.ReadUsage(strings.NewReader(
+		"kind,id,last_used,source\ndashboard,00000000-0000-4000-8000-000000000002,2026-12-20T03:46:09Z,dynatrace:query-log-view\n"), "dynatrace")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := Run(snap, Options{Usage: usage, Now: time.Date(2036, 1, 1, 0, 0, 0, 0, time.UTC)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Retire) != 1 || a.Retire[0].AssetID != "dynatrace-dashboard-00000000-0000-4000-8000-000000000002" {
+		t.Fatalf("retire = %+v", a.Retire)
+	}
+	// With no rows at all, nothing is retired.
+	empty, err := prune.ReadUsage(strings.NewReader("kind,id,last_used,source\n"), "dynatrace")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err = Run(snap, Options{Usage: empty, Now: time.Date(2036, 1, 1, 0, 0, 0, 0, time.UTC)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(a.Retire) != 0 {
+		t.Errorf("retired with no usage row: %+v", a.Retire)
+	}
+}
+
+// A snapshot written before the reader counted what it left out says so,
+// instead of reading as "nothing was left out".
+func TestDynatraceLeftOutNotRecorded(t *testing.T) {
+	snap := loadDynatrace(t)
+	snap.LeftOut = nil
+	a, err := Run(snap, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var b bytes.Buffer
+	if err := a.WriteText(&b); err != nil {
+		t.Fatal(err)
+	}
+	if a.LeftOutRecorded || !strings.Contains(b.String(), "Left out: not recorded in this snapshot.") {
+		t.Errorf("recorded %v:\n%s", a.LeftOutRecorded, b.String())
+	}
+}
