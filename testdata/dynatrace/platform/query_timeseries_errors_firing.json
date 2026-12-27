@@ -1,0 +1,140 @@
+{
+  "state": "SUCCEEDED",
+  "progress": 100,
+  "result": {
+    "records": [
+      {
+        "timeframe": {
+          "start": "2026-12-24T21:00:00.000000000Z",
+          "end": "2026-12-24T22:00:00.000000000Z"
+        },
+        "interval": "60000000000",
+        "region": "us-east",
+        "sum(tvt.seed.checkout.errors)": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          5000.0,
+          5000.0,
+          5000.0,
+          5000.0,
+          5000.0,
+          5000.0,
+          5000.0,
+          5000.0,
+          5000.0,
+          5000.0,
+          5000.0,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ]
+      }
+    ],
+    "types": [
+      {
+        "indexRange": [
+          0,
+          0
+        ],
+        "mappings": {
+          "timeframe": {
+            "type": "timeframe"
+          },
+          "interval": {
+            "type": "duration"
+          },
+          "region": {
+            "type": "string"
+          },
+          "sum(tvt.seed.checkout.errors)": {
+            "type": "array",
+            "types": [
+              {
+                "indexRange": [
+                  0,
+                  59
+                ],
+                "mappings": {
+                  "element": {
+                    "type": "double"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "grail": {
+        "analysisTimeframe": {
+          "end": "2026-12-24T22:00:00.000000000Z",
+          "start": "2026-12-24T21:00:00.000000000Z"
+        },
+        "canonicalQuery": "timeseries from:\"2026-12-24T21:00:00Z\", to:\"2026-12-24T22:00:00Z\", by:{region}, interval:1m, sum(tvt.seed.checkout.errors)",
+        "dqlVersion": "V1_0",
+        "executionTimeMilliseconds": 22,
+        "locale": "und",
+        "notifications": [],
+        "query": "timeseries sum(tvt.seed.checkout.errors), by: {region}, from:\"2026-12-24T21:00:00Z\", to:\"2026-12-24T22:00:00Z\", interval:1m",
+        "queryId": "00000000-0000-4000-8000-000000000202",
+        "sampled": false,
+        "scannedBytes": 0,
+        "scannedDataPoints": 11,
+        "scannedRecords": 0,
+        "timezone": "Z"
+      },
+      "metrics": [
+        {
+          "aggregation": "sum",
+          "fieldName": "sum(tvt.seed.checkout.errors)",
+          "metric.key": "tvt.seed.checkout.errors"
+        }
+      ]
+    }
+  }
+}
