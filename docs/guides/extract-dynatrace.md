@@ -53,7 +53,7 @@ A request that fails, or a document in the list whose content cannot be read, fa
 
 ## Every asset is manual, for now
 
-opsmk does not read or translate DQL yet. Every Dynatrace asset is graded manual with the note `DQL_NOT_TRANSLATED`, and `opsmk translate` and `opsmk assess` stop on a Dynatrace snapshot. What the snapshot is good for today:
+opsmk does not read or translate DQL yet. Every Dynatrace asset is graded manual with the note `DQL_NOT_TRANSLATED`, and `opsmk translate` stops on a Dynatrace snapshot. `opsmk assess` sizes it from those grades ([assess](../commands/assess.md#dynatrace)), and `opsmk parity panels` says which panel queries parity can never compare ([parity](../commands/parity.md#dynatrace)). What the snapshot is good for today:
 
 - An inventory of the tenant's own detectors, SLOs, Dashboards and Notebooks, with their queries.
 - What each query reads. Every query carries `reads`: the metric keys, the dimensions it splits by and filters on, and the tables (`logs`, `spans` and so on), plus its signal when it reads exactly one. This is the reading Telemetry Value Tracker's DQL extractor gives, so `tvt` and `opsmk` agree on what a query touches. It is a list of names, not the query's meaning. A query the extractor does not fully understand is marked `assumed` and the asset gets the note `QUERY_READ_ASSUMED`: the names listed are then a lower bound.

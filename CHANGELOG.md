@@ -9,6 +9,16 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Log panels in Perses: dashboard widgets that read logs are written as `LokiTimeSeriesQuery` panels, and `log_stream` widgets as `LogsTable` panels with `LokiLogQuery`, instead of text. Span panels stay text in Perses with `SPAN_PANEL_UNSUPPORTED`: the Perses Tempo plugin has no TraceQL metrics query. `make dashboards-lint` pins the Loki 0.7.1 and LogsTable 0.4.1 plugins. On the dashboard corpus written for Perses (the default), 157 panels are approximate and 17 manual, up from 154 and down from 20.
 
 - Template variables in dashboard log and span searches, for Grafana: `$env` and `env:$env.value` become a regex match on Grafana's `${env:regex}` in LogQL and TraceQL, with a `TEMPLATE_VARIABLE` note, instead of a manual panel. A variable in a quoted phrase, inside a value or in a comparison, one the dashboard does not define, and a bare one without a tag prefix stay manual with `EVENT_TEMPLATE_VARIABLE`, which now says why. 6 more conformance cases in `conformance/datadog-dashboard-events/`. Log and trace monitors keep a `$` literal.
+- `opsmk assess` sizes a Dynatrace snapshot (OMK-DT-5). Nothing is translated, so it counts the grades in the snapshot (all manual) by kind and by panel, says how many dashboards are Notebooks, counts ready-made documents apart, names what the reader never reads (classic dashboards, metric events, classic SLOs, Managed clusters), and lists the assets whose parity is limited. With `--usage`, only a Dashboard with a row can be retired. Before, assess refused a Dynatrace snapshot.
+- Parity status `limited`, for a Dynatrace query that reads a metric key under `dt.` or `builtin:`. A OneAgent or the platform produces those keys and a dual-write gateway does not carry them, so parity can never compare them. `limited` is never a pass. The rule is on the key's name and was not checked on a tenant with a OneAgent host.
+- `opsmk parity panels` on a Dynatrace snapshot: no request is sent and `--open` is not needed. Each panel query is limited or unproven, with the reason.
+- `opsmk extract --source dynatrace` writes what it counted and left out into the snapshot (`leftOut`: ready-made documents and other documents). An older opsmk refuses a snapshot that holds the new field.
+- Recorded results of the three seeded Dynatrace `timeseries` queries over a fixed window (`testdata/dynatrace/platform/query_timeseries_*.json`, 0 bytes scanned), with a decoder that pins how they read. opsmk still sends no DQL of its own.
+- The source side of Dynatrace alert parity, from a recorded result: a decoder for a DQL read of `dt.davis.events`, and the firings of a detector matched by its settings object id and grouped by the dimensions its query splits by. The seeded detector's firing history is recorded (`testdata/dynatrace/platform/query_davis_events_detector.json`, one billed query, 36,201 bytes scanned) with the series that made it fire. The pair stays unproven: no rule is translated, and `opsmk parity alerts` has no Dynatrace side.
+
+### Changed
+
+- An overall parity status is `unproven` when a check holds a status opsmk does not know. Before, such a check was skipped.
 
 ## [0.1.0-rc.4] - 2026-12-23
 
