@@ -252,7 +252,9 @@ func checkPersesEvents(t *testing.T, c dashEventCase, a ir.Asset, g prometheus.P
 	if r.Grade != g.Grade || len(r.Targets) != len(g.Targets) {
 		t.Fatalf("perses: grade %s, %d targets; want %s, %d", r.Grade, len(r.Targets), g.Grade, len(g.Targets))
 	}
-	windows := strings.NewReplacer("[$__auto]", "[1m]", "[$__range]", "[${__range_ms}ms]")
+	// Perses's windows, and its own variable form: ${name} where Grafana
+	// has ${name:regex} (see perses_variable_fill_test.go).
+	windows := strings.NewReplacer("[$__auto]", "[1m]", "[$__range]", "[${__range_ms}ms]", ":regex}", "}")
 	for i, tg := range r.Targets {
 		if want := windows.Replace(g.Targets[i].Expr); tg.Expr != want || tg.Datasource != "loki" {
 			t.Errorf("perses target %d: %s %s, want loki %s", i, tg.Datasource, tg.Expr, want)

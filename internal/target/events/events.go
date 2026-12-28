@@ -45,6 +45,9 @@ type Options struct {
 	Range string
 	// Spans is true when the writer can show TraceQL metrics queries.
 	Spans bool
+	// Filler is the tool that fills template variables in a LogQL query:
+	// it decides the form the variable is written in.
+	Filler loki.Filler
 }
 
 // Translate translates a panel whose queries read logs (to LogQL) or spans
@@ -124,7 +127,7 @@ func Translate(p ir.Panel, o Options) prometheus.PanelResult {
 			if m.Source != lang.SourceLogs {
 				return manual(ir.Note{Code: NoteEventQueryFailed, Message: fmt.Sprintf("Query %s of a log list reads %s.", q.Name, m.Source)})
 			}
-			s := loki.TranslateSearchWith(m.Query, loki.Options{Variables: true})
+			s := loki.TranslateSearchWith(m.Query, loki.Options{Variables: true, Filler: o.Filler})
 			if len(s.Blockers) > 0 {
 				return manual(s.Blockers...)
 			}
@@ -135,7 +138,7 @@ func Translate(p ir.Panel, o Options) prometheus.PanelResult {
 			t.Expr, t.Datasource = s.Query, "loki"
 		case m.Source == lang.SourceLogs:
 			m.Window = window
-			r := loki.TranslateMonitorWith(m, loki.Options{Variables: true})
+			r := loki.TranslateMonitorWith(m, loki.Options{Variables: true, Filler: o.Filler})
 			if len(r.Blockers) > 0 {
 				return manual(r.Blockers...)
 			}
