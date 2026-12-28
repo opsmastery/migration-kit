@@ -52,7 +52,7 @@ The list endpoint has no widgets, so the reader fetches `GET /api/v1/dashboard/{
 | `log_stream` | logs | one log search; see [dashboard-log-span-panels.md](dashboard-log-span-panels.md) |
 | anything else (`trace_service`, `hostmap`, `iframe`, `image`, `slo`, `alert_graph`, `funnel`, ...) | unsupported | none; manual placeholder with the widget type |
 
-Queries with `data_source` `logs` or `spans` are written in monitor syntax and graded approximate; only the Grafana writer translates them (to LogQL and TraceQL), and other formats keep the panel as text. See [dashboard-log-span-panels.md](dashboard-log-span-panels.md). Other data sources (rum, events) are kept with their signal and graded manual.
+Queries with `data_source` `logs` or `spans` are written in monitor syntax and graded approximate; the Grafana writer translates them to LogQL and TraceQL metrics, and the Perses writer translates the log queries to LogQL and keeps span panels as text. See [dashboard-log-span-panels.md](dashboard-log-span-panels.md). Other data sources (rum, events) are kept with their signal and graded manual.
 
 Template variables: a bare `$env` in a scope becomes `env:$env`, using the variable's `prefix`. A variable without a prefix makes the query manual.
 

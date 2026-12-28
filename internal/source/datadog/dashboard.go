@@ -618,8 +618,11 @@ func (b *panelBuilder) addEventQuery(p *ir.Panel, name, source, text string, ev 
 		p.Notes = append(p.Notes, ir.Note{Code: noteEventVariable, Message: fmt.Sprintf("Query %s searches with a template variable that is not carried into LogQL or TraceQL: %s.", name, why)})
 		return false
 	}
-	target := map[string]string{"logs": "LogQL (Loki)", "spans": "TraceQL (Tempo)"}[source]
-	p.Notes = append(p.Notes, ir.Note{Code: noteEventQuery, Message: fmt.Sprintf("Query %s reads %s. The Grafana writer translates it to %s; other formats keep the panel as text.", name, source, target)})
+	target := map[string]string{
+		"logs":  "The Grafana and Perses writers translate it to LogQL (Loki).",
+		"spans": "The Grafana writer translates it to TraceQL (Tempo); Perses keeps the panel as text.",
+	}[source]
+	p.Notes = append(p.Notes, ir.Note{Code: noteEventQuery, Message: fmt.Sprintf("Query %s reads %s. %s", name, source, target)})
 	return true
 }
 
