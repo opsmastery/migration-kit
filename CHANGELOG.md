@@ -18,6 +18,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ### Changed
 
 - An overall parity status is `unproven` when a check holds a status opsmk does not know. Before, such a check was skipped.
+- `github.com/opsmastery/tvt` is pinned to the release tag `v0.2.0-rc2`, not to a commit of tvt's main (OMK-REL-7). The two imported packages, `pkg/parse/dql` and `pkg/parse/dtselector`, are the same at the tag as at the commit, so nothing opsmk reads or writes changes.
 
 ## [0.1.0-rc.4] - 2026-12-23
 
