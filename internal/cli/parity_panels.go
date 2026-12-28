@@ -20,6 +20,7 @@ import (
 	"github.com/opsmastery/migration-kit/internal/mapping"
 	"github.com/opsmastery/migration-kit/internal/parity"
 	"github.com/opsmastery/migration-kit/internal/parity/backend"
+	"github.com/opsmastery/migration-kit/internal/source/dynatrace"
 	"github.com/opsmastery/migration-kit/internal/target/prometheus"
 )
 
@@ -46,7 +47,14 @@ open backend through --open.
 A panel passes when the median relative difference of its compared points is
 under 5%. Below 90% coverage it is unproven; when more than 10% of the Datadog
 series have no partner it fails. Template variables take their dashboard
-default on both sides (or match everything).`,
+default on both sides (or match everything).
+
+On a Dynatrace snapshot nothing is queried and --open is not needed: opsmk
+does not translate DQL yet, so there is no open-side query to compare. A
+panel query that reads a key a OneAgent or the platform produces (dt.* or
+builtin:*) is reported as limited: a dual-write gateway does not carry those
+keys, so parity can never compare it. Every other panel query is unproven.
+Neither is a pass.`,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt)
@@ -68,19 +76,20 @@ default on both sides (or match everything).`,
 	fl.DurationVar(&f.step, "step", time.Minute, "comparison step")
 	fl.DurationVar(&f.sampleIntv, "sample-interval", time.Minute, "how often the backend receives each series (scrape or OTLP export interval); counter reads cover at least 4")
 	fl.StringVar(&f.jsonOut, "json", "", "also write the result as JSON to this file")
-	_ = cmd.MarkFlagRequired("open")
 	return cmd
 }
 
 // PanelReport is one panel target's comparison.
 type PanelReport struct {
-	Dashboard string             `json:"dashboard"`
-	Panel     string             `json:"panel"`
-	Ref       string             `json:"ref"`
-	Datadog   string             `json:"datadogQuery"`
-	PromQL    string             `json:"promql"`
-	Result    parity.PanelResult `json:"result"`
-	Error     string             `json:"error,omitempty"`
+	Dashboard string `json:"dashboard"`
+	Panel     string `json:"panel"`
+	Ref       string `json:"ref"`
+	Datadog   string `json:"datadogQuery"`
+	// DQL is the Dynatrace query of the panel, on a Dynatrace snapshot.
+	DQL    string             `json:"dql,omitempty"`
+	PromQL string             `json:"promql"`
+	Result parity.PanelResult `json:"result"`
+	Error  string             `json:"error,omitempty"`
 	// SmoothedOver is the range the Datadog side was averaged over to
 	// match a widened counter read (COUNTER_RANGE_WIDENED), when it was.
 	SmoothedOver string `json:"datadogSmoothedOver,omitempty"`
@@ -195,6 +204,12 @@ func panelsRun(ctx context.Context, f panelsFlags, out io.Writer, getenv func(st
 	snap, err := readSnapshot(f.input)
 	if err != nil {
 		return err
+	}
+	if snap.Vendor == dynatrace.Vendor {
+		return dynatracePanels(snap, f, w, out)
+	}
+	if f.open == "" {
+		return errors.New(`required flag(s) "open" not set`)
 	}
 	set, _, err := loadMappings(f.translateFlags)
 	if err != nil {

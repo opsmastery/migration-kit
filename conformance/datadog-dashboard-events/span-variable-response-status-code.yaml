@@ -1,0 +1,19 @@
+name: "A template variable on the HTTP response status code, an integer, is manual"
+source:
+  template_variables:
+    - {name: code, prefix: "@http.response.status_code"}
+  widget:
+    type: timeseries
+    title: Checkout spans by status code
+    requests:
+      - queries:
+          - name: a
+            data_source: spans
+            search: {query: "service:checkout $code"}
+            compute: {aggregation: count}
+expected:
+  grade: manual
+  query: 'trace-analytics("service:checkout @http.response.status_code:$code").rollup("count")'
+  notes: [EVENT_QUERY, SPAN_SEARCH_UNSUPPORTED]
+  note_text:
+    SPAN_SEARCH_UNSUPPORTED: "span.http.response.status_code is not a string attribute"

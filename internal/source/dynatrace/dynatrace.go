@@ -356,6 +356,16 @@ type Document struct {
 // document belongs to the app, not to the customer.
 func (d Document) readyMade() bool { return d.OriginAppID != nil && *d.OriginAppID != "" }
 
+// The groups of documents Extract counts in the snapshot's LeftOut.
+const (
+	LeftOutOtherDocuments = "other documents"
+	LeftOutReadyMade      = "ready-made documents"
+)
+
+// NotRead names what this reader never reads: the classic tier. opsmk
+// assess lists it, so a count is never taken for the whole estate.
+var NotRead = []string{"classic dashboards", "metric events", "classic SLOs", "Managed clusters"}
+
 // Result is what one extraction read.
 type Result struct {
 	Snapshot *ir.Snapshot
@@ -428,6 +438,14 @@ func (c *Client) Extract(ctx context.Context) (*Result, error) {
 			return nil, fmt.Errorf("failed to convert SLO %q: %w", s.Name, err)
 		}
 		res.Snapshot.Assets = append(res.Snapshot.Assets, *asset)
+	}
+	// Recorded in the snapshot so opsmk assess can report them without
+	// reading the tenant again. Both are written even at zero, so a
+	// snapshot with no leftOut is known to predate the count. Sorted by
+	// What.
+	res.Snapshot.LeftOut = []ir.LeftOut{
+		{What: LeftOutOtherDocuments, Count: res.OtherDocuments, Reason: "neither a Dashboard nor a Notebook"},
+		{What: LeftOutReadyMade, Count: res.ReadyMade, Reason: "a Dynatrace app shipped them, they are not the tenant's own"},
 	}
 	return res, nil
 }

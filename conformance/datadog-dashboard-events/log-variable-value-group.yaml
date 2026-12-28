@@ -1,0 +1,20 @@
+name: "A $env.value among the values of a key joins the alternation"
+source:
+  template_variables:
+    - {name: env, prefix: env}
+  widget:
+    type: timeseries
+    title: Errors in env or prod
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "env:($env.value OR prod) status:error"}
+            compute: {aggregation: count}
+expected:
+  grade: approximate
+  query: 'logs("env:($env OR prod) status:error").rollup("count")'
+  targets:
+    - datasource: loki
+      expr: 'sum(count_over_time({service_name=~".+", deployment_environment=~`${env:regex}|prod`} | detected_level="error" [$__auto]))'
+  notes: [EVENT_QUERY, LOG_LABELS_ASSUMED, TEMPLATE_VARIABLE, LOG_STREAM_SELECTOR_ADDED, EVENT_PANEL_INTERVAL]

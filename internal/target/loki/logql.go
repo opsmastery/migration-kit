@@ -64,8 +64,8 @@ var errUnsupported = fmt.Errorf("loki: unsupported")
 // Options change how a search is translated.
 type Options struct {
 	// Variables writes a whole-value dashboard template variable, such as
-	// service:$service, as a Grafana regex-formatted variable. Without it a
-	// $ value is a literal, as it is in a monitor.
+	// service:$service, as a Grafana regex-formatted variable in a backtick
+	// string. Without it a $ value is a literal, as it is in a monitor.
 	Variables bool
 }
 
@@ -121,13 +121,13 @@ func TranslateSearchWith(e lang.SearchExpr, o Options) Search {
 
 func (b *builder) render() string {
 	if !hasPositive(b.stream) {
-		b.stream = append([]matcher{{label: defaultSelectorLabel, op: "=~", value: ".+"}}, b.stream...)
+		b.stream = append([]matcher{{label: defaultSelectorLabel, match: match{op: "=~", lit: quote(".+"), positive: true}}}, b.stream...)
 		b.note(NoteSelectorAdded, "LogQL needs one positive stream matcher; %s=~\".+\" was added, which skips logs without that label.", defaultSelectorLabel)
 	}
 	var s strings.Builder
 	ms := make([]string, len(b.stream))
 	for i, m := range b.stream {
-		ms[i] = m.label + m.op + quote(m.value)
+		ms[i] = m.label + m.op + m.lit
 	}
 	s.WriteString("{" + strings.Join(ms, ", ") + "}")
 	for _, l := range b.lines {
@@ -140,21 +140,24 @@ func (b *builder) render() string {
 }
 
 // matcher is one stream selector matcher, such as service_name="web".
-// variable marks a matcher on a template variable, which can match
-// everything.
 type matcher struct {
-	label, op, value string
-	variable         bool
+	label string
+	match
 }
 
-// hasPositive reports a matcher that selects streams on its own: = with a
-// non-empty value, or =~ on a fixed pattern.
+// match is the operator and the value, as a LogQL string literal, of a
+// key:value term.
+type match struct {
+	op, lit string
+	// positive marks a match that selects streams on its own: = with a
+	// non-empty value, or =~ on a fixed pattern. A template variable never
+	// does, since All (.*) matches an empty value.
+	positive bool
+}
+
 func hasPositive(ms []matcher) bool {
 	for _, m := range ms {
-		if m.variable {
-			continue
-		}
-		if m.op == "=~" || (m.op == "=" && m.value != "") {
+		if m.positive {
 			return true
 		}
 	}
@@ -214,75 +217,78 @@ func (b *builder) term(t lang.SearchTerm, neg bool) error {
 		attr := strings.TrimPrefix(t.Key, "@")
 		field := prometheus.LabelName(attr)
 		b.note(NoteAttributeField, "Attribute @%s is read as the field %s: %s. Logs sent another way need a parser stage such as | json first.", attr, field, structuredMetadataNote)
-		return b.labelFilter(field, t, neg)
+		return b.labelFilter(field, t, neg, false)
 	}
 	if label, ok := streamLabels[t.Key]; ok && t.Op == ":" {
 		b.note(NoteLabelsAssumed, "Datadog %s became the Loki label %s, the name Loki gives the OTLP resource attribute by default; check it against your Loki.", t.Key, label)
-		hasVar := b.variables(t)
-		b.stream = append(b.stream, matcher{label: label, op: b.matchOp(t.Values, neg), value: b.valuesPattern(t.Values), variable: hasVar})
+		m, err := b.match(t, neg, false)
+		if err != nil {
+			return err
+		}
+		b.stream = append(b.stream, matcher{label: label, match: m})
 		return nil
 	}
 	if field, ok := metadataFields[t.Key]; ok {
-		if t.Key == "status" {
-			t.Values = lowerAll(t.Values)
+		// Loki's detected_level is lower case, so status values are lowered.
+		// A template variable is filled in later: its name is kept as it is
+		// and its match ignores case.
+		status := t.Key == "status"
+		if status {
+			t.Values = b.lowerValues(t.Values)
 		}
 		b.note(NoteLabelsAssumed, "Datadog %s became the Loki field %s, which Loki keeps as structured metadata for OTLP logs; check it against your Loki.", t.Key, field)
-		return b.labelFilter(field, t, neg)
+		return b.labelFilter(field, t, neg, status)
 	}
 	field := prometheus.LabelName(t.Key)
 	b.note(NoteTagAssumedField, "Tag %s is assumed to be a stream label or structured metadata field named %s.", t.Key, field)
-	return b.labelFilter(field, t, neg)
+	return b.labelFilter(field, t, neg, false)
 }
 
-func lowerAll(vs []string) []string {
+// lowerValues lowers fixed values. A template variable keeps its name:
+// Grafana looks it up with its letter case.
+func (b *builder) lowerValues(vs []string) []string {
 	out := make([]string, len(vs))
 	for i, v := range vs {
-		out[i] = strings.ToLower(v)
+		out[i] = v
+		if !b.isVariable(v) {
+			out[i] = strings.ToLower(v)
+		}
 	}
 	return out
 }
 
-// variables reports, after noting it, a match term whose values include a
-// template variable.
-func (b *builder) variables(t lang.SearchTerm) bool {
-	if !b.opts.Variables || t.Op != ":" {
-		return false
-	}
-	for _, v := range t.Values {
-		if lang.IsTemplateVariable(v) {
-			b.note(prometheus.NoteTemplateVariable, "Search %s:%s uses a dashboard template variable; it was written as a regex matcher on ${%s:regex}, which Grafana fills in. The variable lists its values from Prometheus.", t.Key, v, v[1:])
-			return true
-		}
-	}
-	return false
-}
-
 func (b *builder) isVariable(v string) bool { return b.opts.Variables && lang.IsTemplateVariable(v) }
 
-func (b *builder) matchOp(vals []string, neg bool) string {
-	regex := len(vals) > 1
+// match writes the operator and value of a key:value term: the literal for
+// one plain value, or an alternation regex with * wildcards as .* (LogQL
+// regex matchers are anchored).
+//
+// A template variable becomes Grafana's ${name:regex} in a backtick string.
+// Grafana's regex format puts one backslash before each regex character of
+// a selected value, and Loki takes \. in a backtick string and refuses it
+// in a double-quoted one. fold makes that match ignore case.
+func (b *builder) match(t lang.SearchTerm, neg, fold bool) (match, error) {
+	vals := t.Values
+	hasVar, regex := false, len(vals) > 1
 	for _, v := range vals {
-		if lang.HasWildcard(v) || b.isVariable(v) {
-			regex = true
-		}
+		hasVar = hasVar || b.isVariable(v)
+		regex = regex || lang.HasWildcard(v)
 	}
+	regex = regex || hasVar
+	var m match
 	switch {
 	case regex && neg:
-		return "!~"
+		m.op = "!~"
 	case regex:
-		return "=~"
+		m.op = "=~"
 	case neg:
-		return "!="
+		m.op = "!="
+	default:
+		m.op = "="
 	}
-	return "="
-}
-
-// valuesPattern is the literal for one plain value, or an alternation
-// regex with * wildcards as .* (LogQL regex matchers are anchored). A
-// template variable becomes Grafana's ${name:regex}.
-func (b *builder) valuesPattern(vals []string) string {
-	if len(vals) == 1 && !lang.HasWildcard(vals[0]) && !b.isVariable(vals[0]) {
-		return vals[0]
+	if !regex {
+		m.lit, m.positive = quote(vals[0]), !neg && vals[0] != ""
+		return m, nil
 	}
 	parts := make([]string, len(vals))
 	for i, v := range vals {
@@ -292,7 +298,35 @@ func (b *builder) valuesPattern(vals []string) string {
 		}
 		parts[i] = wildcardRegex(v)
 	}
-	return strings.Join(parts, "|")
+	pattern := strings.Join(parts, "|")
+	if !hasVar {
+		m.lit, m.positive = quote(pattern), !neg
+		return m, nil
+	}
+	if fold {
+		pattern = "(?i)" + pattern
+	}
+	if strings.Contains(pattern, "`") {
+		return m, b.unsupported(NoteSearchUnsupported, "A value of %s holds a backtick next to a template variable; the variable needs a backtick string, which cannot hold one.", t.Key)
+	}
+	m.lit = "`" + pattern + "`"
+	for _, v := range vals {
+		if !b.isVariable(v) {
+			continue
+		}
+		msg := fmt.Sprintf("Search %s:%s uses a dashboard template variable; it was written as a regex match on ${%s:regex} in a backtick string, which Grafana fills in with the selected values, regex-escaped, or with .* for All.", t.Key, v, v[1:])
+		if neg {
+			msg += fmt.Sprintf(" The match is negated: with All selected it matches nothing, where Datadog's -%s:* matches logs without %s.", t.Key, t.Key)
+		} else {
+			msg += fmt.Sprintf(" With All selected it also matches logs without %s, where Datadog's %s:* matches only logs that have it.", t.Key, t.Key)
+		}
+		msg += " A selected value that holds a backtick breaks the query. The variable lists its values from Prometheus."
+		if fold {
+			msg += " The match ignores case, since Loki's level is lower case and the variable's values need not be."
+		}
+		b.note(prometheus.NoteTemplateVariable, "%s", msg)
+	}
+	return m, nil
 }
 
 func wildcardRegex(v string) string {
@@ -305,11 +339,14 @@ func wildcardRegex(v string) string {
 
 var invert = map[string]string{">": "<=", ">=": "<", "<": ">=", "<=": ">"}
 
-func (b *builder) labelFilter(field string, t lang.SearchTerm, neg bool) error {
+func (b *builder) labelFilter(field string, t lang.SearchTerm, neg, fold bool) error {
 	switch t.Op {
 	case ":":
-		b.variables(t)
-		b.filters = append(b.filters, field+b.matchOp(t.Values, neg)+quote(b.valuesPattern(t.Values)))
+		m, err := b.match(t, neg, fold)
+		if err != nil {
+			return err
+		}
+		b.filters = append(b.filters, field+m.op+m.lit)
 	case ">", ">=", "<", "<=":
 		v, err := b.number(t.Values[0])
 		if err != nil {

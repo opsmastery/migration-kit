@@ -1,0 +1,22 @@
+name: "A host variable is written in a backtick string, so a host name with dots fills in as a valid regex"
+source:
+  template_variables:
+    - {name: host, prefix: host}
+  widget:
+    type: timeseries
+    title: Errors on host
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "$host status:error"}
+            compute: {aggregation: count}
+expected:
+  grade: approximate
+  query: 'logs("host:$host status:error").rollup("count")'
+  targets:
+    - datasource: loki
+      expr: 'sum(count_over_time({service_name=~".+"} | host_name=~`${host:regex}` | detected_level="error" [$__auto]))'
+  notes: [EVENT_QUERY, LOG_LABELS_ASSUMED, TEMPLATE_VARIABLE, LOG_STREAM_SELECTOR_ADDED, EVENT_PANEL_INTERVAL]
+  note_text:
+    TEMPLATE_VARIABLE: "backtick string"

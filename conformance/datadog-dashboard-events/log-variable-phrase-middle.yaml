@@ -1,0 +1,19 @@
+name: "A template variable in the middle of a quoted phrase is manual, and the stored search is the source text"
+source:
+  template_variables:
+    - {name: env, prefix: env}
+  widget:
+    type: timeseries
+    title: Deploys
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "$env \"deploy $env now\""}
+            compute: {aggregation: count}
+expected:
+  grade: manual
+  query: 'logs("$env \"deploy $env now\"").rollup("count")'
+  notes: [EVENT_TEMPLATE_VARIABLE]
+  note_text:
+    EVENT_TEMPLATE_VARIABLE: "quoted phrase"

@@ -2,7 +2,9 @@
 
 Status: implemented with M3. Tier A parts: ingest parity (Step 0), alert parity wiring, panel parity tolerances.
 
-Parity runs during a dual-write window: the gateway Collector sends the same telemetry to the old vendor and to the open backend (ADR 0003). Comparison is pure Go (ADR 0005). Every check returns `pass`, `fail` or `unproven`, with the numbers behind it; `unproven` is never counted as a pass.
+Parity runs during a dual-write window: the gateway Collector sends the same telemetry to the old vendor and to the open backend (ADR 0003). Comparison is pure Go (ADR 0005). Every check returns `pass`, `fail` or `unproven`, with the numbers behind it; `unproven` is never counted as a pass. A fourth result, `limited`, exists for Dynatrace: the query reads a key only a OneAgent or the platform produces (`dt.*`, `builtin:*`), the gateway never carries it, and so no window can ever compare it. `limited` is never a pass, and an overall status is `limited` only when nothing failed and nothing is unproven.
+
+For a Dynatrace detector, old firings come from Davis events (`dt.davis.events`), kept by `dt.settings.schema_id` = `builtin:davis.anomaly-detectors` and `dt.settings.object_id` = the monitor's origin id. An event stored several times counts once in its latest state, an `ACTIVE` event fires to the window's end, and firings are grouped by the dimensions the detector's query splits by. Until a rule is translated the new side is missing, so the result is `unproven` with the old count, never a pass or a fail (`parity.SourceOnly`). Only the reading of a recorded result is built; no command sends the query.
 
 ## Backends
 

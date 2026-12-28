@@ -40,6 +40,11 @@ type dashEventCase struct {
 			Instant    bool   `yaml:"instant"`
 		} `yaml:"targets"`
 		Notes []string `yaml:"notes"`
+		// Query, when set, is the first query as the snapshot stores it: a
+		// search that stays manual keeps the text of the source.
+		Query string `yaml:"query"`
+		// NoteText maps a note code to words its message must hold.
+		NoteText map[string]string `yaml:"note_text"`
 	} `yaml:"expected"`
 }
 
@@ -126,6 +131,20 @@ func checkDashEventCase(t *testing.T, c dashEventCase) {
 	}
 	if !reflect.DeepEqual(codes, c.Expected.Notes) {
 		t.Errorf("notes = %v, want %v", codes, c.Expected.Notes)
+	}
+	if c.Expected.Query != "" {
+		if len(a.Panels[0].Queries) == 0 || a.Panels[0].Queries[0].Query.Text != c.Expected.Query {
+			t.Errorf("stored query:\n got  %+v\n want %s", a.Panels[0].Queries, c.Expected.Query)
+		}
+	}
+	for code, words := range c.Expected.NoteText {
+		found := false
+		for _, n := range r.Notes {
+			found = found || (n.Code == code && strings.Contains(n.Message, words))
+		}
+		if !found {
+			t.Errorf("no %s note holds %q in %v", code, words, r.Notes)
+		}
 	}
 	// Never translated silently: every approximate panel says why.
 	if r.Grade == ir.GradeApproximate && len(r.Notes) == 0 {
