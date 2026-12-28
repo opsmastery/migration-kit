@@ -95,6 +95,16 @@ func TranslateEvents(p ir.Panel) prometheus.PanelResult {
 		if err != nil {
 			return manual(ir.Note{Code: NoteEventQueryFailed, Message: fmt.Sprintf("Query %s could not be parsed: %v", q.Name, err)})
 		}
+		// The reader grades these manual. A snapshot read before it did
+		// can still hold one, and a $ is no field name.
+		for _, g := range m.By {
+			if strings.Contains(g, "$") {
+				return manual(ir.Note{Code: NoteEventQueryFailed, Message: fmt.Sprintf("Query %s groups by %s, which holds a template variable; a variable that picks what to group by is not carried.", q.Name, g)})
+			}
+		}
+		if strings.Contains(m.Measure, "$") {
+			return manual(ir.Note{Code: NoteEventQueryFailed, Message: fmt.Sprintf("Query %s measures %s, which holds a template variable.", q.Name, m.Measure)})
+		}
 		t := prometheus.PanelTarget{Ref: q.Name, Legend: q.Query.Text, Instant: instant}
 		switch {
 		case p.Type == ir.PanelLogs:
