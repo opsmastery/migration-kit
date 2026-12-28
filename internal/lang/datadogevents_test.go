@@ -168,3 +168,54 @@ func TestParseDatadogEventQuery(t *testing.T) {
 		t.Error("monitor without .last() parsed")
 	}
 }
+
+// ScanDatadogSearch says what each word and phrase is, with the text it
+// covers, so a rewrite can leave a phrase, a range or part of a word alone.
+func TestScanDatadogSearch(t *testing.T) {
+	type tok struct {
+		kind SearchTokenKind
+		key  string
+		text string
+	}
+	tests := []struct {
+		in   string
+		want []tok
+	}{
+		{"", nil},
+		{" * ", nil},
+		{`$env status:error`, []tok{{SearchWord, "", "$env"}, {SearchKey, "", "status"}, {SearchValue, "status", "error"}}},
+		{`-$env NOT $svc`, []tok{{SearchWord, "", "$env"}, {SearchWord, "", "$svc"}}},
+		{`"deploy $env now" x`, []tok{{SearchPhrase, "", `"deploy $env now"`}, {SearchWord, "", "x"}}},
+		{`env:($env.value OR "a b" prod)`, []tok{
+			{SearchKey, "", "env"}, {SearchGroupValue, "env", "$env.value"},
+			{SearchQuotedValue, "env", `"a b"`}, {SearchGroupValue, "env", "prod"},
+		}},
+		{`env:"$env"`, []tok{{SearchKey, "", "env"}, {SearchQuotedValue, "env", `"$env"`}}},
+		{`@d:[$lo TO 9]`, []tok{{SearchKey, "", "@d"}, {SearchRangeBound, "@d", "$lo"}, {SearchRangeBound, "@d", "9"}}},
+		{`@d:>=$min`, []tok{{SearchKey, "", "@d"}, {SearchComparisonValue, "@d", "$min"}}},
+		{`service:web-$env ($svc OR service:web)`, []tok{
+			{SearchKey, "", "service"}, {SearchValue, "service", "web-$env"},
+			{SearchWord, "", "$svc"}, {SearchKey, "", "service"}, {SearchValue, "service", "web"},
+		}},
+	}
+	for _, tt := range tests {
+		toks, err := ScanDatadogSearch(tt.in)
+		if err != nil {
+			t.Errorf("%q: %v", tt.in, err)
+			continue
+		}
+		var got []tok
+		for _, k := range toks {
+			got = append(got, tok{k.Kind, k.Key, tt.in[k.Start:k.End]})
+		}
+		if !reflect.DeepEqual(got, tt.want) {
+			t.Errorf("%q:\n got %v\nwant %v", tt.in, got, tt.want)
+		}
+	}
+	// It refuses what ParseDatadogSearch refuses.
+	for _, in := range []string{"service:(web", `"unterminated`, "service:web)"} {
+		if _, err := ScanDatadogSearch(in); err == nil {
+			t.Errorf("%q scanned, want an error", in)
+		}
+	}
+}

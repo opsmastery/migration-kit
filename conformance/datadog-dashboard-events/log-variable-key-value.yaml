@@ -1,0 +1,20 @@
+name: "key:$name without .value is read as the variable's value, as in metric panels"
+source:
+  template_variables:
+    - {name: svc, prefix: service}
+  widget:
+    type: timeseries
+    title: Errors of a service
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "service:$svc status:error"}
+            compute: {aggregation: count}
+expected:
+  grade: approximate
+  query: 'logs("service:$svc status:error").rollup("count")'
+  targets:
+    - datasource: loki
+      expr: 'sum(count_over_time({service_name=~".+", service_name=~`${svc:regex}`} | detected_level="error" [$__auto]))'
+  notes: [EVENT_QUERY, LOG_LABELS_ASSUMED, TEMPLATE_VARIABLE, LOG_STREAM_SELECTOR_ADDED, EVENT_PANEL_INTERVAL]

@@ -1,0 +1,22 @@
+name: "A status variable keeps the case of its name and matches without case"
+source:
+  template_variables:
+    - {name: Level, prefix: status}
+  widget:
+    type: timeseries
+    title: Web logs by level
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "$Level service:web"}
+            compute: {aggregation: count}
+expected:
+  grade: approximate
+  query: 'logs("status:$Level service:web").rollup("count")'
+  targets:
+    - datasource: loki
+      expr: 'sum(count_over_time({service_name="web"} | detected_level=~`(?i)${Level:regex}` [$__auto]))'
+  notes: [EVENT_QUERY, LOG_LABELS_ASSUMED, TEMPLATE_VARIABLE, EVENT_PANEL_INTERVAL]
+  note_text:
+    TEMPLATE_VARIABLE: "${Level:regex}"

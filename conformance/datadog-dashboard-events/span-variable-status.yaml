@@ -1,0 +1,18 @@
+name: "A template variable on span status is manual"
+source:
+  template_variables:
+    - {name: st, prefix: status}
+  widget:
+    type: query_value
+    title: Spans by status
+    requests:
+      - response_format: scalar
+        queries:
+          - name: a
+            data_source: spans
+            search: {query: "service:checkout $st"}
+            compute: {aggregation: count}
+        formulas: [{formula: a}]
+expected:
+  grade: manual
+  notes: [EVENT_QUERY, SPAN_SEARCH_UNSUPPORTED]

@@ -73,3 +73,72 @@ func FuzzTranslateSearch(f *testing.F) {
 		}
 	})
 }
+
+// A $ value is a literal unless the caller asks for template variables,
+// and a variable on a status, a duration or a status code is refused.
+func TestTemplateVariablesOnlyWithOption(t *testing.T) {
+	e, err := lang.ParseDatadogSearch(`service:$svc`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := TranslateSearch(e).Query, `{ resource.service.name = "$svc" }`; got != want {
+		t.Errorf("without variables: %s, want %s", got, want)
+	}
+	if got, want := TranslateSearchWith(e, Options{Variables: true}).Query, "{ resource.service.name =~ `${svc:regex}` }"; got != want {
+		t.Errorf("with variables: %s, want %s", got, want)
+	}
+	for _, q := range []string{`status:$st`, `@duration:$d`, `@http.status_code:$c`, `@http.response.status_code:$c`, `-@http.response.status_code:($c OR 500)`} {
+		e, err := lang.ParseDatadogSearch(q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := TranslateSearchWith(e, Options{Variables: true})
+		if len(s.Blockers) != 1 || s.Blockers[0].Code != NoteSearchUnsupported || !strings.Contains(s.Blockers[0].Message, "is not a string attribute") {
+			t.Errorf("%s: %s, %v; want a blocker", q, s.Query, s.Blockers)
+		}
+	}
+}
+
+func TestTemplateVariableForms(t *testing.T) {
+	number := "A regex matches string attributes only: if span.team is a number on your spans, the panel shows nothing."
+	for _, c := range []struct {
+		search, want string
+		// note holds words the TEMPLATE_VARIABLE note must hold, and lacks
+		// words it must not.
+		note, lacks string
+	}{
+		{`service:$svc`, "{ resource.service.name =~ `${svc:regex}` }", "Search service:$svc uses a dashboard template variable; it was written as a regex match on ${svc:regex} in a backtick string", "is a number"},
+		// A fixed value next to a variable is escaped once.
+		{`service:($svc OR web.api)`, "{ resource.service.name =~ `${svc:regex}|web\\.api` }", "service:$svc", "is a number"},
+		{`resource_name:$r`, "{ name =~ `${r:regex}` }", "resource_name:$r", "is a number"},
+		{`@team:$team`, "{ span.team =~ `${team:regex}` }", number, "negated"},
+		{`team:$team`, "{ span.team =~ `${team:regex}` }", number, "negated"},
+		{`-env:$env`, "{ resource.deployment.environment !~ `${env:regex}` }", "The match is negated: with All selected it matches nothing.", "is a number"},
+	} {
+		e, err := lang.ParseDatadogSearch(c.search)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := TranslateSearchWith(e, Options{Variables: true})
+		if s.Query != c.want {
+			t.Errorf("%s: %s, want %s", c.search, s.Query, c.want)
+		}
+		var notes []string
+		for _, n := range s.Notes {
+			if n.Code == "TEMPLATE_VARIABLE" {
+				notes = append(notes, n.Message)
+			}
+		}
+		if len(notes) != 1 || !strings.Contains(notes[0], c.note) || strings.Contains(notes[0], c.lacks) || strings.Contains(notes[0], "${name:regex}") {
+			t.Errorf("%s: TEMPLATE_VARIABLE notes %q; want one with %q and without %q", c.search, notes, c.note, c.lacks)
+		}
+	}
+	// A fixed value with a backtick cannot share a backtick string.
+	e, err := lang.ParseDatadogSearch("service:($svc OR a`b)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := TranslateSearchWith(e, Options{Variables: true}); len(s.Blockers) != 1 || s.Blockers[0].Code != NoteSearchUnsupported || s.Query != "" {
+		t.Errorf("backtick next to a variable: %+v", s)
+	}
+}

@@ -61,8 +61,34 @@ var metadataFields = map[string]string{
 // errUnsupported stops a translation; the blocker note says why.
 var errUnsupported = fmt.Errorf("loki: unsupported")
 
+// Options change how a search is translated.
+type Options struct {
+	// Variables writes a whole-value dashboard template variable, such as
+	// service:$service, as a Grafana regex-formatted variable in a backtick
+	// string. Without it a $ value is a literal, as it is in a monitor.
+	Variables bool
+	// Filler is the dashboard tool that fills the variable in. It decides
+	// the form: Grafana's ${name:regex}, or ${name} for Perses.
+	Filler Filler
+}
+
+// Filler is a dashboard tool that fills template variables in.
+type Filler int
+
+const (
+	// FillGrafana writes ${name:regex}: Grafana escapes the selected
+	// values and leaves the variable's all value as it is.
+	FillGrafana Filler = iota
+	// FillPerses writes ${name}. Perses applies a format to the all value
+	// too, so ${name:regex} would turn .* into (\.\*) and All would match
+	// nothing. With no format Perses writes one text as it is and several
+	// values as (a|b), and escapes neither.
+	FillPerses
+)
+
 // builder accumulates one LogQL query and its notes.
 type builder struct {
+	opts     Options
 	stream   []matcher // stream selector
 	lines    []string  // line filters
 	filters  []string  // label filter stages
@@ -98,7 +124,12 @@ type Search struct {
 // TranslateSearch translates a parsed Datadog log search to a LogQL log
 // query.
 func TranslateSearch(e lang.SearchExpr) Search {
-	b := &builder{}
+	return TranslateSearchWith(e, Options{})
+}
+
+// TranslateSearchWith is TranslateSearch with options.
+func TranslateSearchWith(e lang.SearchExpr, o Options) Search {
+	b := &builder{opts: o}
 	if err := b.add(e, false); err != nil {
 		return Search{Blockers: b.blockers}
 	}
@@ -107,13 +138,13 @@ func TranslateSearch(e lang.SearchExpr) Search {
 
 func (b *builder) render() string {
 	if !hasPositive(b.stream) {
-		b.stream = append([]matcher{{defaultSelectorLabel, "=~", ".+"}}, b.stream...)
+		b.stream = append([]matcher{{label: defaultSelectorLabel, match: match{op: "=~", lit: quote(".+"), positive: true}}}, b.stream...)
 		b.note(NoteSelectorAdded, "LogQL needs one positive stream matcher; %s=~\".+\" was added, which skips logs without that label.", defaultSelectorLabel)
 	}
 	var s strings.Builder
 	ms := make([]string, len(b.stream))
 	for i, m := range b.stream {
-		ms[i] = m.label + m.op + quote(m.value)
+		ms[i] = m.label + m.op + m.lit
 	}
 	s.WriteString("{" + strings.Join(ms, ", ") + "}")
 	for _, l := range b.lines {
@@ -126,13 +157,24 @@ func (b *builder) render() string {
 }
 
 // matcher is one stream selector matcher, such as service_name="web".
-type matcher struct{ label, op, value string }
+type matcher struct {
+	label string
+	match
+}
 
-// hasPositive reports a matcher that selects streams on its own: = with a
-// non-empty value, or =~.
+// match is the operator and the value, as a LogQL string literal, of a
+// key:value term.
+type match struct {
+	op, lit string
+	// positive marks a match that selects streams on its own: = with a
+	// non-empty value, or =~ on a fixed pattern. A template variable never
+	// does, since All (.*) matches an empty value.
+	positive bool
+}
+
 func hasPositive(ms []matcher) bool {
 	for _, m := range ms {
-		if m.op == "=~" || (m.op == "=" && m.value != "") {
+		if m.positive {
 			return true
 		}
 	}
@@ -192,62 +234,123 @@ func (b *builder) term(t lang.SearchTerm, neg bool) error {
 		attr := strings.TrimPrefix(t.Key, "@")
 		field := prometheus.LabelName(attr)
 		b.note(NoteAttributeField, "Attribute @%s is read as the field %s: %s. Logs sent another way need a parser stage such as | json first.", attr, field, structuredMetadataNote)
-		return b.labelFilter(field, t, neg)
+		return b.labelFilter(field, t, neg, false)
 	}
 	if label, ok := streamLabels[t.Key]; ok && t.Op == ":" {
 		b.note(NoteLabelsAssumed, "Datadog %s became the Loki label %s, the name Loki gives the OTLP resource attribute by default; check it against your Loki.", t.Key, label)
-		b.stream = append(b.stream, matcher{label, matchOp(t.Values, neg), valuesPattern(t.Values)})
+		m, err := b.match(t, neg, false)
+		if err != nil {
+			return err
+		}
+		b.stream = append(b.stream, matcher{label: label, match: m})
 		return nil
 	}
 	if field, ok := metadataFields[t.Key]; ok {
-		if t.Key == "status" {
-			t.Values = lowerAll(t.Values)
+		// Loki's detected_level is lower case, so status values are lowered.
+		// A template variable is filled in later: its name is kept as it is
+		// and its match ignores case.
+		status := t.Key == "status"
+		if status {
+			t.Values = b.lowerValues(t.Values)
 		}
 		b.note(NoteLabelsAssumed, "Datadog %s became the Loki field %s, which Loki keeps as structured metadata for OTLP logs; check it against your Loki.", t.Key, field)
-		return b.labelFilter(field, t, neg)
+		return b.labelFilter(field, t, neg, status)
 	}
 	field := prometheus.LabelName(t.Key)
 	b.note(NoteTagAssumedField, "Tag %s is assumed to be a stream label or structured metadata field named %s.", t.Key, field)
-	return b.labelFilter(field, t, neg)
+	return b.labelFilter(field, t, neg, false)
 }
 
-func lowerAll(vs []string) []string {
+// lowerValues lowers fixed values. A template variable keeps its name:
+// Grafana and Perses look it up with its letter case.
+func (b *builder) lowerValues(vs []string) []string {
 	out := make([]string, len(vs))
 	for i, v := range vs {
-		out[i] = strings.ToLower(v)
+		out[i] = v
+		if !b.isVariable(v) {
+			out[i] = strings.ToLower(v)
+		}
 	}
 	return out
 }
 
-func matchOp(vals []string, neg bool) string {
-	regex := len(vals) > 1
+func (b *builder) isVariable(v string) bool { return b.opts.Variables && lang.IsTemplateVariable(v) }
+
+// match writes the operator and value of a key:value term: the literal for
+// one plain value, or an alternation regex with * wildcards as .* (LogQL
+// regex matchers are anchored).
+//
+// A template variable becomes Grafana's ${name:regex} in a backtick string.
+// Grafana's regex format puts one backslash before each regex character of
+// a selected value, and Loki takes \. in a backtick string and refuses it
+// in a double-quoted one. fold makes that match ignore case. For Perses the
+// variable is ${name}, see FillPerses.
+func (b *builder) match(t lang.SearchTerm, neg, fold bool) (match, error) {
+	vals := t.Values
+	hasVar, regex := false, len(vals) > 1
 	for _, v := range vals {
-		if lang.HasWildcard(v) {
-			regex = true
-		}
+		hasVar = hasVar || b.isVariable(v)
+		regex = regex || lang.HasWildcard(v)
 	}
+	regex = regex || hasVar
+	var m match
 	switch {
 	case regex && neg:
-		return "!~"
+		m.op = "!~"
 	case regex:
-		return "=~"
+		m.op = "=~"
 	case neg:
-		return "!="
+		m.op = "!="
+	default:
+		m.op = "="
 	}
-	return "="
-}
-
-// valuesPattern is the literal for one plain value, or an alternation
-// regex with * wildcards as .* (LogQL regex matchers are anchored).
-func valuesPattern(vals []string) string {
-	if len(vals) == 1 && !lang.HasWildcard(vals[0]) {
-		return vals[0]
+	if !regex {
+		m.lit, m.positive = quote(vals[0]), !neg && vals[0] != ""
+		return m, nil
 	}
 	parts := make([]string, len(vals))
 	for i, v := range vals {
+		if b.isVariable(v) {
+			parts[i] = "${" + v[1:] + ":regex}"
+			if b.opts.Filler == FillPerses {
+				parts[i] = "${" + v[1:] + "}"
+			}
+			continue
+		}
 		parts[i] = wildcardRegex(v)
 	}
-	return strings.Join(parts, "|")
+	pattern := strings.Join(parts, "|")
+	if !hasVar {
+		m.lit, m.positive = quote(pattern), !neg
+		return m, nil
+	}
+	if fold {
+		pattern = "(?i)" + pattern
+	}
+	if strings.Contains(pattern, "`") {
+		return m, b.unsupported(NoteSearchUnsupported, "A value of %s holds a backtick next to a template variable; the variable needs a backtick string, which cannot hold one.", t.Key)
+	}
+	m.lit = "`" + pattern + "`"
+	for _, v := range vals {
+		if !b.isVariable(v) {
+			continue
+		}
+		msg := fmt.Sprintf("Search %s:%s uses a dashboard template variable; it was written as a regex match on ${%s:regex} in a backtick string, which Grafana fills in with the selected values, regex-escaped, or with .* for All.", t.Key, v, v[1:])
+		if b.opts.Filler == FillPerses {
+			msg = fmt.Sprintf("Search %s:%s uses a dashboard template variable; it was written as a regex match on ${%s} in a backtick string, which Perses fills in with the selected values as (a|b), or with .* for All. Perses does not escape the values: a selected value is read as a regex, so a dot in it matches any character, and a value with + * ? ( ) [ ] { } | or a backslash matches something else or breaks the query.", t.Key, v, v[1:])
+		}
+		if neg {
+			msg += fmt.Sprintf(" The match is negated: with All selected it matches nothing, where Datadog's -%s:* matches logs without %s.", t.Key, t.Key)
+		} else {
+			msg += fmt.Sprintf(" With All selected it also matches logs without %s, where Datadog's %s:* matches only logs that have it.", t.Key, t.Key)
+		}
+		msg += " A selected value that holds a backtick breaks the query. The variable lists its values from Prometheus."
+		if fold {
+			msg += " The match ignores case, since Loki's level is lower case and the variable's values need not be."
+		}
+		b.note(prometheus.NoteTemplateVariable, "%s", msg)
+	}
+	return m, nil
 }
 
 func wildcardRegex(v string) string {
@@ -260,10 +363,14 @@ func wildcardRegex(v string) string {
 
 var invert = map[string]string{">": "<=", ">=": "<", "<": ">=", "<=": ">"}
 
-func (b *builder) labelFilter(field string, t lang.SearchTerm, neg bool) error {
+func (b *builder) labelFilter(field string, t lang.SearchTerm, neg, fold bool) error {
 	switch t.Op {
 	case ":":
-		b.filters = append(b.filters, field+matchOp(t.Values, neg)+quote(valuesPattern(t.Values)))
+		m, err := b.match(t, neg, fold)
+		if err != nil {
+			return err
+		}
+		b.filters = append(b.filters, field+m.op+m.lit)
 	case ">", ">=", "<", "<=":
 		v, err := b.number(t.Values[0])
 		if err != nil {
@@ -358,7 +465,12 @@ type Metric struct {
 // TranslateMonitor translates the aggregate of a parsed log monitor (search,
 // rollup, group-by, window) to a LogQL metric query.
 func TranslateMonitor(m *lang.EventMonitor) Metric {
-	b := &builder{}
+	return TranslateMonitorWith(m, Options{})
+}
+
+// TranslateMonitorWith is TranslateMonitor with options.
+func TranslateMonitorWith(m *lang.EventMonitor, o Options) Metric {
+	b := &builder{opts: o}
 	q, err := b.metric(m)
 	if err != nil {
 		return Metric{Blockers: b.blockers}

@@ -1,0 +1,16 @@
+name: "A template variable inside a quoted phrase is manual"
+source:
+  template_variables:
+    - {name: env, prefix: env}
+  widget:
+    type: timeseries
+    title: Deploys
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "\"deploy to $env\""}
+            compute: {aggregation: count}
+expected:
+  grade: manual
+  notes: [EVENT_TEMPLATE_VARIABLE]

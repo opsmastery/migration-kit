@@ -38,11 +38,11 @@ Go 1.27 or later. CI runs vet, tests (Linux and macOS), lint and two guards.
 
 ## Vendor parity rule
 
-The opsmastery tools share one list of supported observability vendors. When an adapter in any opsmastery tool gets a new vendor, every other opsmastery tool with vendor adapters is updated in the same pass: code, specs, docs, tests, vendor lists, and README or support matrices.
+The opsmastery tools in active development share one list of supported observability vendors. When an adapter in one of them gets a new vendor, the others with vendor adapters are updated in the same pass: code, specs, docs, tests, vendor lists, and README or support matrices. Tools that are not in active development are not part of the pass.
 
 - In opsmk, sources live in `internal/source/<vendor>/`, dual-write exporters in `internal/collector/collector.go`, and usage readers in `internal/prune/`. The "Sources and targets" table in the README is the support matrix.
-- If a vendor does not apply to this tool, the docs say so, with the reason, in the same pass. "Not yet" is not a reason.
-- A PR that adds a vendor links the matching PRs in the other opsmastery repos.
+- If a vendor does not apply to a tool in the pass, its docs say so, with the reason. "Not yet" is not a reason.
+- A PR that adds a vendor links the matching PRs in the other repos in the pass.
 
 ## Using AI assistance
 
