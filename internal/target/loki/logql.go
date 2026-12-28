@@ -67,7 +67,24 @@ type Options struct {
 	// service:$service, as a Grafana regex-formatted variable in a backtick
 	// string. Without it a $ value is a literal, as it is in a monitor.
 	Variables bool
+	// Filler is the dashboard tool that fills the variable in. It decides
+	// the form: Grafana's ${name:regex}, or ${name} for Perses.
+	Filler Filler
 }
+
+// Filler is a dashboard tool that fills template variables in.
+type Filler int
+
+const (
+	// FillGrafana writes ${name:regex}: Grafana escapes the selected
+	// values and leaves the variable's all value as it is.
+	FillGrafana Filler = iota
+	// FillPerses writes ${name}. Perses applies a format to the all value
+	// too, so ${name:regex} would turn .* into (\.\*) and All would match
+	// nothing. With no format Perses writes one text as it is and several
+	// values as (a|b), and escapes neither.
+	FillPerses
+)
 
 // builder accumulates one LogQL query and its notes.
 type builder struct {
@@ -245,7 +262,7 @@ func (b *builder) term(t lang.SearchTerm, neg bool) error {
 }
 
 // lowerValues lowers fixed values. A template variable keeps its name:
-// Grafana looks it up with its letter case.
+// Grafana and Perses look it up with its letter case.
 func (b *builder) lowerValues(vs []string) []string {
 	out := make([]string, len(vs))
 	for i, v := range vs {
@@ -266,7 +283,8 @@ func (b *builder) isVariable(v string) bool { return b.opts.Variables && lang.Is
 // A template variable becomes Grafana's ${name:regex} in a backtick string.
 // Grafana's regex format puts one backslash before each regex character of
 // a selected value, and Loki takes \. in a backtick string and refuses it
-// in a double-quoted one. fold makes that match ignore case.
+// in a double-quoted one. fold makes that match ignore case. For Perses the
+// variable is ${name}, see FillPerses.
 func (b *builder) match(t lang.SearchTerm, neg, fold bool) (match, error) {
 	vals := t.Values
 	hasVar, regex := false, len(vals) > 1
@@ -294,6 +312,9 @@ func (b *builder) match(t lang.SearchTerm, neg, fold bool) (match, error) {
 	for i, v := range vals {
 		if b.isVariable(v) {
 			parts[i] = "${" + v[1:] + ":regex}"
+			if b.opts.Filler == FillPerses {
+				parts[i] = "${" + v[1:] + "}"
+			}
 			continue
 		}
 		parts[i] = wildcardRegex(v)
@@ -315,6 +336,9 @@ func (b *builder) match(t lang.SearchTerm, neg, fold bool) (match, error) {
 			continue
 		}
 		msg := fmt.Sprintf("Search %s:%s uses a dashboard template variable; it was written as a regex match on ${%s:regex} in a backtick string, which Grafana fills in with the selected values, regex-escaped, or with .* for All.", t.Key, v, v[1:])
+		if b.opts.Filler == FillPerses {
+			msg = fmt.Sprintf("Search %s:%s uses a dashboard template variable; it was written as a regex match on ${%s} in a backtick string, which Perses fills in with the selected values as (a|b), or with .* for All. Perses does not escape the values: a selected value is read as a regex, so a dot in it matches any character, and a value with + * ? ( ) [ ] { } | or a backslash matches something else or breaks the query.", t.Key, v, v[1:])
+		}
 		if neg {
 			msg += fmt.Sprintf(" The match is negated: with All selected it matches nothing, where Datadog's -%s:* matches logs without %s.", t.Key, t.Key)
 		} else {

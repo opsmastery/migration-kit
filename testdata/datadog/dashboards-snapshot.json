@@ -1618,7 +1618,7 @@
             },
             {
               "code": "EVENT_QUERY",
-              "message": "Query a reads logs. The Grafana writer translates it to LogQL (Loki); other formats keep the panel as text."
+              "message": "Query a reads logs. The Grafana and Perses writers translate it to LogQL (Loki)."
             }
           ]
         },
@@ -1647,7 +1647,7 @@
           "notes": [
             {
               "code": "EVENT_QUERY",
-              "message": "Query a reads logs. The Grafana writer translates it to LogQL (Loki); other formats keep the panel as text."
+              "message": "Query a reads logs. The Grafana and Perses writers translate it to LogQL (Loki)."
             }
           ]
         },
@@ -1676,7 +1676,7 @@
           "notes": [
             {
               "code": "EVENT_QUERY",
-              "message": "Query a reads logs. The Grafana writer translates it to LogQL (Loki); other formats keep the panel as text."
+              "message": "Query a reads logs. The Grafana and Perses writers translate it to LogQL (Loki)."
             }
           ]
         },
@@ -1705,7 +1705,7 @@
           "notes": [
             {
               "code": "EVENT_QUERY",
-              "message": "Query a reads spans. The Grafana writer translates it to TraceQL (Tempo); other formats keep the panel as text."
+              "message": "Query a reads spans. The Grafana writer translates it to TraceQL (Tempo); Perses keeps the panel as text."
             }
           ]
         },
@@ -1760,7 +1760,7 @@
         },
         {
           "code": "EVENT_QUERY",
-          "message": "4 panel(s). First, \"Checkout errors\": Query a reads logs. The Grafana writer translates it to LogQL (Loki); other formats keep the panel as text."
+          "message": "4 panel(s). First, \"Checkout errors\": Query a reads logs. The Grafana and Perses writers translate it to LogQL (Loki)."
         },
         {
           "code": "WIDGET_UNSUPPORTED",
