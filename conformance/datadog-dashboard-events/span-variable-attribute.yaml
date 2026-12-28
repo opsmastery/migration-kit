@@ -1,0 +1,22 @@
+name: "A variable on a span attribute warns that a regex matches strings only"
+source:
+  template_variables:
+    - {name: team, prefix: "@team"}
+  widget:
+    type: timeseries
+    title: Checkout spans of a team
+    requests:
+      - queries:
+          - name: a
+            data_source: spans
+            search: {query: "$team service:checkout"}
+            compute: {aggregation: count}
+expected:
+  grade: approximate
+  query: 'trace-analytics("@team:$team service:checkout").rollup("count")'
+  targets:
+    - datasource: tempo
+      expr: '{ span.team =~ `${team:regex}` && resource.service.name = "checkout" } | count_over_time()'
+  notes: [EVENT_QUERY, TEMPLATE_VARIABLE, SPAN_ATTRIBUTES_ASSUMED, EVENT_PANEL_INTERVAL]
+  note_text:
+    TEMPLATE_VARIABLE: "if span.team is a number"

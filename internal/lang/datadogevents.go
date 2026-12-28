@@ -58,6 +58,12 @@ func (SearchTerm) searchExpr() {}
 // HasWildcard reports whether a search value uses * matching.
 func HasWildcard(v string) bool { return strings.Contains(v, "*") }
 
+var templateVariableRE = regexp.MustCompile(`^\$[A-Za-z_][A-Za-z0-9_]*$`)
+
+// IsTemplateVariable reports whether a search value is a whole dashboard
+// template variable, such as $env.
+func IsTemplateVariable(v string) bool { return templateVariableRE.MatchString(v) }
+
 // ParseDatadogSearch parses Datadog log or span search syntax, for example
 // service:web env:prod status:error @http.status_code:>=500 -@user.id:123 "timeout".
 func ParseDatadogSearch(q string) (SearchExpr, error) {
@@ -75,6 +81,59 @@ func ParseDatadogSearch(q string) (SearchExpr, error) {
 		return nil, p.errorf("unexpected %q", p.src[p.pos:])
 	}
 	return e, nil
+}
+
+// SearchTokenKind says what a word or phrase of a search is.
+type SearchTokenKind int
+
+// The kinds of SearchToken.
+const (
+	// SearchWord is a free-text word: a whole term without a key.
+	SearchWord SearchTokenKind = iota
+	// SearchPhrase is a quoted free-text phrase.
+	SearchPhrase
+	// SearchKey is the key of key:value.
+	SearchKey
+	// SearchValue is the one unquoted value of key:value.
+	SearchValue
+	// SearchQuotedValue is a quoted value, alone or in a value group.
+	SearchQuotedValue
+	// SearchGroupValue is an unquoted value in key:(a OR b).
+	SearchGroupValue
+	// SearchRangeBound is a bound of key:[low TO high].
+	SearchRangeBound
+	// SearchComparisonValue is the value of key:>value and the like.
+	SearchComparisonValue
+)
+
+// SearchToken is one word or phrase of a search as written: what it is and
+// where it stands. The text is search[Start:End], quotes included.
+type SearchToken struct {
+	Kind SearchTokenKind
+	// Key is the key a value, range bound or comparison value belongs to.
+	Key        string
+	Start, End int
+}
+
+// ScanDatadogSearch returns the words and phrases of a search in the order
+// they are written, read by the same parser as ParseDatadogSearch. A caller
+// that rewrites part of a search uses it to tell a term from text that only
+// looks like one, such as a word inside a quoted phrase.
+func ScanDatadogSearch(q string) ([]SearchToken, error) {
+	var toks []SearchToken
+	p := &searchParser{src: q, toks: &toks}
+	p.skipSpace()
+	if p.pos == len(p.src) || strings.TrimSpace(q) == "*" {
+		return nil, nil
+	}
+	if _, err := p.or(); err != nil {
+		return nil, err
+	}
+	p.skipSpace()
+	if p.pos < len(p.src) {
+		return nil, p.errorf("unexpected %q", p.src[p.pos:])
+	}
+	return toks, nil
 }
 
 // Event monitor sources and the signal each reads.
@@ -224,6 +283,15 @@ func parseEvent(q string, monitor bool) (*EventMonitor, error) {
 type searchParser struct {
 	src string
 	pos int
+	// toks, when set, collects the words and phrases read.
+	toks *[]SearchToken
+}
+
+// record notes the word or phrase read from start to the current position.
+func (p *searchParser) record(kind SearchTokenKind, key string, start int) {
+	if p.toks != nil {
+		*p.toks = append(*p.toks, SearchToken{Kind: kind, Key: key, Start: start, End: p.pos})
+	}
 }
 
 func (p *searchParser) errorf(format string, args ...any) error {
@@ -418,10 +486,12 @@ func (p *searchParser) unary() (SearchExpr, error) {
 		}
 		return e, nil
 	case '"':
+		start := p.pos
 		s, err := p.quoted('"')
 		if err != nil {
 			return nil, err
 		}
+		p.record(SearchPhrase, "", start)
 		return SearchTerm{Op: ":", Values: []string{s}, Quoted: true}, nil
 	}
 	return p.term()
@@ -449,22 +519,27 @@ func (p *searchParser) word(stops string) string {
 
 func (p *searchParser) term() (SearchExpr, error) {
 	p.skipSpace()
+	start := p.pos
 	w := p.word(":()")
 	if w == "" {
 		return nil, p.errorf("expected a search term")
 	}
 	if p.peekRaw() != ':' {
+		p.record(SearchWord, "", start)
 		return SearchTerm{Op: ":", Values: []string{w}}, nil
 	}
+	p.record(SearchKey, "", start)
 	p.pos++ // ':'
 	key := w
 	c := p.peekRaw()
+	start = p.pos
 	switch c {
 	case '"':
 		s, err := p.quoted('"')
 		if err != nil {
 			return nil, err
 		}
+		p.record(SearchQuotedValue, key, start)
 		return SearchTerm{Key: key, Op: ":", Values: []string{s}}, nil
 	case '(':
 		p.pos++
@@ -481,18 +556,20 @@ func (p *searchParser) term() (SearchExpr, error) {
 				return nil, p.errorf("expected ) to close the values of %s", key)
 			}
 			var v string
+			start, kind := p.pos, SearchGroupValue
 			if p.peekRaw() == '"' {
 				s, err := p.quoted('"')
 				if err != nil {
 					return nil, err
 				}
-				v = s
+				v, kind = s, SearchQuotedValue
 			} else {
 				v = p.word("()")
 			}
 			if v == "" {
 				return nil, p.errorf("expected a value in %s:(...)", key)
 			}
+			p.record(kind, key, start)
 			vals = append(vals, v)
 		}
 		if len(vals) == 0 {
@@ -502,12 +579,16 @@ func (p *searchParser) term() (SearchExpr, error) {
 	case '[':
 		p.pos++
 		p.skipSpace()
+		start = p.pos
 		lo := p.word("]")
+		p.record(SearchRangeBound, key, start)
 		if !p.keyword("TO") {
 			return nil, p.errorf("expected TO in the range for %s", key)
 		}
 		p.skipSpace()
+		start = p.pos
 		hi := p.word("]")
+		p.record(SearchRangeBound, key, start)
 		if !p.eat(']') || lo == "" || hi == "" {
 			return nil, p.errorf("expected [low TO high] for %s", key)
 		}
@@ -519,15 +600,18 @@ func (p *searchParser) term() (SearchExpr, error) {
 			op += "="
 			p.pos++
 		}
+		start = p.pos
 		v := p.word("()")
 		if v == "" {
 			return nil, p.errorf("expected a value after %s%s", key, op)
 		}
+		p.record(SearchComparisonValue, key, start)
 		return SearchTerm{Key: key, Op: op, Values: []string{v}}, nil
 	}
 	v := p.word("()")
 	if v == "" {
 		return nil, p.errorf("expected a value for %s", key)
 	}
+	p.record(SearchValue, key, start)
 	return SearchTerm{Key: key, Op: ":", Values: []string{v}}, nil
 }

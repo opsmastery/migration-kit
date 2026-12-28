@@ -1,0 +1,19 @@
+name: "A bare $env among the values of a key is manual"
+source:
+  template_variables:
+    - {name: env, prefix: env}
+  widget:
+    type: timeseries
+    title: Errors in env or prod
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "env:($env OR prod)"}
+            compute: {aggregation: count}
+expected:
+  grade: manual
+  query: 'logs("env:($env OR prod)").rollup("count")'
+  notes: [EVENT_TEMPLATE_VARIABLE]
+  note_text:
+    EVENT_TEMPLATE_VARIABLE: "has no .value"

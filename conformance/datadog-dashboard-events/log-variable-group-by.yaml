@@ -1,0 +1,22 @@
+name: "A template variable as the group-by is manual, and index and group-by keep the source text"
+source:
+  template_variables:
+    - {name: env, prefix: env}
+    - {name: idx, prefix: index}
+  widget:
+    type: timeseries
+    title: Errors by a chosen tag
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "status:error"}
+            compute: {aggregation: count}
+            group_by: [{facet: "$env"}]
+            indexes: ["$idx"]
+expected:
+  grade: manual
+  query: 'logs("status:error").index("$idx").rollup("count").by("$env")'
+  notes: [EVENT_TEMPLATE_VARIABLE]
+  note_text:
+    EVENT_TEMPLATE_VARIABLE: "group-by"

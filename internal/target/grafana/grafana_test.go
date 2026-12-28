@@ -175,3 +175,36 @@ func hasVariable(vs []struct {
 	}
 	return false
 }
+
+// A template variable as the group-by or the measure has no field name. The
+// reader grades such a query manual; a snapshot read before it did is
+// refused here.
+func TestEventVariableOutsideSearch(t *testing.T) {
+	for _, c := range []struct{ text, words string }{
+		{`logs("status:error").rollup("count").by("service,$env")`, "groups by $env"},
+		{`logs("status:error").rollup("avg","@$m")`, "measures @$m"},
+		{`trace-analytics("service:web").rollup("count").by("$env")`, "groups by $env"},
+	} {
+		p := ir.Panel{Type: ir.PanelTimeseries, Grade: ir.GradeApproximate, Queries: []ir.PanelQuery{
+			{Name: "a", Query: ir.Query{Language: "datadog-query", Text: c.text, Signal: ir.SignalLogs}},
+		}}
+		r := TranslateEvents(p)
+		if r.Grade != ir.GradeManual || len(r.Targets) != 0 || len(r.Notes) != 1 ||
+			r.Notes[0].Code != NoteEventQueryFailed || !strings.Contains(r.Notes[0].Message, c.words) {
+			t.Errorf("%s: grade %s, targets %v, notes %v", c.text, r.Grade, r.Targets, r.Notes)
+		}
+	}
+	// A variable in the index is dropped with every index, and noted.
+	p := ir.Panel{Type: ir.PanelTimeseries, Grade: ir.GradeApproximate, Queries: []ir.PanelQuery{
+		{Name: "a", Query: ir.Query{Language: "datadog-query", Text: `logs("service:web").index("$idx").rollup("count")`, Signal: ir.SignalLogs}},
+	}}
+	r := TranslateEvents(p)
+	found := false
+	for _, n := range r.Notes {
+		found = found || (n.Code == "LOG_INDEX_IGNORED" && strings.Contains(n.Message, "$idx"))
+	}
+	if r.Grade != ir.GradeApproximate || len(r.Targets) != 1 || !found ||
+		r.Targets[0].Expr != `sum(count_over_time({service_name="web"} [$__auto]))` {
+		t.Errorf("index: grade %s, targets %v, notes %v", r.Grade, r.Targets, r.Notes)
+	}
+}

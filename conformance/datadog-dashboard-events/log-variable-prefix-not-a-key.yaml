@@ -1,0 +1,19 @@
+name: "A bare variable whose tag prefix is not a plain search key is manual"
+source:
+  template_variables:
+    - {name: env, prefix: "my tag"}
+  widget:
+    type: timeseries
+    title: Errors
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "$env status:error"}
+            compute: {aggregation: count}
+expected:
+  grade: manual
+  query: 'logs("$env status:error").rollup("count")'
+  notes: [EVENT_TEMPLATE_VARIABLE]
+  note_text:
+    EVENT_TEMPLATE_VARIABLE: "not a plain search key"

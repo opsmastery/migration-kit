@@ -119,3 +119,96 @@ func FuzzTranslateSearch(f *testing.F) {
 		}
 	})
 }
+
+// A $ value is a literal unless the caller asks for template variables:
+// a Loki rule has no Grafana to fill one in. A variable is written in a
+// backtick string, where Grafana's \. stays a valid regex.
+func TestTemplateVariablesOnlyWithOption(t *testing.T) {
+	e, err := lang.ParseDatadogSearch(`service:$svc env:($env OR prod*)`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := TranslateSearch(e).Query, `{service_name="$svc", deployment_environment=~"\\$env|prod.*"}`; got != want {
+		t.Errorf("without variables: %s, want %s", got, want)
+	}
+	s := TranslateSearchWith(e, Options{Variables: true})
+	if want := "{service_name=~\".+\", service_name=~`${svc:regex}`, deployment_environment=~`${env:regex}|prod.*`}"; s.Query != want {
+		t.Errorf("with variables: %s, want %s", s.Query, want)
+	}
+	if n := variableNotes(s.Notes); len(n) != 2 || !strings.Contains(n[0], "service:$svc") || !strings.Contains(n[0], "${svc:regex} in a backtick string") || !strings.Contains(n[1], "env:$env") ||
+		strings.Contains(n[0], "negated") || strings.Contains(n[0], "ignores case") {
+		t.Errorf("TEMPLATE_VARIABLE notes: %q", n)
+	}
+}
+
+func variableNotes(ns []ir.Note) []string {
+	var out []string
+	for _, n := range ns {
+		if n.Code == "TEMPLATE_VARIABLE" {
+			out = append(out, n.Message)
+		}
+	}
+	return out
+}
+
+func TestTemplateVariableForms(t *testing.T) {
+	for _, c := range []struct {
+		search, want string
+		// notes are words the TEMPLATE_VARIABLE notes must hold, one each.
+		notes []string
+	}{
+		// A fixed value next to a variable is escaped once: a backtick
+		// string takes a backslash as it is.
+		{`service:($svc OR web.api)`, "{service_name=~\".+\", service_name=~`${svc:regex}|web\\.api`}", []string{"service:$svc"}},
+		{`host:$host`, "{service_name=~\".+\"} | host_name=~`${host:regex}`", []string{"With All selected it also matches logs without host, where Datadog's host:* matches only logs that have it."}},
+		{`@http.method:$m`, "{service_name=~\".+\"} | http_method=~`${m:regex}`", []string{"@http.method:$m"}},
+		// The variable keeps the letter case of its name, fixed values are
+		// lowered as before, and the match ignores case.
+		{`status:$Level`, "{service_name=~\".+\"} | detected_level=~`(?i)${Level:regex}`", []string{"The match ignores case"}},
+		{`status:($Level OR ERROR)`, "{service_name=~\".+\"} | detected_level=~`(?i)${Level:regex}|error`", []string{"status:$Level"}},
+		{`-status:$Level`, "{service_name=~\".+\"} | detected_level!~`(?i)${Level:regex}`", []string{"with All selected it matches nothing"}},
+		{`-env:$env`, "{service_name=~\".+\", deployment_environment!~`${env:regex}`}", []string{"with All selected it matches nothing, where Datadog's -env:* matches logs without env"}},
+		{`env:$env -env:$env`, "{service_name=~\".+\", deployment_environment=~`${env:regex}`, deployment_environment!~`${env:regex}`}", []string{"env:$env", "The match is negated"}},
+		{`service:($a OR $b)`, "{service_name=~\".+\", service_name=~`${a:regex}|${b:regex}`}", []string{"service:$a", "service:$b"}},
+		// Another matcher selects streams, so none is added.
+		{`service:web env:$env`, "{service_name=\"web\", deployment_environment=~`${env:regex}`}", []string{"env:$env"}},
+	} {
+		e, err := lang.ParseDatadogSearch(c.search)
+		if err != nil {
+			t.Fatal(err)
+		}
+		s := TranslateSearchWith(e, Options{Variables: true})
+		if s.Query != c.want {
+			t.Errorf("%s: %s, want %s", c.search, s.Query, c.want)
+		}
+		notes := variableNotes(s.Notes)
+		if len(notes) != len(c.notes) {
+			t.Errorf("%s: %d TEMPLATE_VARIABLE notes, want %d: %q", c.search, len(notes), len(c.notes), notes)
+			continue
+		}
+		for i, words := range c.notes {
+			if !strings.Contains(notes[i], words) {
+				t.Errorf("%s: note %q lacks %q", c.search, notes[i], words)
+			}
+		}
+	}
+	// Without the option, a status value is lowered whatever it is.
+	e, err := lang.ParseDatadogSearch(`status:$Level`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, want := TranslateSearch(e).Query, `{service_name=~".+"} | detected_level="$level"`; got != want {
+		t.Errorf("without variables: %s, want %s", got, want)
+	}
+	// A fixed value with a backtick cannot share a backtick string.
+	e, err = lang.ParseDatadogSearch("service:($svc OR a`b)")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s := TranslateSearchWith(e, Options{Variables: true}); len(s.Blockers) != 1 || s.Blockers[0].Code != NoteSearchUnsupported || s.Query != "" {
+		t.Errorf("backtick next to a variable: %+v", s)
+	}
+	if s := TranslateSearchWith(e, Options{}); s.Query != "{service_name=~\"\\\\$svc|a`b\"}" {
+		t.Errorf("backtick without variables: %+v", s)
+	}
+}

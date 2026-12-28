@@ -1,0 +1,19 @@
+name: "A bare $env.value is a free-text search for the value, and is manual"
+source:
+  template_variables:
+    - {name: env, prefix: env}
+  widget:
+    type: timeseries
+    title: Errors that mention the env
+    requests:
+      - queries:
+          - name: a
+            data_source: logs
+            search: {query: "$env.value status:error"}
+            compute: {aggregation: count}
+expected:
+  grade: manual
+  query: 'logs("$env.value status:error").rollup("count")'
+  notes: [EVENT_TEMPLATE_VARIABLE]
+  note_text:
+    EVENT_TEMPLATE_VARIABLE: "$env.value stands alone, which searches the message text"
