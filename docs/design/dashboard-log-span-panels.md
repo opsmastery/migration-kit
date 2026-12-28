@@ -90,16 +90,38 @@ Perses v0.55.1 pins the plugins Loki 0.7.1 (`LokiTimeSeriesQuery`, `LokiLogQuery
 | toplist, table | `BarChart` (calculation `last`) or `Table`, same window |
 | logs | `LogsTable` with `LokiLogQuery` |
 
-The windows are what Perses fills in for every plugin. A dashboard gives each plugin `__range`, `__range_s` and `__range_ms`; `$__interval` and `$__rate_interval` are Prometheus plugin variables, and Loki would refuse them as written. `__range` is human readable ("6 hours") and `__range_s` can have decimals, which LogQL durations refuse, so the range window is `${__range_ms}ms`. With no per-step interval, a time series counts a fixed minute at each point. A stat panel's query covers the whole range at every point, so its calculation is `last`, not `mean`. Template variables are written as `${name:regex}`, which Perses fills in the same way as Grafana.
+The windows are what Perses fills in for every plugin. A dashboard gives each plugin `__range`, `__range_s` and `__range_ms`; `$__interval` and `$__rate_interval` are Prometheus plugin variables, and Loki would refuse them as written. `__range` is human readable ("6 hours") and `__range_s` can have decimals, which LogQL durations refuse, so the range window is `${__range_ms}ms`. With no per-step interval, a time series counts a fixed minute at each point. A stat panel's query covers the whole range at every point, so its calculation is `last`, not `mean`.
+
+What the fixed minute does. The Loki plugin picks the step between points itself: the larger of the step the panel suggests from its width, 15 seconds, and the range divided by 10,000 points (`get-loki-time-series-data.ts`). The query cannot name that step in 0.7.1, so the window stays one minute whatever the step is. When points are more than a minute apart, logs between them are not counted. When they are closer, a log is counted in more than one point. The `EVENT_PANEL_INTERVAL` note says so. A `Table` asks for an instant query at the end of the range; `StatChart` and `BarChart` run a range query and take the last point.
+
+A `LogsTable` shows what Loki returns for one `query_range` call. The plugin sends no `limit`, so Loki's own default applies (100 lines unless the Loki server sets another). No query names a data source: each uses the project's default `LokiDatasource`, as the metric panels use the default Prometheus one.
+
+### Template variables in Perses
+
+A Perses query holds `${name}`, not Grafana's `${name:regex}`:
+
+```text
+{service_name=~".+", deployment_environment=~`${env}`}
+```
+
+Perses does not fill a variable in the way Grafana does. Read on 2026-12-28 in `perses/shared` v0.55.1 (`components/src/utils/variable-interpolation.ts`, `dashboards/src/context/VariableProvider/VariableProvider.tsx`) and `perses/plugins` `loki/v0.7.1` (`get-loki-time-series-data.ts`, `get-loki-log-data.ts`); the variable page of the Perses documentation lists the same forms and formats:
+
+- The Loki plugin runs `replaceVariables` over the query. It knows `$name`, `${name}` and `${name:format}`.
+- With All selected and a `customAllValue` (the writer sets `.*`), the value becomes that text, and a format written in the query is applied to it like to any other value. `${env:regex}` turns `.*` into `(\.\*)`, which matches the two characters `.*` only. With Grafana's form, All would show nothing, and a negated variable everything.
+- With no format, one text (the all value) is written as it is and a list of selected values as `(a|b)`. A variable that allows several values holds a list even when one is selected, so one value is `(web)`.
+- Nothing is escaped without a format. A selected value is read as a regex: the dot in `eu.prod` matches any character, `a+b` no longer matches itself, and `c(d` leaves a regex Loki refuses. The `TEMPLATE_VARIABLE` note of a Perses panel says so. This is the same form and the same limit as the metric panels' `label=~"$name"`.
+
+So for Perses: All, one value and several values are right for values without regex characters, a value with a dot also matches near misses, and a value with another regex character matches wrongly or breaks the query. The backtick string, the `(?i)` prefix on `status`, the added `service_name=~".+"` matcher and the All and negation differences from Datadog are as for Grafana. No Perses format gives both a working All and escaped values, so there is no better form to write.
 
 `scripts/lint-dashboards.sh` pins the Loki and LogsTable archives with their checksums, so `make dashboards-lint` checks these panels. Tempo is not pinned, since no Perses panel uses it.
 
 ## Checks
 
-- Conformance cases in `conformance/datadog-dashboard-events/`: widget in, targets, grade and note codes out. Each case also checks the Perses path: a log panel has the Grafana LogQL with Perses's windows and a Loki query plugin, and a span panel is manual with `SPAN_PANEL_UNSUPPORTED`. A case can also pin the query as the snapshot stores it and words a note must hold.
+- Conformance cases in `conformance/datadog-dashboard-events/`: widget in, targets, grade and note codes out. Each case also checks the Perses path: a log panel has the Grafana LogQL with Perses's windows, `${name}` for `${name:regex}` and a Loki query plugin, and a span panel is manual with `SPAN_PANEL_UNSUPPORTED`. A case can also pin the query as the snapshot stores it and words a note must hold.
 - `TestGrafanaVariableFill` (`conformance/grafana_variable_fill_test.go`) takes every case target that holds a variable, checks that the rendered dashboard defines the variable under the same name, and fills it in the way Grafana's regex format does: All, one value, several, values with dots, a value with every character the format escapes, and values with quotes. Each result must still read as strings in the Loki and Tempo lexers (Go's `text/scanner`, then Prometheus's `strutil.Unquote` for Loki and `strconv.Unquote` for Tempo), compile as an anchored regex, match what was selected, and not match a near miss. It follows the sources named above. It is not a Grafana, a Loki or a Tempo.
+- `TestPersesVariableFill` (`conformance/perses_variable_fill_test.go`) fills every Perses target that holds a variable the way Perses v0.55.1 does, for All, one value and several, and checks the same things. `TestPersesVariableFillWrittenOut` writes one case out by hand, with a dot, a plus sign and a parenthesis in the value to pin the limits the note states. `TestPersesRegexFormatBreaksAll` pins why Grafana's form is not used. They follow the Perses sources named above. They are not a Perses.
 - `TestDashboardCorpusGrafana` pins the corpus written for Grafana only.
-- When the cases were written, every target query in them, and every Loki and Tempo query of the corpus written for Grafana, was accepted by the lab's Loki 3.7.11 (`/loki/api/v1/query`, `/loki/api/v1/query_range`) and Tempo 2.10.10 (`/api/metrics/query`, `/api/metrics/query_range`), with `$__auto` and `$__range` filled in. On 2026-12-24 the template variable cases were checked the same way with `${name:regex}` filled in as Grafana would for All (`.*`) and for two values (`(web|api)`): all accepted. A selector with only `service_name=~".*"` was refused (HTTP 400), which is why the `.+` matcher is added. The panel JSON was not loaded into a Grafana instance. On 2026-12-24 the Perses output of every case and of the corpus passed `percli lint` with the Loki and LogsTable plugins, a Loki query with a field the schema does not allow failed it, and the lab's Loki accepted every Perses LogQL query with `${__range_ms}` filled in as 3600000. The Perses dashboards were not loaded into a Perses server.
+- When the cases were written, every target query in them, and every Loki and Tempo query of the corpus written for Grafana, was accepted by the lab's Loki 3.7.11 (`/loki/api/v1/query`, `/loki/api/v1/query_range`) and Tempo 2.10.10 (`/api/metrics/query`, `/api/metrics/query_range`), with `$__auto` and `$__range` filled in. On 2026-12-24 the template variable cases were checked the same way with `${name:regex}` filled in as Grafana would for All (`.*`) and for two values (`(web|api)`): all accepted. A selector with only `service_name=~".*"` was refused (HTTP 400), which is why the `.+` matcher is added. The panel JSON was not loaded into a Grafana instance. On 2026-12-24 the Perses output of every case and of the corpus passed `percli lint` with the Loki and LogsTable plugins, a Loki query with a field the schema does not allow failed it, and the lab's Loki accepted every Perses LogQL query with `${__range_ms}` filled in as 3600000. That lint and Loki check ran on the first version of the Perses panels, before the variable form changed to `${name}` on 2026-12-28; they were not run again. The Perses dashboards were not loaded into a Perses server, and no variable was filled in by a running Perses.
 - That check on 2026-12-24 used values without a regex character, so it passed the double-quoted form that a dotted value breaks. The backtick form of 2026-12-28 was checked against the sources and by `TestGrafanaVariableFill` only: no query in that form was sent to a running Loki or Tempo, and no dashboard was loaded into Grafana.
 
 ## Not covered
@@ -107,6 +129,7 @@ The windows are what Perses fills in for every plugin. A dashboard gives each pl
 - Span panels in Perses (no TraceQL metrics query plugin in Perses v0.55.1).
 - Template variables in a quoted phrase or value, inside a value, in a key, in a range or comparison, in the group-by or the measure, and a bare variable among the values of a group.
 - Template variables on a span status, duration or HTTP status code.
-- A selected value that holds a backtick.
+- A selected value that holds a backtick. In Perses, a selected value that holds a regex character.
+- In Perses: a log time series whose window follows the step, a line limit on a log list, and a named Loki data source.
 - Formulas over log or span queries, and Datadog's `group_by` limit and sort (Grafana's bar gauge shows 10).
 - Span lists (`list_stream` over spans) and APM widgets (`trace_service`).
