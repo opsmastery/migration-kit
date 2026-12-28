@@ -15,5 +15,5 @@ expected:
   grade: approximate
   targets:
     - datasource: loki
-      expr: 'sum(count_over_time({service_name=~".+", deployment_environment=~"${env:regex}"} | detected_level="error" [$__auto]))'
+      expr: 'sum(count_over_time({service_name=~".+", deployment_environment=~`${env:regex}`} | detected_level="error" [$__auto]))'
   notes: [EVENT_QUERY, LOG_LABELS_ASSUMED, TEMPLATE_VARIABLE, LOG_STREAM_SELECTOR_ADDED, EVENT_PANEL_INTERVAL]

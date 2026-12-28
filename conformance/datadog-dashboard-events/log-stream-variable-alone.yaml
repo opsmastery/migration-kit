@@ -11,5 +11,5 @@ expected:
   grade: approximate
   targets:
     - datasource: loki
-      expr: '{service_name=~".+", service_name=~"${service:regex}"} | detected_level!="info"'
+      expr: '{service_name=~".+", service_name=~`${service:regex}`} | detected_level!="info"'
   notes: [EVENT_QUERY, LOG_LABELS_ASSUMED, TEMPLATE_VARIABLE, LOG_STREAM_SELECTOR_ADDED]
