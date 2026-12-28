@@ -15,7 +15,9 @@ import (
 	"time"
 
 	"github.com/opsmastery/migration-kit/internal/ir"
+	"github.com/opsmastery/migration-kit/internal/parity"
 	"github.com/opsmastery/migration-kit/internal/prune"
+	"github.com/opsmastery/migration-kit/internal/source/dynatrace"
 	"github.com/opsmastery/migration-kit/internal/translate"
 )
 
@@ -134,6 +136,33 @@ type Assessment struct {
 	Effort         []EffortLine `json:"effort"`
 	EffortHours    float64      `json:"effortHours"`
 	EffortModel    EffortModel  `json:"effortModel"`
+	// GradesFrom says where the grades come from: "translation" when
+	// opsmk translated the snapshot in memory, "snapshot" when the source
+	// is one opsmk does not translate and the reader's own grades are
+	// counted as they are.
+	GradesFrom string `json:"gradesFrom"`
+	// Notebooks is how many of the dashboards are Dynatrace Notebooks.
+	Notebooks int `json:"notebooks,omitempty"`
+	// LeftOut is what the reader counted and did not extract. It is not
+	// part of Assets or of the estimate.
+	LeftOut []ir.LeftOut `json:"leftOut,omitempty"`
+	// LeftOutRecorded is false when the snapshot predates the count, so
+	// an empty LeftOut is not read as "nothing was left out".
+	LeftOutRecorded bool `json:"leftOutRecorded"`
+	// NotRead names what the reader of this source never reads.
+	NotRead []string `json:"notRead,omitempty"`
+	// ParityLimited lists the assets parity cannot compare, because they
+	// read data only the vendor's own agent produces.
+	ParityLimited []ParityLimit `json:"parityLimited,omitempty"`
+}
+
+// ParityLimit is an asset whose parity is limited, with the keys that
+// limit it.
+type ParityLimit struct {
+	AssetID string       `json:"assetId"`
+	Kind    ir.AssetKind `json:"kind"`
+	Title   string       `json:"title"`
+	Keys    []string     `json:"keys"`
 }
 
 // Run assesses a snapshot.
@@ -153,7 +182,15 @@ func Run(snap ir.Snapshot, opts Options) (Assessment, error) {
 	}
 
 	res := Assessment{SchemaVersion: SchemaVersion, Vendor: snap.Vendor, Assets: len(snap.Assets),
-		Retire: []Retirement{}, TopNotes: []NoteCount{}, EffortModel: model, UsageEvidence: opts.Usage != nil}
+		Retire: []Retirement{}, TopNotes: []NoteCount{}, EffortModel: model, UsageEvidence: opts.Usage != nil,
+		GradesFrom: "translation", LeftOutRecorded: true}
+	fromSnapshot := snap.Vendor == dynatrace.Vendor
+	if fromSnapshot {
+		res.GradesFrom = "snapshot"
+		res.LeftOut = snap.LeftOut
+		res.LeftOutRecorded = snap.LeftOut != nil
+		res.NotRead = dynatrace.NotRead
+	}
 
 	// Retire first: retired assets are not translated or estimated.
 	retired := map[string]bool{}
@@ -190,7 +227,25 @@ func Run(snap ir.Snapshot, opts Options) (Assessment, error) {
 
 	notes := map[string]int{}
 	var translated []ir.Asset
-	if hasTranslatable(keep) {
+	switch {
+	case fromSnapshot:
+		// opsmk does not translate this source. The reader graded every
+		// asset itself, so those grades are counted as they are; an asset
+		// or a query panel with no grade is manual, never better.
+		for _, a := range keep.Assets {
+			if a.Grade == "" {
+				a.Grade = ir.GradeManual
+			}
+			a.Panels = gradeUngraded(a.Panels)
+			translated = append(translated, a)
+			if strings.HasPrefix(a.ID, "dynatrace-notebook-") {
+				res.Notebooks++
+			}
+			if keys := parity.OneAgentKeys(metricKeys(a)); len(keys) > 0 {
+				res.ParityLimited = append(res.ParityLimited, ParityLimit{AssetID: a.ID, Kind: a.Kind, Title: a.Title, Keys: keys})
+			}
+		}
+	case hasTranslatable(keep):
 		out, err := translate.Run(keep, opts.Translate)
 		if err != nil {
 			return Assessment{}, fmt.Errorf("assess: %w", err)
@@ -209,7 +264,7 @@ func Run(snap ir.Snapshot, opts Options) (Assessment, error) {
 			ks.Total += s.Count
 			ks.Reason = s.Reason
 		}
-	} else {
+	default:
 		for _, a := range keep.Assets {
 			ks := kind(a.Kind)
 			ks.NotTranslated++
@@ -301,6 +356,47 @@ func hasTranslatable(s ir.Snapshot) bool {
 	return false
 }
 
+// gradeUngraded returns the panels with every ungraded panel that holds a
+// query marked manual.
+func gradeUngraded(ps []ir.Panel) []ir.Panel {
+	out := make([]ir.Panel, len(ps))
+	for i, p := range ps {
+		if p.Grade == "" && p.Type != ir.PanelGroup && p.Type != ir.PanelText {
+			p.Grade = ir.GradeManual
+		}
+		p.Panels = gradeUngraded(p.Panels)
+		out[i] = p
+	}
+	return out
+}
+
+// metricKeys lists the metric keys an asset's queries read, as the reader
+// recorded them.
+func metricKeys(a ir.Asset) []string {
+	var keys []string
+	add := func(q ir.Query) {
+		if q.Reads != nil {
+			for _, m := range q.Reads.Metrics {
+				keys = append(keys, m.Key)
+			}
+		}
+	}
+	for _, q := range a.Queries {
+		add(q)
+	}
+	var walk func([]ir.Panel)
+	walk = func(ps []ir.Panel) {
+		for _, p := range ps {
+			for _, q := range p.Queries {
+				add(q.Query)
+			}
+			walk(p.Panels)
+		}
+	}
+	walk(a.Panels)
+	return keys
+}
+
 func countPanels(ps []ir.Panel, g *Grades) {
 	for _, p := range ps {
 		if p.Type == ir.PanelGroup {
@@ -319,6 +415,38 @@ func (a Assessment) WriteJSON(w io.Writer) error {
 	return enc.Encode(a)
 }
 
+// writeSourceText writes the lines for a source opsmk does not translate.
+func (a Assessment) writeSourceText(b *strings.Builder) {
+	if a.Notebooks > 0 {
+		fmt.Fprintf(b, "  Notebooks among the dashboards: %d.\n", a.Notebooks)
+	}
+	fmt.Fprintf(b, "\nTranslated automatically: none. opsmk does not translate %s queries yet, so the grades are the ones in the snapshot.\n", a.Vendor)
+	if !a.LeftOutRecorded {
+		b.WriteString("Left out: not recorded in this snapshot. Run opsmk extract again to count them.\n")
+	}
+	none := a.LeftOutRecorded
+	for _, l := range a.LeftOut {
+		if l.Count > 0 {
+			none = false
+			fmt.Fprintf(b, "Left out: %d %s (%s). Not in the counts above.\n", l.Count, l.What, l.Reason)
+		}
+	}
+	if none {
+		b.WriteString("Left out: nothing the reader saw.\n")
+	}
+	if len(a.NotRead) > 0 {
+		fmt.Fprintf(b, "Not read: %s. They are not in the counts above; opsmk cannot say how many there are.\n", strings.Join(a.NotRead, ", "))
+	}
+	if len(a.ParityLimited) == 0 {
+		b.WriteString("Parity: no asset reads a key a OneAgent produces (dt.* or builtin:*).\n")
+	} else {
+		fmt.Fprintf(b, "Parity limited: %d asset(s) read keys a OneAgent or the platform produces. A dual-write gateway does not carry them, so parity cannot compare these:\n", len(a.ParityLimited))
+		for _, l := range a.ParityLimited {
+			fmt.Fprintf(b, "  - %s %q: %s\n", l.Kind, l.Title, strings.Join(l.Keys, ", "))
+		}
+	}
+}
+
 // WriteText writes a plain-text summary for a terminal.
 func (a Assessment) WriteText(w io.Writer) error {
 	var b strings.Builder
@@ -330,8 +458,12 @@ func (a Assessment) WriteText(w io.Writer) error {
 	if a.Panels.Total > 0 {
 		fmt.Fprintf(&b, "  %-10s %6d %6d %7d %7d %7s %10s\n", "(panels)", a.Panels.Total, a.Panels.Exact, a.Panels.Approximate, a.Panels.Manual, "-", "-")
 	}
-	fmt.Fprintf(&b, "\nTranslated automatically: %.0f%% of migrated monitors and dashboards (exact or approximate).\n", a.AutoShare*100)
-	fmt.Fprintf(&b, "Metric names: %d with no mapping, %d needing a query transform.\n", a.UnmappedNames, a.TransformNames)
+	if a.GradesFrom == "snapshot" {
+		a.writeSourceText(&b)
+	} else {
+		fmt.Fprintf(&b, "\nTranslated automatically: %.0f%% of migrated monitors and dashboards (exact or approximate).\n", a.AutoShare*100)
+		fmt.Fprintf(&b, "Metric names: %d with no mapping, %d needing a query transform.\n", a.UnmappedNames, a.TransformNames)
+	}
 	switch {
 	case !a.UsageEvidence:
 		b.WriteString("Retire: no usage evidence given (--usage), so nothing is proposed for retirement.\n")

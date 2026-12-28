@@ -381,14 +381,21 @@ func CheckRejections(ctx context.Context, q backend.Querier, w Window) Check {
 	return c
 }
 
-// Overall is pass only when every check passes; any fail fails; otherwise unproven.
+// Overall is pass only when every check passes; any fail fails; otherwise
+// unproven, or limited when no check is unproven and at least one is
+// limited. A status it does not know is never a pass.
 func Overall(cs []Check) Status {
 	st := StatusPass
 	for _, c := range cs {
 		switch c.Status {
+		case StatusPass:
 		case StatusFail:
 			return StatusFail
-		case StatusUnproven:
+		case StatusLimited:
+			if st == StatusPass {
+				st = StatusLimited
+			}
+		default:
 			st = StatusUnproven
 		}
 	}
