@@ -18,5 +18,5 @@ expected:
   targets:
     - datasource: tempo
       instant: true
-      expr: '{ resource.deployment.environment =~ "${env:regex}" && resource.service.name = "checkout" } | count_over_time()'
+      expr: '{ resource.deployment.environment =~ `${env:regex}` && resource.service.name = "checkout" } | count_over_time()'
   notes: [EVENT_QUERY, SPAN_ATTRIBUTES_ASSUMED, TEMPLATE_VARIABLE, EVENT_PANEL_WHOLE_RANGE]

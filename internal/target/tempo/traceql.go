@@ -53,8 +53,8 @@ var errUnsupported = errors.New("tempo: unsupported")
 // Options change how a search is translated.
 type Options struct {
 	// Variables writes a whole-value dashboard template variable, such as
-	// service:$service, as a Grafana regex-formatted variable. Without it a
-	// $ value is a literal, as it is in a monitor.
+	// service:$service, as a Grafana regex-formatted variable in a backtick
+	// string. Without it a $ value is a literal, as it is in a monitor.
 	Variables bool
 }
 
@@ -167,7 +167,7 @@ func (b *builder) term(t lang.SearchTerm, neg bool) (string, error) {
 		}
 		b.note(NoteAttributesAssumed, "Datadog %s became the OpenTelemetry resource attribute %s%s.", t.Key, attr, newer)
 	}
-	hasVar := false
+	hasVar, variablePattern := false, ""
 	if b.opts.Variables && t.Op == ":" {
 		for _, v := range t.Values {
 			if lang.IsTemplateVariable(v) {
@@ -176,10 +176,32 @@ func (b *builder) term(t lang.SearchTerm, neg bool) (string, error) {
 		}
 	}
 	if hasVar {
-		if attr == "status" || attr == "duration" || attr == httpStatusCodeAttr {
+		// A regex never matches a status, a duration or an integer, and no
+		// other form holds one value, several and All alike.
+		if attr == "status" || attr == "duration" || attr == httpStatusCodeAttr || attr == httpStatusCodeOTelAttr {
 			return "", b.unsupported(NoteSearchUnsupported, "%s is not a string attribute in TraceQL, so the template variable in %s:%s cannot become a regex match.", attr, t.Key, strings.Join(t.Values, ","))
 		}
-		b.note(prometheus.NoteTemplateVariable, "Search %s uses a dashboard template variable; it was written as a regex match on Grafana's ${name:regex}, which Grafana fills in. The variable lists its values from Prometheus.", t.Key)
+		// Grafana's regex format puts one backslash before each regex
+		// character of a selected value. Tempo takes \. in a backtick
+		// string and refuses it in a double-quoted one.
+		variablePattern = b.valuesPattern(t.Values)
+		if strings.Contains(variablePattern, "`") {
+			return "", b.unsupported(NoteSearchUnsupported, "A value of %s holds a backtick next to a template variable; the variable needs a backtick string, which cannot hold one.", t.Key)
+		}
+		for _, v := range t.Values {
+			if !lang.IsTemplateVariable(v) {
+				continue
+			}
+			msg := fmt.Sprintf("Search %s:%s uses a dashboard template variable; it was written as a regex match on ${%s:regex} in a backtick string, which Grafana fills in with the selected values, regex-escaped, or with .* for All.", t.Key, v, v[1:])
+			if neg {
+				msg += " The match is negated: with All selected it matches nothing."
+			}
+			msg += " A selected value that holds a backtick breaks the query. The variable lists its values from Prometheus."
+			if strings.HasPrefix(attr, "span.") {
+				msg += fmt.Sprintf(" A regex matches string attributes only: if %s is a number on your spans, the panel shows nothing.", attr)
+			}
+			b.note(prometheus.NoteTemplateVariable, "%s", msg)
+		}
 	}
 	if attr == "status" {
 		return b.status(t, neg)
@@ -198,7 +220,10 @@ func (b *builder) term(t lang.SearchTerm, neg bool) (string, error) {
 		if neg {
 			eq, re = "!=", "!~"
 		}
-		if hasVar || len(t.Values) > 1 || lang.HasWildcard(t.Values[0]) {
+		if hasVar {
+			return attr + " " + re + " `" + variablePattern + "`", nil
+		}
+		if len(t.Values) > 1 || lang.HasWildcard(t.Values[0]) {
 			return attr + " " + re + " " + quote(b.valuesPattern(t.Values)), nil
 		}
 		return attr + " " + eq + " " + value(attr, t.Values[0]), nil
