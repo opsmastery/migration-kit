@@ -116,16 +116,8 @@ func (q widgetQuery) text() string {
 	if q.Query != "" || q.Search == nil {
 		return q.Query
 	}
-	if src, ok := eventSources[q.DataSource]; ok {
-		var by []string
-		for _, g := range q.GroupBy {
-			by = append(by, g.Facet)
-		}
-		agg, measure := "count", ""
-		if q.Compute != nil {
-			agg, measure = q.Compute.Aggregation, q.Compute.Metric
-		}
-		return eventText(src, q.Search.Query, q.Indexes, agg, measure, by)
+	if e := q.event(); e != nil {
+		return e.text(e.search)
 	}
 	var b strings.Builder
 	fmt.Fprintf(&b, "%s(%q)", q.DataSource, q.Search.Query)
@@ -144,6 +136,40 @@ func (q widgetQuery) text() string {
 		fmt.Fprintf(&b, ".by(%s)", strings.Join(fs, ","))
 	}
 	return b.String()
+}
+
+// eventParts are the parts of a log or span widget query. They are kept
+// apart so a template variable is resolved in the search alone, never in
+// the text composed around it.
+type eventParts struct {
+	source       string // source name of the monitor syntax
+	search       string
+	indexes      []string
+	agg, measure string
+	by           []string
+}
+
+// text writes the parts in monitor syntax, with search in place of the
+// search as the widget holds it.
+func (e eventParts) text(search string) string {
+	return eventText(e.source, search, e.indexes, e.agg, e.measure, e.by)
+}
+
+// event returns the parts of a log or span query, or nil for a query of
+// another kind.
+func (q widgetQuery) event() *eventParts {
+	src, ok := eventSources[q.DataSource]
+	if !ok || q.Query != "" || q.Search == nil {
+		return nil
+	}
+	e := &eventParts{source: src, search: q.Search.Query, indexes: q.Indexes, agg: "count"}
+	for _, g := range q.GroupBy {
+		e.by = append(e.by, g.Facet)
+	}
+	if q.Compute != nil {
+		e.agg, e.measure = q.Compute.Aggregation, q.Compute.Metric
+	}
+	return e
 }
 
 // eventText writes a log or span query in monitor syntax. agg is empty for
@@ -326,12 +352,12 @@ func (b *panelBuilder) widget(w Widget) ir.Panel {
 		for _, q := range splitTopLevel(r.Q) {
 			n++
 			name := fmt.Sprintf("q%d", n)
-			if !b.addQuery(&p, names, name, "metrics", q) {
+			if !b.addQuery(&p, names, name, "metrics", q, nil) {
 				manual = true
 			}
 		}
 		for _, q := range r.Queries {
-			if !b.addQuery(&p, names, q.Name, q.DataSource, q.text()) {
+			if !b.addQuery(&p, names, q.Name, q.DataSource, q.text(), q.event()) {
 				manual = true
 			}
 		}
@@ -396,8 +422,9 @@ func (b *panelBuilder) setUnit(p *ir.Panel, unit string) {
 var topRE = regexp.MustCompile(`^top\((.*),\s*(\d+)\s*,\s*'(\w+)'\s*,\s*'(\w+)'\s*\)$`)
 
 // addQuery parses one query into the panel. It reports false when the query
-// cannot be translated, after recording why.
-func (b *panelBuilder) addQuery(p *ir.Panel, names map[string]bool, name, source, text string) bool {
+// cannot be translated, after recording why. ev holds the parts of a log or
+// span query that text was composed from.
+func (b *panelBuilder) addQuery(p *ir.Panel, names map[string]bool, name, source, text string, ev *eventParts) bool {
 	if names[name] || name == "" {
 		p.Notes = append(p.Notes, ir.Note{Code: noteFormulaError, Message: fmt.Sprintf("Query name %q is missing or used twice in this widget.", name)})
 		return false
@@ -405,7 +432,7 @@ func (b *panelBuilder) addQuery(p *ir.Panel, names map[string]bool, name, source
 	names[name] = true
 	q := ir.Query{Language: "datadog-query", Text: text, Signal: ir.SignalMetrics}
 	if _, ok := eventSources[source]; ok {
-		return b.addEventQuery(p, name, source, text)
+		return b.addEventQuery(p, name, source, text, ev)
 	}
 	if source != "metrics" && source != "" {
 		q.Signal = map[string]ir.Signal{"logs": ir.SignalLogs, "spans": ir.SignalTraces}[source]
@@ -557,23 +584,35 @@ func gradeDashboard(asset *ir.Asset) {
 
 // addEventQuery adds a query that reads logs or spans. It parses the query
 // so a search the translators cannot read is caught here; the panel stays
-// approximate, and only the Grafana writer translates it.
-func (b *panelBuilder) addEventQuery(p *ir.Panel, name, source, text string) bool {
+// approximate, and only the Grafana writer translates it. ev holds the
+// parts text was composed from: template variables are resolved in its
+// search. The stored text is the source text unless every variable in it
+// was resolved.
+func (b *panelBuilder) addEventQuery(p *ir.Panel, name, source, text string, ev *eventParts) bool {
 	signal := map[string]ir.Signal{"logs": ir.SignalLogs, "spans": ir.SignalTraces}[source]
-	resolved, why := b.resolveEventVariables(text)
-	if why == "" {
-		text = resolved
+	stored, why := text, ""
+	switch {
+	case ev != nil:
+		var search string
+		if search, why = b.resolveEventVariables(*ev); why == "" {
+			stored = ev.text(search)
+		}
+	case strings.Contains(text, "$"):
+		why = "the query is given as text, not as a search, and holds a $"
 	}
-	q := ir.Query{Language: "datadog-query", Text: text, Signal: signal}
+	m, err := lang.ParseDatadogEventQuery(stored)
+	if err == nil && why == "" {
+		why = eventVariableProblem(m.Query)
+	}
+	if err != nil || why != "" {
+		stored = text
+	}
+	q := ir.Query{Language: "datadog-query", Text: stored, Signal: signal}
 	p.Queries = append(p.Queries, ir.PanelQuery{Name: name, Query: q})
 	b.queries = append(b.queries, q)
-	m, err := lang.ParseDatadogEventQuery(text)
 	if err != nil {
 		p.Notes = append(p.Notes, ir.Note{Code: noteParseError, Message: fmt.Sprintf("Query %s could not be parsed: %v", name, err)})
 		return false
-	}
-	if why == "" {
-		why = eventVariableProblem(m.Query)
 	}
 	if why != "" {
 		p.Notes = append(p.Notes, ir.Note{Code: noteEventVariable, Message: fmt.Sprintf("Query %s searches with a template variable that is not carried into LogQL or TraceQL: %s.", name, why)})
@@ -584,44 +623,93 @@ func (b *panelBuilder) addEventQuery(p *ir.Panel, name, source, text string) boo
 	return true
 }
 
-// eventVarRE matches a template variable name, with an optional .value.
-var eventVarRE = regexp.MustCompile(`\$([A-Za-z_][A-Za-z0-9_]*)(\.value)?`)
+var (
+	// eventVarRE matches a word that is a whole template variable, with an
+	// optional .value.
+	eventVarRE = regexp.MustCompile(`^\$([A-Za-z_][A-Za-z0-9_]*)(\.value)?$`)
+	// plainKeyRE matches a tag or attribute name that reads back as one
+	// search key.
+	plainKeyRE = regexp.MustCompile(`^@?[A-Za-z_][A-Za-z0-9_./-]*$`)
+)
 
-// resolveEventVariables rewrites a variable in a log or span search: $env
-// alone, which Datadog expands to the variable's tag prefix, becomes
-// env:$env, and env:$env.value becomes env:$env. It returns why when a
-// variable is not defined on the dashboard or has no prefix. A $ that is
-// not a whole term or value is left for eventVariableProblem.
-func (b *panelBuilder) resolveEventVariables(q string) (string, string) {
-	boundary := func(c byte) bool { return strings.IndexByte(" \t\n\r()\"", c) >= 0 }
+// resolveEventVariables rewrites the template variables of a log or span
+// search, word by word as the search parser reads it: a bare $env, which
+// Datadog expands to the variable's tag and value, becomes env:$env with
+// the variable's prefix, and a value $env.value or $env on a key becomes
+// $env. It returns why, and no search, when a $ stands anywhere a variable
+// is not carried: in a quoted phrase or value, a key, a range or
+// comparison, part of a word, the group-by or the measure; when the
+// variable is not defined or its prefix is not a search key; and for a bare
+// $env.value. A search that does not parse is returned as it is, for the
+// caller to report.
+func (b *panelBuilder) resolveEventVariables(e eventParts) (string, string) {
+	for _, g := range e.by {
+		if strings.Contains(g, "$") {
+			return "", fmt.Sprintf("the group-by %s holds a $, and a variable that picks what to group by is not carried", g)
+		}
+	}
+	if strings.Contains(e.measure, "$") {
+		return "", fmt.Sprintf("the measure %s holds a $", e.measure)
+	}
+	toks, err := lang.ScanDatadogSearch(e.search)
+	if err != nil {
+		return e.search, ""
+	}
+	inWords := 0
+	for _, t := range toks {
+		inWords += strings.Count(e.search[t.Start:t.End], "$")
+	}
+	if inWords != strings.Count(e.search, "$") {
+		return "", "a $ stands outside the words of the search"
+	}
 	var out strings.Builder
 	last := 0
-	for _, m := range eventVarRE.FindAllStringSubmatchIndex(q, -1) {
-		start, end := m[0], m[1]
-		name, dotValue := q[m[2]:m[3]], m[4] >= 0
-		if end < len(q) && !boundary(q[end]) {
+	for _, t := range toks {
+		word := e.search[t.Start:t.End]
+		if !strings.Contains(word, "$") {
 			continue
 		}
-		value := start > 0 && q[start-1] == ':'
-		alone := start == 0 || boundary(q[start-1]) ||
-			(q[start-1] == '-' && (start == 1 || boundary(q[start-2])))
-		if !value && !alone {
-			continue
+		m := eventVarRE.FindStringSubmatch(word)
+		whole := m != nil && (t.Kind == lang.SearchWord || t.Kind == lang.SearchValue || t.Kind == lang.SearchGroupValue)
+		if !whole {
+			switch t.Kind {
+			case lang.SearchPhrase:
+				return "", fmt.Sprintf("the quoted phrase %s holds a $", word)
+			case lang.SearchQuotedValue:
+				return "", fmt.Sprintf("the quoted value %s of %s holds a $", word, t.Key)
+			case lang.SearchKey:
+				return "", fmt.Sprintf("the key %s holds a $", word)
+			case lang.SearchRangeBound, lang.SearchComparisonValue:
+				return "", fmt.Sprintf("%s stands in a range or comparison on %s", word, t.Key)
+			}
+			return "", fmt.Sprintf("%q is not a whole value of a key", word)
 		}
-		prefix, ok := b.vars[name]
-		switch {
-		case !ok:
+		name, dotValue := m[1], m[2] != ""
+		prefix, defined := b.vars[name]
+		if !defined {
 			return "", fmt.Sprintf("$%s is not a template variable of the dashboard", name)
-		case value:
-			out.WriteString(q[last:start] + "$" + name)
-		case prefix == "" || dotValue:
-			return "", fmt.Sprintf("$%s stands alone and the variable has no tag prefix", q[m[2]:end])
-		default:
-			out.WriteString(q[last:start] + prefix + ":$" + name)
 		}
-		last = end
+		var repl string
+		switch {
+		case t.Kind == lang.SearchValue:
+			repl = "$" + name
+		case t.Kind == lang.SearchGroupValue && !dotValue:
+			return "", fmt.Sprintf("$%s among the values of %s:(...) has no .value; Datadog documents $%s as the tag with its value, and $%s.value as the value", name, t.Key, name, name)
+		case t.Kind == lang.SearchGroupValue:
+			repl = "$" + name
+		case dotValue:
+			return "", fmt.Sprintf("%s stands alone, which searches the message text for the variable's value; a variable is carried only as a whole value of a key", word)
+		case prefix == "":
+			return "", fmt.Sprintf("$%s stands alone and the variable has no tag prefix", name)
+		case !plainKeyRE.MatchString(prefix):
+			return "", fmt.Sprintf("$%s stands alone and the variable's tag prefix %q is not a plain search key", name, prefix)
+		default:
+			repl = prefix + ":$" + name
+		}
+		out.WriteString(e.search[last:t.Start] + repl)
+		last = t.End
 	}
-	out.WriteString(q[last:])
+	out.WriteString(e.search[last:])
 	return out.String(), ""
 }
 
@@ -729,8 +817,8 @@ func (b *panelBuilder) logStream(p *ir.Panel, def WidgetDefinition) {
 	if len(def.Columns) > 0 {
 		p.Notes = append(p.Notes, ir.Note{Code: noteDisplayDropped, Message: fmt.Sprintf("The columns (%s) are not carried over; the panel shows whole log lines.", strings.Join(def.Columns, ", "))})
 	}
-	text := eventText(lang.SourceLogs, search, def.Indexes, "", "", nil)
-	if b.addEventQuery(p, "a", "logs", text) {
+	ev := &eventParts{source: lang.SourceLogs, search: search, indexes: def.Indexes}
+	if b.addEventQuery(p, "a", "logs", ev.text(search), ev) {
 		p.Grade = ir.GradeApproximate
 		return
 	}
