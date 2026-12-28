@@ -84,14 +84,19 @@ source:
 expected:
   grade: approximate
   unit: s            # optional: the Grafana panel unit
+  query: 'trace-analytics("service:frontend @duration:>1s").rollup("count")'   # optional: the first query as the snapshot stores it
   targets:           # none for a manual case
     - datasource: tempo   # loki or tempo
       instant: true
       expr: '{ resource.service.name = "frontend" && duration > 1s } | count_over_time()'
   notes: [EVENT_QUERY, SPAN_ATTRIBUTES_ASSUMED, EVENT_PANEL_WHOLE_RANGE]
+  note_text:         # optional: words a note of that code must hold
+    SPAN_ATTRIBUTES_ASSUMED: "resource.service.name"
 ```
 
-The runner reads the widget with the Datadog reader (`datadog.DashboardAsset`), translates it with the Grafana `Events` hook, and compares the targets, the grade and the note codes in order. It also renders the Grafana panel, and checks that without the hook (Perses) the panel is manual text with `EVENT_PANEL_AS_TEXT`. No case may expect `exact`. When the cases were written, every target in them was accepted by Loki 3.7.11 (`/loki/api/v1/query`, `/loki/api/v1/query_range`) and Tempo 2.10.10 (`/api/metrics/query`, `/api/metrics/query_range`), with `$__auto` and `$__range` filled in. See [docs/design/dashboard-log-span-panels.md](../docs/design/dashboard-log-span-panels.md).
+The runner reads the widget with the Datadog reader (`datadog.DashboardAsset`), translates it with the Grafana `Events` hook, and compares the targets, the grade and the note codes in order. It also renders the Grafana panel, and checks that without the hook (Perses) the panel is manual text with `EVENT_PANEL_AS_TEXT`. No case may expect `exact`. When the cases without a template variable were written, every target in them was accepted by Loki 3.7.11 (`/loki/api/v1/query`, `/loki/api/v1/query_range`) and Tempo 2.10.10 (`/api/metrics/query`, `/api/metrics/query_range`), with `$__auto` and `$__range` filled in.
+
+A target with a template variable holds `${name:regex}` in a backtick string. `TestGrafanaVariableFill` fills each one in the way Grafana's regex format does (All, one value, several, values with regex characters and quotes) and checks that the result still reads as strings in the Loki and Tempo lexers, compiles as a regex, and matches what was selected. It follows the Grafana, Loki and Tempo sources read on 2026-12-28; the filled-in queries were not sent to a running Loki or Tempo. See [docs/design/dashboard-log-span-panels.md](../docs/design/dashboard-log-span-panels.md).
 
 ## Datadog SLOs to OpenSLO (`datadog-openslo/`)
 
