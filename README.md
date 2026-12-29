@@ -41,14 +41,17 @@ One page per command is in [docs/commands/](docs/commands/README.md).
 
 ## Quickstart
 
-Download a release archive for Linux or macOS and put `opsmk` on your `PATH` (or `make build` for `bin/opsmk`). The synthetic estate is in this repository, not in the archive, so clone it to try opsmk without a vendor account:
+Download a release archive for Linux or macOS, check it and put `opsmk` on your `PATH` ([install steps](docs/guides/getting-started.md#install)), or `make build` for `bin/opsmk`. To try opsmk without a vendor account, download the synthetic snapshot from the release's tag. It is one file, and the archive does not hold it:
 
 ```bash
-git clone https://github.com/opsmastery/migration-kit && cd migration-kit
-opsmk assess -i testdata/datadog/snapshot.json
-opsmk translate -i testdata/datadog/snapshot.json -o /tmp/opsmk-out
-open /tmp/opsmk-out/report/fidelity.html
+curl -fsSL -o sample-snapshot.json https://raw.githubusercontent.com/opsmastery/migration-kit/v0.1.0-rc.4/testdata/datadog/snapshot.json
+opsmk assess -i sample-snapshot.json
+opsmk translate -i sample-snapshot.json -o opsmk-out
+opsmk check opsmk-out
+open opsmk-out/report/fidelity.html    # xdg-open on Linux
 ```
+
+None of the four commands needs a network or a clone of this repository. In a clone, the same file is `testdata/datadog/snapshot.json`.
 
 On your own Datadog estate, with a read-only key (scopes in the [extract guide](docs/guides/extract-datadog.md)):
 
