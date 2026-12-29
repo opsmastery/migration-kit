@@ -1,7 +1,7 @@
 {
   "module": "github.com/opsmastery/tvt",
   "path": "testdata/contract/usage",
-  "commit": "0998e47fa81e9f25f610511546939ff3ce96bc24",
+  "commit": "a717bf0279f422e80ec680cc648651cb102e6cba",
   "version": "",
   "files": {
     "datadog.csv": "f52712c6bd452240abcbcec692975432cbd84a03f6fb1c87b589898666b12fb3",
