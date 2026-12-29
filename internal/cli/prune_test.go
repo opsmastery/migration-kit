@@ -170,3 +170,52 @@ func TestPruneDynatrace(t *testing.T) {
 		t.Errorf("a Datadog row with a Dynatrace snapshot: err = %v\n%s", err, out)
 	}
 }
+
+// The whole command on the usage file tvt writes for Dynatrace (the
+// contract copy in testdata/contract/tvt-usage): the row's document id
+// meets the Dashboard that extract wrote, and only that asset is retired.
+func TestPruneTVTUsageContract(t *testing.T) {
+	contract := filepath.Join("..", "..", "testdata", "contract", "tvt-usage")
+	snap := filepath.Join("..", "..", "testdata", "dynatrace", "snapshot.json")
+	outFile := filepath.Join(t.TempDir(), "pruned.json")
+	out, err := runCLI(t, "prune", "-i", snap, "--usage", filepath.Join(contract, "dynatrace.csv"), "--now", "2027-06-01", "-o", outFile)
+	if err != nil {
+		t.Fatal(err, out)
+	}
+	if !strings.Contains(out, "Usage evidence for 1 of 4 assets. 1 proposed for retirement") ||
+		!strings.Contains(out, "dynatrace-dashboard-00000000-0000-4000-8000-000000000002") {
+		t.Errorf("output:\n%s", out)
+	}
+	data, err := os.ReadFile(outFile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var s struct {
+		Assets []struct {
+			ID    string `json:"id"`
+			Grade string `json:"grade"`
+		} `json:"assets"`
+	}
+	if err := json.Unmarshal(data, &s); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range s.Assets {
+		if retired := a.Grade == "retire"; retired != (a.ID == "dynatrace-dashboard-00000000-0000-4000-8000-000000000002") {
+			t.Errorf("%s has grade %s", a.ID, a.Grade)
+		}
+	}
+	// Still in use at the time tvt read it: nothing is retired.
+	out, err = runCLI(t, "prune", "-i", snap, "--usage", filepath.Join(contract, "dynatrace.csv"), "--now", "2026-12-21", "-o", outFile)
+	if err != nil || !strings.Contains(out, "Usage evidence for 1 of 4 assets. 0 proposed for retirement") {
+		t.Errorf("err %v, output:\n%s", err, out)
+	}
+	// tvt's Datadog file for the Dynatrace snapshot is refused, and no snapshot is written.
+	refused := filepath.Join(t.TempDir(), "refused.json")
+	out, err = runCLI(t, "prune", "-i", snap, "--usage", filepath.Join(contract, "datadog.csv"), "-o", refused)
+	if err == nil || !strings.Contains(err.Error(), "a datadog usage row, but the snapshot is from dynatrace") {
+		t.Errorf("err %v, output:\n%s", err, out)
+	}
+	if _, statErr := os.Stat(refused); statErr == nil {
+		t.Error("a snapshot was written after the usage file was refused")
+	}
+}
