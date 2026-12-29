@@ -17,6 +17,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- The quick start in the README and in the getting started guide downloads the sample snapshot from the release's tag and runs `assess`, `translate` and `check` on it. It no longer needs a clone of the repository, so it works from the release files alone (OMK-REL-8).
+- The release guide has a clean install check: before the tag on a local build, and on the draft release before it is published. A new container with no network and only the release files installs opsmk and runs the quick start (OMK-REL-8).
 - An overall parity status is `unproven` when a check holds a status opsmk does not know. Before, such a check was skipped.
 - `github.com/opsmastery/tvt` is pinned to the release tag `v0.2.0-rc2`, not to a commit of tvt's main (OMK-REL-7). The two imported packages, `pkg/parse/dql` and `pkg/parse/dtselector`, are the same at the tag as at the commit, so nothing opsmk reads or writes changes.
 
