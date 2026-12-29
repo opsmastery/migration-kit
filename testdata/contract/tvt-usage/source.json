@@ -1,0 +1,10 @@
+{
+  "module": "github.com/opsmastery/tvt",
+  "path": "testdata/contract/usage",
+  "commit": "0998e47fa81e9f25f610511546939ff3ce96bc24",
+  "version": "",
+  "files": {
+    "datadog.csv": "f52712c6bd452240abcbcec692975432cbd84a03f6fb1c87b589898666b12fb3",
+    "dynatrace.csv": "81cf40038ff792c1a2fcf73f4f88731af8daf7f3868d6ee6551113dea95a9c48"
+  }
+}
