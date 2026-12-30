@@ -11,3 +11,4 @@ Synthetic vendor exports and golden outputs. Never real customer data: anonymize
 ## Contract copies (`contract/`)
 
 - `contract/tvt-usage/`: copies of the usage CSV golden files that Telemetry Value Tracker writes and `opsmk prune --usage` reads. Made by `scripts/sync-tvt-contract.sh`, never edited by hand. See [contract/tvt-usage/README.md](contract/tvt-usage/README.md).
+- `contract/tvt-syntaxtree/`: a copy of the golden file for the syntax trees Telemetry Value Tracker's Dynatrace parsers write. Made by the same script, never edited by hand. See [contract/tvt-syntaxtree/README.md](contract/tvt-syntaxtree/README.md).
