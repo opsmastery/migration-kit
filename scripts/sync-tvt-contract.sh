@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
-# Copies the usage CSV contract files from tvt into testdata/contract/tvt-usage
-# and records where they came from: the tvt commit (or module version) and the
-# SHA-256 of each file. internal/prune's contract test reads that record and
-# fails when a copy no longer matches it, so the copies are never edited by hand.
+# Copies the contract files from tvt into testdata/contract and records where
+# they came from: the tvt commit (or module version) and the SHA-256 of each
+# file. The contract tests read that record and fail when a copy no longer
+# matches it, so the copies are never edited by hand. Two sets are copied:
+#
+#   testdata/contract/tvt-usage       the usage CSV golden files (internal/prune reads them)
+#   testdata/contract/tvt-syntaxtree  the syntax tree golden file (internal/lang reads it)
 #
 #   scripts/sync-tvt-contract.sh ../tvt      a tvt checkout: copies what is committed at its HEAD
 #   scripts/sync-tvt-contract.sh v0.2.0      a tvt module version, fetched with go mod download
@@ -12,9 +15,9 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 MODULE="github.com/opsmastery/tvt"
-SRC_PATH="testdata/contract/usage"
-DEST="testdata/contract/tvt-usage"
-FILES="datadog.csv dynatrace.csv"
+# One line per set: the path in tvt, the folder here, then the files.
+SETS="testdata/contract/usage testdata/contract/tvt-usage datadog.csv dynatrace.csv
+pkg/parse/syntaxtree/testdata testdata/contract/tvt-syntaxtree golden.json"
 
 [ $# -eq 1 ] || { echo "usage: $0 <tvt checkout | tvt module version>" >&2; exit 2; }
 src="$1"
@@ -25,19 +28,12 @@ sha() {
 }
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
-commit=""; version=""
+commit=""; version=""; dir=""
 
 if [ -d "$src" ]; then
   git -C "$src" rev-parse --is-inside-work-tree >/dev/null 2>&1 || { echo "$src is not a git checkout" >&2; exit 1; }
   grep -q "^module $MODULE\$" "$src/go.mod" 2>/dev/null || { echo "$src is not a checkout of $MODULE" >&2; exit 1; }
-  # Only what is committed counts: the record names a commit, so the copy must be that commit's file.
-  if [ -n "$(git -C "$src" status --porcelain -- "$SRC_PATH")" ]; then
-    echo "$src has uncommitted changes under $SRC_PATH: commit them first" >&2; exit 1
-  fi
   commit="$(git -C "$src" rev-parse HEAD)"
-  for f in $FILES; do
-    git -C "$src" show "HEAD:$SRC_PATH/$f" > "$TMP/$f" || { echo "tvt $commit has no $SRC_PATH/$f" >&2; exit 1; }
-  done
 else
   version="$src"
   command -v go >/dev/null 2>&1 || { echo "missing tool: go" >&2; exit 1; }
@@ -46,30 +42,54 @@ else
   dir="$(printf '%s\n' "$info" | sed -n 's/^[[:space:]]*"Dir": "\(.*\)",\{0,1\}$/\1/p' | head -1)"
   commit="$(printf '%s\n' "$info" | sed -n 's/^[[:space:]]*"Hash": "\(.*\)",\{0,1\}$/\1/p' | head -1)"
   [ -n "$dir" ] && [ -d "$dir" ] || { echo "go mod download gave no directory for $MODULE@$version" >&2; exit 1; }
-  for f in $FILES; do
-    [ -f "$dir/$SRC_PATH/$f" ] || { echo "$MODULE@$version has no $SRC_PATH/$f" >&2; exit 1; }
-    cp "$dir/$SRC_PATH/$f" "$TMP/$f"
-  done
 fi
 
-mkdir -p "$DEST"
-{
-  printf '{\n'
-  printf '  "module": "%s",\n' "$MODULE"
-  printf '  "path": "%s",\n' "$SRC_PATH"
-  printf '  "commit": "%s",\n' "$commit"
-  printf '  "version": "%s",\n' "$version"
-  printf '  "files": {\n'
-  sep=""
-  for f in $FILES; do
-    printf '%s    "%s": "%s"' "$sep" "$f" "$(sha "$TMP/$f")"
-    sep=$',\n'
-  done
-  printf '\n  }\n}\n'
-} > "$TMP/source.json"
+# fetch <path in tvt> <file> <to>: one file, as committed or as the module holds it.
+fetch() {
+  if [ -n "$dir" ]; then
+    [ -f "$dir/$1/$2" ] || { echo "$MODULE@$version has no $1/$2" >&2; exit 1; }
+    cp "$dir/$1/$2" "$3"
+  else
+    git -C "$src" show "HEAD:$1/$2" > "$3" || { echo "tvt $commit has no $1/$2" >&2; exit 1; }
+  fi
+}
 
-for f in $FILES; do cp "$TMP/$f" "$DEST/$f"; chmod 644 "$DEST/$f"; done
-cp "$TMP/source.json" "$DEST/source.json"; chmod 644 "$DEST/source.json"
+# Fetch every set before anything here changes, so a missing file leaves the copies as they were.
+n=0
+while read -r src_path dest files; do
+  [ -n "$src_path" ] || continue
+  n=$((n + 1)); mkdir -p "$TMP/$n"
+  # Only what is committed counts: the record names a commit, so the copy must be that commit's file.
+  if [ -z "$dir" ] && [ -n "$(git -C "$src" status --porcelain -- "$src_path")" ]; then
+    echo "$src has uncommitted changes under $src_path: commit them first" >&2; exit 1
+  fi
+  for f in $files; do fetch "$src_path" "$f" "$TMP/$n/$f"; done
+  {
+    printf '{\n'
+    printf '  "module": "%s",\n' "$MODULE"
+    printf '  "path": "%s",\n' "$src_path"
+    printf '  "commit": "%s",\n' "$commit"
+    printf '  "version": "%s",\n' "$version"
+    printf '  "files": {\n'
+    sep=""
+    for f in $files; do
+      printf '%s    "%s": "%s"' "$sep" "$f" "$(sha "$TMP/$n/$f")"
+      sep=$',\n'
+    done
+    printf '\n  }\n}\n'
+  } > "$TMP/$n/source.json"
+done <<EOF_SETS
+$SETS
+EOF_SETS
 
-echo "Copied $FILES from $MODULE ${commit:-$version} into $DEST."
-echo "Now run: go test ./internal/prune/ ./internal/cli/"
+n=0
+while read -r src_path dest files; do
+  [ -n "$src_path" ] || continue
+  n=$((n + 1)); mkdir -p "$dest"
+  for f in $files source.json; do cp "$TMP/$n/$f" "$dest/$f"; chmod 644 "$dest/$f"; done
+  echo "Copied $files from $MODULE ${commit:-$version} into $dest."
+done <<EOF_SETS
+$SETS
+EOF_SETS
+
+echo "Now run: go test ./internal/prune/ ./internal/cli/ ./internal/lang/"

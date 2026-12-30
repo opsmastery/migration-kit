@@ -20,7 +20,7 @@ Never edit a copy. Change the file in tvt, then:
 ```bash
 scripts/sync-tvt-contract.sh ../tvt        # a tvt checkout, at its committed HEAD
 scripts/sync-tvt-contract.sh v0.2.0        # or a tvt module version that holds the files
-go test ./internal/prune/ ./internal/cli/
+go test ./internal/prune/ ./internal/cli/ ./internal/lang/
 ```
 
-A failing reader test after a refresh means tvt changed the format: fix the reader or stop the tvt change, in the same pass. The script does not touch `go.mod` or `go.sum`.
+A failing reader test after a refresh means tvt changed the format: fix the reader or stop the tvt change, in the same pass. The script does not touch `go.mod` or `go.sum`. It refreshes the syntax tree copy in `../tvt-syntaxtree/` in the same run.

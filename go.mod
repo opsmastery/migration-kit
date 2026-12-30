@@ -3,7 +3,7 @@ module github.com/opsmastery/migration-kit
 go 1.27.5
 
 require (
-	github.com/opsmastery/tvt v0.2.0-rc2
+	github.com/opsmastery/tvt v0.2.0-rc3
 	github.com/prometheus/common v0.75.0
 	github.com/prometheus/otlptranslator v1.0.0
 	github.com/prometheus/prometheus v0.317.0

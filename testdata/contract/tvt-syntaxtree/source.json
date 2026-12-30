@@ -1,0 +1,9 @@
+{
+  "module": "github.com/opsmastery/tvt",
+  "path": "pkg/parse/syntaxtree/testdata",
+  "commit": "c5fc4cd5904879727c1318df9e87ed4c9cfa4e07",
+  "version": "v0.2.0-rc3",
+  "files": {
+    "golden.json": "675b715537d2ee24975749ea077ab6a57db30ac546dd795bdb043e8afe3745ea"
+  }
+}
